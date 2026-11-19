@@ -45,10 +45,8 @@ const isValidDate = (dateString: string, timestamp: number): boolean => {
 
 export type CurrencyParams = { timestamp?: string };
 
-export const getCurrencyRate = async (req: Request<CurrencyParams>, res: Response) => {
-
-  const { timestamp } = req.params;
-  const parsedTimestamp = timestamp ? parseInt(timestamp, 10) : Date.now();
+const fetchCurrencyRate = async (timestamp: string | number) => {
+  const parsedTimestamp = typeof timestamp === 'string' ? parseInt(timestamp, 10) : timestamp;
 
   const dateObject = new Date(parsedTimestamp);
   // Use Chinese locale because that matches closest to YYYY-MM-DD used in the API
@@ -60,10 +58,10 @@ export const getCurrencyRate = async (req: Request<CurrencyParams>, res: Respons
   }).replace(/\//g, '-');
 
   if (!isValidDate(date, parsedTimestamp)) {
-    return res.status(400).json({
+    return {
       'error': 'Invalid date',
-      'message': 'Number must parse to valid date after 1st January 1999 and before current time'
-    });
+      'description': 'Number must parse to valid date after 1st January 1999 and before current time'
+    };
   }
 
   const key = (await getKeys('currency'))[CURRENCY_PROVIDER];
@@ -74,22 +72,30 @@ export const getCurrencyRate = async (req: Request<CurrencyParams>, res: Respons
   try {
     const apiResponse = await fetch(`https://openexchangerates.org/api/historical/${date}.json?app_id=${key}&symbols=GTQ`);
     const data = await apiResponse.json();
-    if (data.error) {
-      return res.status(data.status).json({
-        'error': data.error,
-        'message': data.description
-      });
-    }
-    return res.status(200).json({
-      'status': 'Success',
-      data
-    });
+    return data;
   } catch (e) {
-    return res.status(400).json({
-      'error': e,
-      'message': 'Request to currency exchange API failed.'
+    return {
+      'error': e
+    };
+  }
+};
+
+export const getCurrencyRate = async (req: Request<CurrencyParams>, res: Response) => {
+
+  const { timestamp } = req.params;
+
+  const response = await fetchCurrencyRate(timestamp || Date.now());
+
+  if (response.error) {
+    return res.status(response.status || 400).json({
+      'error': response.error,
+      'message': response.description || 'Request to currency exchange API failed.'
     });
   }
+  return res.status(200).json({
+    'status': 'Success',
+    response
+  });
 
 };
 
@@ -129,6 +135,8 @@ export const submitTransaction = async (req: Request, res: Response): Promise<vo
 
     validateTransaction(req.body);
 
+    const exchangeRate = key ? await fetchCurrencyRate(date) : undefined;
+
     const transactionDoc: TransactionDoc = {
       'docType': 'transaction',
       teamId,
@@ -141,6 +149,7 @@ export const submitTransaction = async (req: Request, res: Response): Promise<vo
       _attachments,
       _id,
       _rev,
+      ...(exchangeRate && !exchangeRate.error ? { exchangeRate } : {}),
       ...(status ? { status } : {}),
       // _attachments will be set by the caller if needed
     };
