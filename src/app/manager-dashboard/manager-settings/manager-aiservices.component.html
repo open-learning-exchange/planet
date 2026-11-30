@@ -32,7 +32,7 @@
         <p class="hint" i18n>The AI providers could not be loaded from the chat server.</p>
         <button mat-button type="button" class="km-providers-retry" (click)="retry()" i18n>Try again</button>
       } @else {
-        <p class="hint" i18n>Loading AI providers...</p>
+        <planet-loading-spinner text="Loading AI providers..." i18n-text></planet-loading-spinner>
       }
     </mat-card-content>
   </mat-card>

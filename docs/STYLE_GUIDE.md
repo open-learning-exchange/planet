@@ -163,9 +163,9 @@ Up to `$screen-md`, a `mat-table` with the `card-mode` class shows each row as a
 For consistent loading states across the application, follow these standards:
 
 - For page-level or component-level loading:
-  - Use simple text indicators with "Loading [resource]..." format
-  - Example: `<span i18n>Loading courses...</span>`
-  - Always include an `*ngIf="isLoading"` condition with an `else` template for loaded content
+  - Use `<planet-loading-spinner>` with a "Loading [resource]..." text
+  - Example: `<planet-loading-spinner text="Loading courses..." i18n-text></planet-loading-spinner>`
+  - Show it under `@if (isLoading)`, with an `@else` block for the loaded content
 
 - For action-based loading (form submissions, data operations):
   - Use `DialogsLoadingService` to show a loading wheel

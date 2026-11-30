@@ -14,6 +14,7 @@ import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { MatTooltip } from '@angular/material/tooltip';
 
 import { AiChatService } from '@shared/ai/ai-chat.service';
+import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { StateService } from '@shared/state.service';
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
@@ -62,7 +63,8 @@ interface AIConfiguration {
     MatSlideToggle,
     MatTooltip,
     MatButton,
-    ManagerKeysComponent
+    ManagerKeysComponent,
+    PlanetLoadingSpinnerComponent
   ]
 })
 export class ManagerAIServicesComponent implements OnInit, OnDestroy {

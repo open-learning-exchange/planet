@@ -69,7 +69,7 @@ From `docs/STYLE_GUIDE.md` (read it before making UI changes):
 - Test-only CSS hooks use the `km-` prefix and must never appear in stylesheets. Unit tests query elements via these classes.
 - All colors/breakpoints go through `src/app/_variables.scss` and the Material theme (`mat-color()`, `$primary`/`$accent`/`$warn`); shared breakpoint overrides use the `screen-sizes` mixin from `_mixins.scss`.
 - Validators live in `src/app/validators/` (`custom-validators.ts` for sync, `validator.service.ts` for async); prefer those over inlining new validation logic.
-- Loading UX: page-level uses `*ngIf="isLoading"` with a "Loading …" i18n string; action-level uses `DialogsLoadingService.start()` / `.stop()` inside an RxJS `finalize`.
+- Loading UX: page-level uses `<planet-loading-spinner text="Loading [resource]..." i18n-text>` under `@if (isLoading)`; action-level uses `DialogsLoadingService.start()` / `.stop()` inside an RxJS `finalize`.
 
 ### Git workflow
 
