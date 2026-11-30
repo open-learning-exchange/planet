@@ -172,6 +172,8 @@ For consistent loading states across the application, follow these standards:
   - Start loading with `dialogsLoadingService.start()` in the click handler, before the request, so the wheel also takes a second click
   - Stop loading with `dialogsLoadingService.stop()` in both success and error cases
   - Always use within a `finalize()` operator in RxJS pipes to ensure loading stops
+  - A `DialogsFormService` form starts the wheel before calling its `onSubmit`, so the handler only stops it, on every path including errors
+  - `PdfService.download` holds the wheel itself until the PDF is saved or fails, so callers don't wrap it
 
 - For clicks that open a dialog after a request (a session check or a fetch):
   - Wrap the opening in `DialogGuardService.open(key, ...)`, one key per action, so a second click while the request is pending opens nothing
