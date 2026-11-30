@@ -64,7 +64,7 @@ const fetchCurrencyRate = async (timestamp: string | number) => {
 
   const key = (await getKeys('currency'))[CURRENCY_PROVIDER];
   if (!key) {
-    return res.status(503).json({ 'error': 'Service Unavailable', 'message': 'The exchange rate provider is not configured' });
+    return { 'error': 'Service Unavailable', 'message': 'The exchange rate provider is not configured' };
   }
 
   try {
@@ -133,6 +133,8 @@ export const submitTransaction = async (req: Request, res: Response): Promise<vo
 
     validateTransaction(req.body);
 
+    const keys = await getKeys('currency');
+    const key = keys[CURRENCY_PROVIDER];
     const exchangeRate = key ? await fetchCurrencyRate(date) : undefined;
 
     const transactionDoc: TransactionDoc = {
