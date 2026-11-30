@@ -13,7 +13,7 @@ import { MatFormField, MatLabel, MatSuffix, MatPrefix, MatError } from '@angular
 import { MatInput } from '@angular/material/input';
 import { MatDatepicker, MatDatepickerInput, MatDatepickerToggle } from '@angular/material/datepicker';
 import { FormsModule } from '@angular/forms';
-import type { ChartDataset, ChartOptions } from 'chart.js';
+import type { ChartDataset } from 'chart.js';
 
 import { DialogsFormService } from '@shared/dialogs/dialogs-form.service';
 import { CouchService } from '@shared/database/couchdb.service';
@@ -32,7 +32,7 @@ import { styleVariables } from '@shared/utils';
 import { CustomValidators } from '../../validators/custom-validators';
 import { TeamsService } from '../teams.service';
 import { TeamsReportsDialogComponent } from './teams-reports-dialog.component';
-import { convertUtcDate } from '../teams.utils';
+import { convertUtcDate, financeChartOptions } from '../teams.utils';
 import { fullLabel } from '../../manager-dashboard/reports/reports.utils';
 import { TeamsAttachmentsService } from '../teams-attachments.service';
 import { PdfImageSection, TeamsTablePdfExportService } from '../teams-table-pdf-export.service';
@@ -100,10 +100,7 @@ export class TeamsReportsComponent implements OnChanges, OnDestroy {
   labelFilter = '';
   showCharts = false;
   reportsChart: { labels: (string | string[])[], datasets: ChartDataset[] };
-  // Chart.js joins a two-line label with a comma in the tooltip title, so the title takes the label's lines as they are
-  reportsChartOptions: ChartOptions = {
-    plugins: { tooltip: { callbacks: { title: ([ item ]) => item.chart.data.labels[item.dataIndex] as string | string[] } } }
-  };
+  reportsChartOptions = financeChartOptions(this.localeId, this.curCode, '1.0-2');
   private onDestroy$ = new Subject<void>();
 
   get hasActiveFilters(): boolean {

@@ -37,6 +37,7 @@ import { CustomValidators } from '../validators/custom-validators';
 import { endOfDay, fullLabel } from '../manager-dashboard/reports/reports.utils';
 import { TeamsAttachmentsService } from './teams-attachments.service';
 import { PdfImageSection, TeamsTablePdfExportService } from './teams-table-pdf-export.service';
+import { financeChartOptions } from './teams.utils';
 
 interface TransactionForm {
   [key: string]: any;
@@ -114,6 +115,7 @@ export class TeamsViewFinancesComponent implements OnChanges, OnDestroy {
   showCharts = false;
   balanceChart: { labels: string[], datasets: ChartDataset[] };
   monthlyChart: { labels: string[], datasets: ChartDataset[] };
+  chartOptions = financeChartOptions(this.localeId, this.curCode);
   private onDestroy$ = new Subject<void>();
 
   constructor(

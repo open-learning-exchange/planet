@@ -1,4 +1,4 @@
-import { memberCompare } from './teams.utils';
+import { financeChartOptions, memberCompare } from './teams.utils';
 import { TeamsViewComponent } from './teams-view.component';
 
 describe('team member helpers', () => {
@@ -61,5 +61,22 @@ describe('team member helpers', () => {
     component.userService = { doesUserHaveRole: () => false };
 
     expect(component.canManageLabels).toBe(true);
+  });
+});
+
+describe('finance chart options', () => {
+  const tooltipLabel = (options, value: number) =>
+    options.plugins.tooltip.callbacks.label({ dataset: { label: 'Credit' }, parsed: { y: value } });
+  const tick = (options, value: number) => options.scales.y.ticks.callback(value);
+
+  it('prints values in the planet currency, like the tables', () => {
+    const options = financeChartOptions('en-US', { code: 'GTQ', symbol: 'Q' });
+
+    expect(tooltipLabel(options, 1500)).toBe('Credit: Q1,500.00');
+    expect(tick(options, 1500)).toBe('Q1,500');
+  });
+
+  it('falls back to the currency pipe default without a configured currency', () => {
+    expect(tooltipLabel(financeChartOptions('en-US', {}, '1.0-2'), 1500.5)).toBe('Credit: $1,500.5');
   });
 });
