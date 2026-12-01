@@ -7,8 +7,6 @@ import { Dir } from '@angular/cdk/bidi';
 import { StateService } from '@shared/state.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 
-// Chrome, Firefox and Safari word a failed download of a lazy page's code differently, and Safari words the
-// index.html nginx serves for a chunk an upgrade removed as a MIME type error
 const chunkLoadErrors = [
   'Failed to fetch dynamically imported module', 'error loading dynamically imported module', 'Importing a module script failed',
   'is not a valid JavaScript MIME type'
