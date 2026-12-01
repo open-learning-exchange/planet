@@ -1,4 +1,6 @@
-import { Component, OnChanges, AfterViewInit, ViewChild, OnDestroy, Input, Output, EventEmitter, ChangeDetectionStrategy } from '@angular/core';
+import {
+  Component, OnChanges, AfterViewInit, ViewChild, OnDestroy, Input, Output, EventEmitter, ChangeDetectionStrategy
+} from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatPaginator } from '@angular/material/paginator';
 import { MatSort, MatSortHeader } from '@angular/material/sort';

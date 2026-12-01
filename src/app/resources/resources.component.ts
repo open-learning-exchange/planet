@@ -1,4 +1,6 @@
-import { Component, OnInit, ViewChild, AfterViewInit, OnDestroy, ViewEncapsulation, HostBinding, Input, ChangeDetectionStrategy } from '@angular/core';
+import {
+  Component, OnInit, ViewChild, AfterViewInit, OnDestroy, ViewEncapsulation, HostBinding, Input, ChangeDetectionStrategy
+} from '@angular/core';
 import {
   MatDialog, MatDialogRef
 } from '@angular/material/dialog';

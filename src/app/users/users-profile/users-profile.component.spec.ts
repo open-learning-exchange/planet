@@ -23,7 +23,9 @@ describe('UserProfileComponent', () => {
   beforeEach((() => {
     TestBed.configureTestingModule({
       imports: [RouterTestingModule, FormsModule, ReactiveFormsModule, RouterModule, MaterialModule, UsersProfileComponent],
-      providers: [CouchService, UserService, DialogsFormService, provideHttpClient(withXhr(), withInterceptorsFromDi()), provideHttpClientTesting()]
+      providers: [
+        CouchService, UserService, DialogsFormService, provideHttpClient(withXhr(), withInterceptorsFromDi()), provideHttpClientTesting()
+      ]
     });
     userService = TestBed.inject(UserService);
     const couchService = TestBed.inject(CouchService);

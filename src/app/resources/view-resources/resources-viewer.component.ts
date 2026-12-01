@@ -1,4 +1,6 @@
-import { Component, Input, OnChanges, OnDestroy, EventEmitter, Output, ViewChild, ElementRef, ChangeDetectionStrategy } from '@angular/core';
+import {
+  Component, Input, OnChanges, OnDestroy, EventEmitter, Output, ViewChild, ElementRef, ChangeDetectionStrategy
+} from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DomSanitizer } from '@angular/platform-browser';
 import { catchError, switchMap, takeUntil } from 'rxjs/operators';

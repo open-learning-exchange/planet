@@ -5,7 +5,9 @@
  *  }
  * ]
  */
-import { Component, Input, Output, EventEmitter, OnChanges, ViewChildren, ViewChild, AfterViewInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import {
+  Component, Input, Output, EventEmitter, OnChanges, ViewChildren, ViewChild, AfterViewInit, OnDestroy, ChangeDetectionStrategy
+} from '@angular/core';
 import { NgClass } from '@angular/common';
 import { MatTooltip } from '@angular/material/tooltip';
 

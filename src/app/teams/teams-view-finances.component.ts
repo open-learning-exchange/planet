@@ -1,4 +1,6 @@
-import { Component, Inject, Input, LOCALE_ID, OnChanges, OnDestroy, EventEmitter, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import {
+  Component, Inject, Input, LOCALE_ID, OnChanges, OnDestroy, EventEmitter, Output, ViewChild, ChangeDetectionStrategy
+} from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import {
   MatTableDataSource, MatTable, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCellDef,

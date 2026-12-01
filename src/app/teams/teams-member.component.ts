@@ -1,4 +1,6 @@
-import { Component, Input, EventEmitter, Output, OnInit, OnChanges, SimpleChanges, HostBinding, ChangeDetectionStrategy } from '@angular/core';
+import {
+  Component, Input, EventEmitter, Output, OnInit, OnChanges, SimpleChanges, HostBinding, ChangeDetectionStrategy
+} from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';

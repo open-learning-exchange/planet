@@ -17,8 +17,7 @@ import { UsersAchievementsService } from './users-achievements.service';
 import { CoursesService } from '../../courses/courses.service';
 
 // The real spinner keeps nested SCSS in its inline styles, which JSDOM cannot parse
-@Component({ selector: 'planet-loading-spinner', changeDetection: ChangeDetectionStrategy.Eager,
- template: '' })
+@Component({ selector: 'planet-loading-spinner', changeDetection: ChangeDetectionStrategy.Eager, template: '' })
 class TestLoadingSpinnerComponent {}
 
 const loggedInUser = { _id: 'org.couchdb.user:carl', name: 'carl', planetCode: 'local' };
