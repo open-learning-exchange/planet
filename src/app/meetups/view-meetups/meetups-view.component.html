@@ -27,7 +27,7 @@
       </div>
       @if (!parent && !isDialog) {
         <div>
-          <button mat-stroked-button class="margin-lr-3" [disabled]="this.dateNow > (meetupDetail?.endDate || meetupDetail?.startDate)" (click)="openInviteMemberDialog()">
+          <button mat-stroked-button class="margin-lr-3" [disabled]="!meetupDetail || this.dateNow > (meetupDetail.endDate || meetupDetail.startDate)" (click)="openInviteMemberDialog()">
             <span i18n>Invite Member</span>
           </button>
           <button mat-raised-button color="accent" class="margin-lr-3" [matTooltip]="joinMeetupTooltip()" [disabled]="isMeetupDisabled()" (click)="joinMeetup()">
