@@ -24,13 +24,11 @@ import { DeviceInfoService } from './device-info.service';
       }
     </mat-toolbar>
   `,
-  // The full-height layout keeps only direct mat-toolbar children from shrinking
   styles: ':host { display: block; flex-shrink: 0; }',
   imports: [ NgTemplateOutlet, MatIconButton, MatIcon, MatMenuTrigger, MatToolbar ]
 })
 export class ViewActionsComponent {
 
-  // Material only gives arrow keys to items declared inside the menu, so the page owns it
   readonly menu = input.required<MatMenuPanel>();
   readonly edit = input.required<TemplateRef<unknown>>();
   readonly actions = input.required<TemplateRef<unknown>>();
