@@ -1,6 +1,4 @@
-ARG BASE_IMAGE=alpine:3.24
-
-FROM ${BASE_IMAGE}
+FROM alpine:3.24
 LABEL maintainer="dogi@ole.org,mutugiii@ole.org"
 
 RUN apk update \
