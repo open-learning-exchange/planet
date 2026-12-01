@@ -1198,7 +1198,5 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
       data,
       title: `${this.planetName || $localize`Reports`}_Comparison_${formatDate(new Date())}`
     });
-
-    this.planetMessageService.showMessage($localize`Comparison table downloaded as CSV`);
   }
 }
