@@ -1,10 +1,12 @@
 ARG BASE_IMAGE
-ARG BUILD_IMAGE=treehouses/node:3.21
+ARG BUILD_IMAGE=alpine:3.24
 
 FROM --platform=$BUILDPLATFORM ${BUILD_IMAGE} AS builder
 LABEL maintainer="dogi@ole.org,mutugiii@ole.org"
 
 WORKDIR /
+
+RUN apk add --no-cache nodejs npm
 
 COPY ./gateway/package.json ./gateway/package-lock.json ./
 
@@ -22,7 +24,7 @@ LABEL maintainer="dogi@ole.org,mutugiii@ole.org"
 
 WORKDIR /
 
-RUN apk add --no-cache poppler-utils
+RUN apk add --no-cache nodejs poppler-utils
 COPY ./gateway/package.json ./gateway/package-lock.json ./
 
 COPY --from=builder /node_modules ./node_modules/
