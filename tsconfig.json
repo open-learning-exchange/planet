@@ -10,6 +10,7 @@
     "moduleResolution": "bundler",
     "experimentalDecorators": true,
     "skipLibCheck": true,
+    "strict": false,
     "target": "ES2022",
     "useDefineForClassFields": false,
     "paths": {
