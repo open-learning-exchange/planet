@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewEncapsulation, OnDestroy, HostListener, ViewChild } from '@angular/core';
+import { Component, OnInit, ViewEncapsulation, OnDestroy, HostListener, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { FormArray, FormControl, FormGroup, NonNullableFormBuilder, Validators, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { combineLatest, forkJoin, Subject, interval, merge, of, race } from 'rxjs';
@@ -86,6 +86,7 @@ type LinkFormGroup = FormGroup<LinkFormControls>;
   templateUrl: './users-achievements-update.component.html',
   styleUrls: ['users-achievements-update.scss'],
   encapsulation: ViewEncapsulation.None,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatToolbar,
     MatIconButton,

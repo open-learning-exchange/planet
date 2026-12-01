@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnChanges, OnDestroy, Output, SimpleChanges } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, OnDestroy, Output, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { Subject } from 'rxjs';
 import { filter, take, takeUntil } from 'rxjs/operators';
 
@@ -23,6 +23,7 @@ export const avatarUrl = (db: '_users' | 'attachments', docId: string, digest?: 
       <img [src]="imgSrc" [alt]="alt" (error)="imgLoadError()">
     }
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     :host { display: inline-block; aspect-ratio: 1; }
     img { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }

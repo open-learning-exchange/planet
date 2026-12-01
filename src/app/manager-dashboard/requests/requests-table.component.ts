@@ -1,4 +1,4 @@
-import { Component, OnChanges, AfterViewInit, ViewChild, OnDestroy, Input, Output, EventEmitter } from '@angular/core';
+import { Component, OnChanges, AfterViewInit, ViewChild, OnDestroy, Input, Output, EventEmitter, ChangeDetectionStrategy } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatPaginator } from '@angular/material/paginator';
 import { MatSort, MatSortHeader } from '@angular/material/sort';
@@ -38,6 +38,7 @@ interface EditChildNameFormControls {
   selector: 'planet-requests-table',
   templateUrl: './requests-table.component.html',
   styleUrls: ['./requests-table.component.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatTable,
     MatSort,

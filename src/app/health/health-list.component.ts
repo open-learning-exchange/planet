@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, concat } from 'rxjs';
 import { UsersService } from '../users/users.service';
@@ -15,6 +15,7 @@ import { ListToolbarComponent } from '@shared/tables/list-toolbar.component';
 
 @Component({
   templateUrl: './health-list.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ListToolbarComponent, MatIconButton, MatIcon, MatFormField, MatLabel, MatSuffix, MatInput, FormsModule, MatTooltip, UsersTableComponent
   ]

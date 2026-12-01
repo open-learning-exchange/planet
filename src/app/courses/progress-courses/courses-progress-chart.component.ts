@@ -5,7 +5,7 @@
  *  }
  * ]
  */
-import { Component, Input, Output, EventEmitter, OnChanges, ViewChildren, ViewChild, AfterViewInit, OnDestroy } from '@angular/core';
+import { Component, Input, Output, EventEmitter, OnChanges, ViewChildren, ViewChild, AfterViewInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { MatTooltip } from '@angular/material/tooltip';
 
@@ -16,6 +16,7 @@ import { TruncateTextPipe } from '@shared/text/truncate-text.pipe';
   selector: 'planet-courses-progress-chart',
   templateUrl: 'courses-progress-chart.component.html',
   styleUrls: ['courses-progress-chart.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatTooltip, NgClass, AvatarComponent, TruncateTextPipe]
 })
 export class CoursesProgressChartComponent implements OnChanges, AfterViewInit, OnDestroy {

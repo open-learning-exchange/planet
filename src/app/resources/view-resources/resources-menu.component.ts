@@ -1,4 +1,4 @@
-import { Component, Input, ViewChild } from '@angular/core';
+import { Component, Input, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
 import { MatButton } from '@angular/material/button';
@@ -25,6 +25,7 @@ import { ResourcesViewerDialogComponent } from './resources-viewer-dialog.compon
       }
     </mat-menu>
     `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatButton, MatMenuTrigger, MatMenu, MatMenuItem]
 })
 export class ResourcesMenuComponent {

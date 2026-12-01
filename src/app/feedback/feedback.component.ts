@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild, AfterViewInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, ViewChild, AfterViewInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { combineLatest, Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
@@ -58,6 +58,7 @@ import {
       white-space: normal;
     }
   `],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ListToolbarComponent,
     MatToolbar,

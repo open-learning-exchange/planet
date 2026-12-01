@@ -1,4 +1,4 @@
-import { Component, Input, OnInit, Pipe, PipeTransform, ViewEncapsulation } from '@angular/core';
+import { Component, Input, OnInit, Pipe, PipeTransform, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
 import { forkJoin, of } from 'rxjs';
 import { catchError, finalize } from 'rxjs/operators';
 import { MatDialog } from '@angular/material/dialog';
@@ -55,6 +55,7 @@ interface AssigneeUpdateState {
   templateUrl: './tasks.component.html',
   styleUrls: ['./tasks.scss'],
   encapsulation: ViewEncapsulation.None,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatButton,
     MatButtonToggleGroup,

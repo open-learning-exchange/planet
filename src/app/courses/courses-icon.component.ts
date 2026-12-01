@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 
 import { MatTooltip } from '@angular/material/tooltip';
 import { MatIcon } from '@angular/material/icon';
@@ -38,6 +38,7 @@ export type CourseIcon = typeof courseIcons[keyof typeof courseIcons] | '';
       }
     </div>
     `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatTooltip, MatIcon]
 })
 export class CoursesIconComponent {

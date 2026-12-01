@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormControl, FormGroup, NonNullableFormBuilder, Validators, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatStepper, MatStep, MatStepLabel, MatStepperNext, MatStepperPrevious } from '@angular/material/stepper';
@@ -48,6 +48,7 @@ interface MigrationForm {
       grid-column-start: 2;
     }
   `],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatStepper,
     MatStep,

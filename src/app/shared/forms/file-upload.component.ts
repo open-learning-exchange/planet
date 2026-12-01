@@ -1,4 +1,4 @@
-import { Component, ElementRef, EventEmitter, Input, OnChanges, OnDestroy, Output, SimpleChanges, ViewChild } from '@angular/core';
+import { Component, ElementRef, EventEmitter, Input, OnChanges, OnDestroy, Output, SimpleChanges, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { MatIconButton } from '@angular/material/button';
 
@@ -34,6 +34,7 @@ export interface AttachmentInputState {
   selector: 'planet-file-upload',
   templateUrl: './file-upload.component.html',
   styleUrls: [ './file-upload.component.scss' ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatIcon, MatIconButton]
 })
 export class FileUploadComponent implements OnChanges, OnDestroy {

@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges } from '@angular/core';
+import { Component, Input, OnChanges, ChangeDetectionStrategy } from '@angular/core';
 import type { ChartDataset, ChartOptions } from 'chart.js';
 
 import { chartColors } from '@shared/charts/chart.utils';
@@ -23,6 +23,7 @@ const chartableTypes = [ 'select', 'selectMultiple', 'ratingScale' ];
   selector: 'planet-submissions-results',
   templateUrl: './submissions-results.component.html',
   styleUrls: [ './submissions-results.component.scss' ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [ PlanetChartComponent, PlanetMarkdownComponent ]
 })
 export class SubmissionsResultsComponent implements OnChanges {

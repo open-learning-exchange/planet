@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { catchError } from 'rxjs/operators';
 import { of } from 'rxjs';
 import { MatCard } from '@angular/material/card';
@@ -14,6 +14,7 @@ import { ConfigurationCheckService } from '../configuration/configuration-check.
 @Component({
   templateUrl: './login.component.html',
   styleUrls: ['./login.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatCard, MatAnchor, MatIcon, PlanetLanguageComponent, RouterOutlet]
 })
 

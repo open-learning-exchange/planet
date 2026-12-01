@@ -1,4 +1,4 @@
-import { Component, OnInit, AfterViewInit, ViewChild, OnDestroy, Input, OnChanges, ViewEncapsulation } from '@angular/core';
+import { Component, OnInit, AfterViewInit, ViewChild, OnDestroy, Input, OnChanges, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
 import {
   MatDialog, MatDialogRef
 } from '@angular/material/dialog';
@@ -75,6 +75,7 @@ import { stepProgress } from './courses.utils';
   host: {
     '[class.embedded]': 'isForm'
   },
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatOption,
     MatSelect,

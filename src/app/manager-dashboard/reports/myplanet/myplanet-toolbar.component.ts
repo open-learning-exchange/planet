@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnChanges, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, ChangeDetectionStrategy } from '@angular/core';
 import { FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatIconButton, MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -18,6 +18,7 @@ import { MyPlanetFiltersForm } from './filter.base';
   selector: 'planet-myplanet-toolbar',
   templateUrl: './myplanet-toolbar.component.html',
   styleUrls: ['./myplanet.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ListToolbarComponent,
     MatIconButton,

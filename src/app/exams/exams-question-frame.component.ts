@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnChanges, Optional, Output, SimpleChanges } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Optional, Output, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { MatToolbar } from '@angular/material/toolbar';
@@ -11,6 +11,7 @@ import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner
   selector: 'planet-exams-question-frame',
   templateUrl: './exams-question-frame.component.html',
   styleUrls: ['./exams-question-frame.component.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [NgClass, MatToolbar, MatIconButton, MatIcon, PlanetLoadingSpinnerComponent]
 })
 export class ExamsQuestionFrameComponent implements OnChanges {

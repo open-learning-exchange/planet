@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild, AfterViewInit, OnDestroy, ViewEncapsulation, HostBinding, Input } from '@angular/core';
+import { Component, OnInit, ViewChild, AfterViewInit, OnDestroy, ViewEncapsulation, HostBinding, Input, ChangeDetectionStrategy } from '@angular/core';
 import {
   MatDialog, MatDialogRef
 } from '@angular/material/dialog';
@@ -71,6 +71,7 @@ import { CoursesService } from '../courses/courses.service';
   templateUrl: './resources.component.html',
   styleUrls: ['./resources.scss'],
   encapsulation: ViewEncapsulation.None,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatOption,
     MatSelect,

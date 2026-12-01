@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 
 import { MatIcon } from '@angular/material/icon';
 
@@ -20,6 +20,7 @@ import { MatIcon } from '@angular/material/icon';
   }
 }
 `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatIcon]
 })
 export class PlanetLocalStatusComponent {

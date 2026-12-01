@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconButton } from '@angular/material/button';
@@ -17,6 +17,7 @@ import { ChatSidebarComponent } from './chat-sidebar/chat-sidebar.component';
   selector: 'planet-chat',
   templateUrl: './chat.component.html',
   styleUrls: ['./chat.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatToolbar, MatIconButton, MatIcon, MatFormField, MatSelect, FormsModule, MatOption, ChatSidebarComponent]
 })
 export class ChatComponent implements OnInit {

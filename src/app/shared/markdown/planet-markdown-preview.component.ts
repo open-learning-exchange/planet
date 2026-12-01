@@ -1,5 +1,7 @@
-import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, EventEmitter, Injector, Input, NgZone, OnChanges, OnDestroy, Output,
-  SimpleChanges, ViewChild, afterNextRender
+import {
+  AfterViewInit, ChangeDetectorRef, Component, ElementRef, EventEmitter, Injector, Input, NgZone, OnChanges, OnDestroy, Output,
+  SimpleChanges, ViewChild, afterNextRender,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -33,6 +35,7 @@ import { PlanetMarkdownComponent } from './planet-markdown.component';
       text-align: center;
     }
   `],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [ MatIconButton, MatIcon, PlanetMarkdownComponent ]
 })
 export class PlanetMarkdownPreviewComponent implements OnChanges, AfterViewInit, OnDestroy {

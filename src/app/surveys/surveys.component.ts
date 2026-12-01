@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild, AfterViewInit, OnDestroy, Input, Output, EventEmitter } from '@angular/core';
+import { Component, OnInit, ViewChild, AfterViewInit, OnDestroy, Input, Output, EventEmitter, ChangeDetectionStrategy } from '@angular/core';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { FormGroup, FormControl, NonNullableFormBuilder, FormsModule } from '@angular/forms';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
@@ -63,6 +63,7 @@ interface SurveyFilterForm {
   host: {
     '[class.embedded]': 'teamId'
   },
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ListActionsComponent,
     ListToolbarComponent,

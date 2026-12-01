@@ -1,4 +1,4 @@
-import { Component, OnInit, Input, Output, EventEmitter } from '@angular/core';
+import { Component, OnInit, Input, Output, EventEmitter, ChangeDetectionStrategy } from '@angular/core';
 import { forkJoin } from 'rxjs';
 import { NgClass } from '@angular/common';
 import {
@@ -18,6 +18,7 @@ import { arrangePlanetsIntoHubs, attachNamesToPlanets, sortPlanet } from '../man
 @Component({
   selector: 'planet-community-list',
   templateUrl: './community-list.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     PlanetLoadingSpinnerComponent,
     MatList,

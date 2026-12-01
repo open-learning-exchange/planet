@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges, OnDestroy, EventEmitter, Output, ViewChild, ElementRef } from '@angular/core';
+import { Component, Input, OnChanges, OnDestroy, EventEmitter, Output, ViewChild, ElementRef, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DomSanitizer } from '@angular/platform-browser';
 import { catchError, switchMap, takeUntil } from 'rxjs/operators';
@@ -28,6 +28,7 @@ import { formatResourceAttachmentSize, resourceAttachmentFilename } from '../res
   selector: 'planet-resources-viewer',
   templateUrl: './resources-viewer.component.html',
   styleUrls: ['./resources-viewer.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     NgClass, NgTemplateOutlet, MatIconButton, MatIcon, MatAnchor, MatTable, MatColumnDef, MatHeaderCellDef, MatHeaderCell,
     MatCellDef, MatCell, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, MatNoDataRow, MatSort,

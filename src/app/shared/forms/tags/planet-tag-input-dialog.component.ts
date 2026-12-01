@@ -1,4 +1,4 @@
-import { Component, Inject, Input, forwardRef } from '@angular/core';
+import { Component, Inject, Input, forwardRef, ChangeDetectionStrategy } from '@angular/core';
 import {
   AbstractControl, AsyncValidatorFn, NonNullableFormBuilder, FormControl, FormGroup, ValidationErrors,
   ValidatorFn, FormsModule, ReactiveFormsModule
@@ -56,6 +56,7 @@ type TagFormGroup = FormGroup<TagFormControls>;
       vertical-align: middle;
     }
   `],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatIcon]
 })
 export class PlanetTagInputToggleIconComponent {
@@ -67,6 +68,7 @@ export class PlanetTagInputToggleIconComponent {
 @Component({
   templateUrl: 'planet-tag-input-dialog.component.html',
   styleUrls: ['planet-tag-input-dialog.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatDialogTitle,
     CdkScrollable,

@@ -1,4 +1,4 @@
-import { Component, Inject } from '@angular/core';
+import { Component, Inject, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogClose, MatDialogTitle, MatDialogContent } from '@angular/material/dialog';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -15,6 +15,7 @@ import { DatePipe } from '@angular/common';
       overflow-y: auto;
     }
   `],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatIconButton, MatDialogClose, MatIcon, MatDialogTitle, CdkScrollable, MatDialogContent, DatePipe]
 })
 export class DialogsViewComponent {

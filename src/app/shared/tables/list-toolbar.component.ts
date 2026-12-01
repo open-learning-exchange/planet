@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
-  Component, ContentChild, DestroyRef, TemplateRef, ViewChild, ViewEncapsulation, effect, input, output, signal
+  Component, ContentChild, DestroyRef, TemplateRef, ViewChild, ViewEncapsulation, effect, input, output, signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { MatBadge } from '@angular/material/badge';
 import { MatButton, MatIconButton } from '@angular/material/button';
@@ -34,6 +35,7 @@ export const searchSelectionFilters = (
   templateUrl: './list-toolbar.component.html',
   styleUrls: [ './list-toolbar.component.scss' ],
   encapsulation: ViewEncapsulation.None,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     NgTemplateOutlet, MatBadge, MatButton, MatIconButton, MatChip, MatChipRemove, MatChipSet, MatIcon, MatToolbar, MatToolbarRow
   ]

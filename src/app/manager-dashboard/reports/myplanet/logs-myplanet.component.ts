@@ -1,4 +1,4 @@
-import { Component, Inject, LOCALE_ID, OnInit } from '@angular/core';
+import { Component, Inject, LOCALE_ID, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { formatDate } from '@angular/common';
 import { NonNullableFormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
@@ -23,6 +23,7 @@ import { MyPlanetTableComponent } from './myplanet-table.component';
 @Component({
   templateUrl: './logs-myplanet.component.html',
   styleUrls: ['./myplanet.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MyPlanetToolbarComponent,
     FormsModule,

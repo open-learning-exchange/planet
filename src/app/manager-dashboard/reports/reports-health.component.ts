@@ -1,4 +1,4 @@
-import { Component, Inject, Input, LOCALE_ID, OnChanges, EventEmitter, Output, ViewChild } from '@angular/core';
+import { Component, Inject, Input, LOCALE_ID, OnChanges, EventEmitter, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import type { ChartConfiguration } from 'chart.js';
 import { MatFormField } from '@angular/material/form-field';
 import { MatSelect } from '@angular/material/select';
@@ -36,6 +36,7 @@ import { ReportsDetailActivitiesComponent } from './reports-detail/reports-detai
       align-self: center;
     }
   `],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [LabelComponent, MatFormField, MatSelect, MatOption, ReportsDetailActivitiesComponent]
 })
 export class ReportsHealthComponent implements OnChanges {

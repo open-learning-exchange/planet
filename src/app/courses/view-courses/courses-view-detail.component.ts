@@ -1,4 +1,4 @@
-import { Component, Input, Inject, OnInit, OnChanges, OnDestroy } from '@angular/core';
+import { Component, Input, Inject, OnInit, OnChanges, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { Router, ActivatedRoute } from '@angular/router';
 import { MAT_DIALOG_DATA, MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose } from '@angular/material/dialog';
 import { Subject } from 'rxjs';
@@ -30,6 +30,7 @@ import { environment } from '../../../environments/environment';
     border-radius: 4px;
     margin-bottom: 1rem;
   }` ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [PlanetRatingComponent, LanguageLabelComponent, PlanetMarkdownComponent, DatePipe]
 })
 export class CoursesViewDetailComponent implements OnChanges {
@@ -71,6 +72,7 @@ export class CoursesViewDetailComponent implements OnChanges {
       </mat-dialog-actions>
     }
     `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatDialogTitle, CdkScrollable, MatDialogContent, CoursesViewDetailComponent, MatDialogActions, MatButton, MatDialogClose]
 })
 export class CoursesViewDetailDialogComponent implements OnInit, OnDestroy {

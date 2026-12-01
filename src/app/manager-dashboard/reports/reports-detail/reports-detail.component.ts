@@ -1,4 +1,4 @@
-import { Component, Inject, LOCALE_ID, OnInit, OnDestroy, ViewEncapsulation, HostBinding, ViewChild } from '@angular/core';
+import { Component, Inject, LOCALE_ID, OnInit, OnDestroy, ViewEncapsulation, HostBinding, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { formatDate as formatLocaleDate } from '@angular/common';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
@@ -65,6 +65,7 @@ interface DateFilterForm {
   templateUrl: './reports-detail.component.html',
   styleUrls: ['reports-detail.scss'],
   encapsulation: ViewEncapsulation.None,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ListToolbarComponent,
     MatToolbar,

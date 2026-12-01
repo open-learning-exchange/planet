@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild, AfterViewChecked, OnDestroy, Input, Output, EventEmitter } from '@angular/core';
+import { Component, OnInit, ViewChild, AfterViewChecked, OnDestroy, Input, Output, EventEmitter, ChangeDetectionStrategy } from '@angular/core';
 import { MatPaginator } from '@angular/material/paginator';
 import { MatSort, MatSortHeader } from '@angular/material/sort';
 import {
@@ -50,6 +50,7 @@ const columnsByFilterAndMode = {
   selector: 'planet-submissions',
   templateUrl: './submissions.component.html',
   styleUrls: ['./submission.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ListToolbarComponent,
     MatToolbar,

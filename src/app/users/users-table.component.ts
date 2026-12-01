@@ -1,5 +1,6 @@
 import {
-  Component, OnInit, OnDestroy, ViewChild, AfterViewInit, Input, Output, EventEmitter, OnChanges
+  Component, OnInit, OnDestroy, ViewChild, AfterViewInit, Input, Output, EventEmitter, OnChanges,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatPaginator } from '@angular/material/paginator';
@@ -45,6 +46,7 @@ export class TableState {
   selector: 'planet-users-table',
   templateUrl: './users-table.component.html',
   styleUrls: ['./users-table.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     NgClass,
     PlanetLoadingSpinnerComponent,

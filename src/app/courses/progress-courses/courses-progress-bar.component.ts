@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges } from '@angular/core';
+import { Component, Input, OnChanges, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import { NgClass } from '@angular/common';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -9,6 +9,7 @@ import { blockingStepIndex, stepProgress } from '../courses.utils';
   selector: 'planet-courses-progress-bar',
   templateUrl: 'courses-progress-bar.component.html',
   styleUrls: ['courses-progress-bar.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatTooltip, NgClass]
 })
 export class CoursesProgressBarComponent implements OnChanges {

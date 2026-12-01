@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges, Output, EventEmitter } from '@angular/core';
+import { Component, Input, OnChanges, Output, EventEmitter, ChangeDetectionStrategy } from '@angular/core';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatSelect } from '@angular/material/select';
 import { MatOption } from '@angular/material/autocomplete';
@@ -20,6 +20,7 @@ import { attachNamesToPlanets } from '../../manager-dashboard/reports/reports.ut
       </mat-select>
     </mat-form-field>
     `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatFormField, MatLabel, MatSelect, MatOption]
 })
 export class CoursesProgressPlanetSelectorComponent implements OnChanges {

@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ViewChild, Input } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewChild, Input, ChangeDetectionStrategy } from '@angular/core';
 import { Subject } from 'rxjs';
 import { Router, ActivatedRoute, ParamMap } from '@angular/router';
 import { takeUntil, debounceTime, map, finalize } from 'rxjs/operators';
@@ -39,6 +39,7 @@ const roleLabels = {
 @Component({
   selector: 'planet-users',
   templateUrl: './users.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ListToolbarComponent,
     ListActionsComponent,

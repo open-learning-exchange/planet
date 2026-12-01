@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges } from '@angular/core';
+import { Component, Input, OnChanges, ChangeDetectionStrategy } from '@angular/core';
 import { MatTooltip } from '@angular/material/tooltip';
 
 import { DeviceInfoService, DeviceType } from '@shared/ui/device-info.service';
@@ -25,6 +25,7 @@ import { TagsService } from './tags.service';
       </span>
     `,
     selector: 'planet-tag-selected-input',
+    changeDetection: ChangeDetectionStrategy.Eager,
     imports: [MatTooltip]
   })
 export class PlanetTagSelectedInputComponent implements OnChanges {

@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges } from '@angular/core';
+import { Component, Input, OnChanges, ChangeDetectionStrategy } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { fileTypes } from './resources.constants';
@@ -18,6 +18,7 @@ import { resourceFileType } from './resources.utils';
     :host { display: inline-flex; flex-shrink: 0; vertical-align: middle; margin-inline-end: 0.25rem; }
     mat-icon { font-size: 1.25rem; width: 1.25rem; height: 1.25rem; }
   `],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [ MatIcon, MatTooltip ]
 })
 export class ResourcesIconComponent implements OnChanges {

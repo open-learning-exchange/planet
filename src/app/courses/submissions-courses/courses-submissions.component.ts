@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Router, ActivatedRoute } from '@angular/router';
 
 import { CouchService } from '@shared/database/couchdb.service';
@@ -22,6 +22,7 @@ import { SubmissionsComponent } from '../../submissions/submissions.component';
       </planet-submissions>
     }
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [ SubmissionsComponent, PlanetLoadingSpinnerComponent ]
 })
 export class CoursesSubmissionsComponent implements OnInit {

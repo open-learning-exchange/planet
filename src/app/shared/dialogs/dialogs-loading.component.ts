@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
 
 @Component({
@@ -22,6 +22,7 @@ import { MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
       100% { transform: rotate(360deg); }
     }
   `],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatDialogTitle]
 })
 

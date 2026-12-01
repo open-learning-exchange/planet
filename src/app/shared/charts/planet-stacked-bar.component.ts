@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges, HostBinding } from '@angular/core';
+import { Component, Input, OnChanges, HostBinding, ChangeDetectionStrategy } from '@angular/core';
 import { NgClass, NgStyle, PercentPipe } from '@angular/common';
 
 @Component({
@@ -29,6 +29,7 @@ import { NgClass, NgStyle, PercentPipe } from '@angular/common';
       margin: 0 0.2rem;
     }
   `],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [NgClass, NgStyle, PercentPipe]
 })
 export class PlanetStackedBarComponent implements OnChanges {

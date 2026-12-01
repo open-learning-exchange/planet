@@ -1,4 +1,4 @@
-import { Component, OnInit, Input, ViewChild } from '@angular/core';
+import { Component, OnInit, Input, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
 import { languages } from './languages';
 import { Router } from '@angular/router';
@@ -10,6 +10,7 @@ import { MatIcon } from '@angular/material/icon';
   selector: 'planet-language',
   templateUrl: './planet-language.component.html',
   styleUrls: ['./planet-language.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatButton, MatMenuTrigger, MatIcon, MatMenu, MatMenuItem]
 })
 export class PlanetLanguageComponent implements OnInit {

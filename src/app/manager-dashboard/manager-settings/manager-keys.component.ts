@@ -1,4 +1,4 @@
-import { Component, Input, OnInit } from '@angular/core';
+import { Component, Input, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { concat, Observable } from 'rxjs';
@@ -19,6 +19,7 @@ import { ConfigurationService, KeyService } from '../../configuration/configurat
   selector: 'planet-manager-keys',
   templateUrl: './manager-keys.component.html',
   styleUrls: [ './manager-settings.shared.scss' ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ReactiveFormsModule, MatButton, MatCard, MatCardHeader, MatCardTitle, MatCardContent,
     MatList, MatListItem, MatListItemTitle, MatFormField, MatLabel, MatInput

@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { takeUntil, finalize } from 'rxjs/operators';
 import { Observable, Subject, defer } from 'rxjs';
@@ -33,6 +33,7 @@ import { formatResourceAttachmentSize, formatResourceAttachmentsSize } from '../
 @Component({
   templateUrl: './resources-view.component.html',
   styleUrls: ['./resources-view.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatToolbar,
     MatIconAnchor,

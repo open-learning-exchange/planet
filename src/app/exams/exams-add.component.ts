@@ -1,4 +1,4 @@
-import { Component, OnInit, HostListener } from '@angular/core';
+import { Component, OnInit, HostListener, ChangeDetectionStrategy } from '@angular/core';
 import {
   AbstractControl,
   AsyncValidatorFn,
@@ -78,6 +78,7 @@ interface ExamDocumentInfo {
 @Component({
   templateUrl: 'exams-add.component.html',
   styleUrls: ['exams-add.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatToolbar,
     MatIconAnchor,

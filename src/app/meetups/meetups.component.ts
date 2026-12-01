@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild, AfterViewInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, ViewChild, AfterViewInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { MatPaginator, PageEvent } from '@angular/material/paginator';
 import { MatSort, MatSortHeader } from '@angular/material/sort';
 import {
@@ -53,6 +53,7 @@ import { FeedbackDirective } from '../feedback/feedback.directive';
       align-self: flex-start;
     }
   `],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ListActionsComponent,
     ListToolbarComponent,

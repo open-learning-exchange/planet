@@ -1,4 +1,4 @@
-import { Component, Inject, OnDestroy, OnInit } from '@angular/core';
+import { Component, Inject, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef, MatDialogTitle, MatDialogContent } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import { Subject, of } from 'rxjs';
@@ -26,6 +26,7 @@ import { ChallengeTask, ChallengesService, PlanetChallenge, REPEATABLE_TASK_TYPE
       <p class="success-msg">{{ challenge.successMessage }}</p>
     </div>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./challenges-announcement-dialog.component.scss']
 })
 export class ChallengesAnnouncementSuccessDialogComponent {
@@ -42,6 +43,7 @@ export class ChallengesAnnouncementSuccessDialogComponent {
 @Component({
   templateUrl: './challenges-announcement-dialog.component.html',
   styleUrls: ['./challenges-announcement-dialog.component.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatDialogTitle, CdkScrollable, MatDialogContent, NgClass, MatProgressSpinner, MatIcon, MatAnchor]
 })
 export class ChallengesAnnouncementDialogComponent implements OnInit, OnDestroy {

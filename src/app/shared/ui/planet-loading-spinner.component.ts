@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 
 @Component({
@@ -24,6 +24,7 @@ import { MatProgressSpinner } from '@angular/material/progress-spinner';
       }
     }
   `],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatProgressSpinner]
 })
 export class PlanetLoadingSpinnerComponent {

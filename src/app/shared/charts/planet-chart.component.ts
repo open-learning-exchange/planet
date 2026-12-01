@@ -1,4 +1,4 @@
-import { Component, ElementRef, Input, NgZone, OnChanges, OnDestroy, ViewChild } from '@angular/core';
+import { Component, ElementRef, Input, NgZone, OnChanges, OnDestroy, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -20,6 +20,7 @@ const registerablesByType: Record<PlanetChartType, RegisterableKey[]> = {
   selector: 'planet-chart',
   templateUrl: './planet-chart.component.html',
   styleUrls: [ './planet-chart.component.scss' ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [ MatIconButton, MatIcon, MatTooltip ]
 })
 export class PlanetChartComponent implements OnChanges, OnDestroy {

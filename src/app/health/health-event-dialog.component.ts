@@ -1,4 +1,4 @@
-import { Component, Inject, LOCALE_ID, OnInit, OnDestroy } from '@angular/core';
+import { Component, Inject, LOCALE_ID, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import { timer, of, combineLatest } from 'rxjs';
@@ -17,6 +17,7 @@ import { UsersService } from '../users/users.service';
 
 @Component({
   templateUrl: './health-event-dialog.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatDialogTitle, CdkScrollable, MatDialogContent, PlanetMarkdownComponent,
     MatDialogActions, MatButton, MatDialogClose, DatePipe

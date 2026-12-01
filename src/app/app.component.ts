@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { MatIconRegistry } from '@angular/material/icon';
 import { Router, NavigationStart, RouterOutlet } from '@angular/router';
@@ -14,6 +14,7 @@ import { StateService } from '@shared/state.service';
       <div class="navigation-blocker"></div>
     }
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [Dir, RouterOutlet]
 })
 export class AppComponent {

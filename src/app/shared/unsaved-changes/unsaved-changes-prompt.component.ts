@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 
 import { DialogsPromptComponent } from '@shared/dialogs/dialogs-prompt.component';
@@ -7,6 +7,7 @@ export const warningMsg = $localize`You have unsaved changes. Are you sure you w
 
 @Component({
   template: '',
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false
 })
 export class UnsavedChangesPromptComponent {

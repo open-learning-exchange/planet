@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import {
   AbstractControl, AsyncValidatorFn, FormControl, FormGroup, NonNullableFormBuilder, Validators, ReactiveFormsModule
 } from '@angular/forms';
@@ -97,6 +97,7 @@ interface ContactForm {
       flex: 0 0 56px;
     }
   `],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatStepper,
     MatStep,

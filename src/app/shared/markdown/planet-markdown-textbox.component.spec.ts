@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { Component, ElementRef } from '@angular/core';
+import { Component, ElementRef, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
@@ -188,6 +188,7 @@ class FakeEasyMDE {
 
 @Component({
   template: '<planet-markdown-textbox [formControl]="control" imageGroup="community"></planet-markdown-textbox>',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [ ReactiveFormsModule, PlanetMarkdownTextboxComponent ]
 })
 class FormControlHostComponent {
@@ -196,6 +197,7 @@ class FormControlHostComponent {
 
 @Component({
   template: '<planet-markdown-textbox [formControl]="control"></planet-markdown-textbox>',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [ ReactiveFormsModule, PlanetMarkdownTextboxComponent ]
 })
 class PlainFormControlHostComponent {
@@ -204,6 +206,7 @@ class PlainFormControlHostComponent {
 
 @Component({
   template: '<planet-markdown-textbox [formControl]="control" imageGroup="community"></planet-markdown-textbox>',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [ ReactiveFormsModule, PlanetMarkdownTextboxComponent ]
 })
 class RequiredFormControlHostComponent {
@@ -212,6 +215,7 @@ class RequiredFormControlHostComponent {
 
 @Component({
   template: '<planet-markdown-textbox [(ngModel)]="comment"></planet-markdown-textbox>',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [ FormsModule, PlanetMarkdownTextboxComponent ]
 })
 class NgModelHostComponent {

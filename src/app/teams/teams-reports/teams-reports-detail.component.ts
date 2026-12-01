@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges } from '@angular/core';
+import { Component, Input, OnChanges, ChangeDetectionStrategy } from '@angular/core';
 import { MatDivider } from '@angular/material/list';
 import { NgClass, CurrencyPipe, DatePipe } from '@angular/common';
 
@@ -11,6 +11,7 @@ import { TeamsAttachmentsService } from '../teams-attachments.service';
   selector: 'planet-teams-reports-detail',
   templateUrl: './teams-reports-detail.component.html',
   styleUrls: ['./teams-reports-detail.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatDivider, NgClass, PlanetMarkdownComponent, CurrencyPipe, DatePipe]
 })
 export class TeamsReportsDetailComponent implements OnChanges {
