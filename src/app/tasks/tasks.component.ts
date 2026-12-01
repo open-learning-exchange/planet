@@ -156,7 +156,6 @@ export class TasksComponent implements OnInit, OnDestroy {
     this.openAddDialog({ link: this.link, sync: this.sync }, task, () => {
       this.tasksService.getTasks();
       if (!task) {
-        // A new task has no assignees yet, so myTasks would hide it.
         this.setOnlyMine(false);
       }
       const msg = task ? $localize`Task updated successfully` : $localize`Task created successfully`;
@@ -231,7 +230,6 @@ export class TasksComponent implements OnInit, OnDestroy {
     this.tasksService.getTasks();
   }
 
-  // A save already in flight for this task holds the current _rev, so a second one would 409; it is dropped.
   setTaskStatus(task: any, status: TaskStatus) {
     if (this.statusSaves.has(task._id) || this.assigneeUpdates.has(task._id) || status === effectiveTaskStatus(task)) {
       return;
@@ -376,7 +374,6 @@ export class TasksComponent implements OnInit, OnDestroy {
     }
   }
 
-  // CDK reports a release outside every column against the last column the card crossed.
   dropTask(event: CdkDragDrop<TaskStatus>) {
     if (event.isPointerOverContainer) {
       this.setTaskStatus(event.item.data, event.container.data);
@@ -467,7 +464,6 @@ export class TasksComponent implements OnInit, OnDestroy {
     });
   }
 
-  // An assignment being saved is not on the task document yet, so the pending list wins until it lands.
   private taskAssignees(task: any): any[] {
     return this.assigneeUpdates.get(task?._id)?.assignees || effectiveAssignees(task);
   }
