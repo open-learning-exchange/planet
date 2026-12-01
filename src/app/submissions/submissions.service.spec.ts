@@ -315,4 +315,47 @@ describe('SubmissionsService survey exports', () => {
     expect(labels).toEqual([ 'Yes', 'Other' ]);
     expect(data).toEqual([ 1, 2 ]);
   });
+
+  it('charts translated answers by choice id and counts every response from one collector', () => {
+    const question = { index: 0, type: 'select', choices: [ { id: 'a', text: 'Yes' }, { id: 'b', text: 'No' } ] };
+    const collector = { _id: 'org.couchdb.user:collector' };
+    const submissions = [
+      { user: collector, answers: [ { value: { id: 'a', text: 'Sí' } } ] },
+      { user: collector, answers: [ { value: { id: 'a', text: 'Sí' } } ] },
+      { user: collector, answers: [ { value: { id: 'b', text: 'No' } } ] }
+    ];
+
+    const { labels, data } = service.aggregateQuestionResponses(question, submissions, 'count');
+
+    expect(labels).toEqual([ 'Yes', 'No' ]);
+    expect(data).toEqual([ 2, 1 ]);
+  });
+
+  it('counts a response once per bar and skips Other once the question drops it', () => {
+    const question = { index: 0, type: 'selectMultiple', choices: [ { id: 'a', text: 'Red' }, { id: 'b', text: 'Red' } ] };
+    const submissions = [
+      { answers: [ { value: [ { id: 'a', text: 'Red' }, { id: 'b', text: 'Red' }, { id: 'other', text: 'Pink', isOther: true } ] } ] }
+    ];
+
+    const { labels, responseCounts, totalSelections } = service.aggregateQuestionResponses(question, submissions, 'count');
+
+    expect(labels).toEqual([ 'Red' ]);
+    expect(responseCounts).toEqual([ 1 ]);
+    expect(totalSelections).toBe(1);
+  });
+
+  it('gives multiple choice percentages of responses and of selections', () => {
+    const question = { index: 0, type: 'selectMultiple', choices: [ { id: 'a', text: 'Red' }, { id: 'b', text: 'Blue' } ] };
+    const collector = { _id: 'org.couchdb.user:collector' };
+    const submissions = [
+      { user: collector, answers: [ { value: [ { id: 'a', text: 'Rojo' }, { id: 'b', text: 'Azul' } ] } ] },
+      { user: collector, answers: [ { value: [ { id: 'b', text: 'Azul' } ] } ] }
+    ];
+
+    const byResponses = service.aggregateQuestionResponses(question, submissions, 'percent', 'responses');
+    const bySelections = service.aggregateQuestionResponses(question, submissions, 'percent', 'selections');
+
+    expect(byResponses).toMatchObject({ responseCounts: [ 1, 2 ], totalResponses: 2, data: [ 50, 100 ] });
+    expect(bySelections).toMatchObject({ totalSelections: 3, data: [ 33.3, 66.7 ] });
+  });
 });
