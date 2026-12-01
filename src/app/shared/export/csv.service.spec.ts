@@ -167,20 +167,12 @@ describe('CsvService', () => {
       expect(csv).toEqual([ [ 'Intro,=1+1, "Basics"' ], [ '\'=HYPERLINK("x")' ], [ 'Question 1: yes, "no"' ], [ 'yes' ] ]);
     });
 
-    it('writes the rows the preview closes with, in their order', () => {
-      closeWith = rows => [ ...rows ].reverse();
-
-      const csv = exportedCsv(() => service.exportCSV({ data: [ { Name: 'Ada' }, { Name: 'Grace' } ], title: 'Report' }));
-
-      expect(dialog.open.mock.calls[0][1].data).toEqual(expect.objectContaining({ columns: [ 'Name' ], sortable: true }));
-      expect(csv).toEqual([ [ 'Report' ], [ 'Name' ], [ 'Grace' ], [ 'Ada' ] ]);
-    });
-
-    it('keeps the preview\'s columns when a sort puts a row with fewer fields first', () => {
+    it('writes the rows the preview closes with, in their order and under the preview\'s columns', () => {
       closeWith = rows => [ ...rows ].reverse();
 
       const csv = exportedCsv(() => service.exportCSV({ data: [ { Name: 'Ada', Note: 'x' }, { Name: 'Grace' } ], title: 'Report' }));
 
+      expect(dialog.open.mock.calls[0][1].data).toEqual(expect.objectContaining({ columns: [ 'Name', 'Note' ], sortable: true }));
       expect(csv).toEqual([ [ 'Report' ], [ 'Name', 'Note' ], [ 'Grace', '' ], [ 'Ada', 'x' ] ]);
     });
 
