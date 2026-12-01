@@ -1,6 +1,7 @@
 import {
   Component, Input, ElementRef, ViewChild, Output, EventEmitter, AfterViewChecked,
-  ChangeDetectorRef, HostBinding, computed, forwardRef, input, signal
+  ChangeDetectorRef, HostBinding, computed, forwardRef, input, signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { defer } from 'rxjs';
 import { tap } from 'rxjs/operators';
@@ -35,6 +36,7 @@ import { environment } from '../../environments/environment';
     <span>{{cardTitle}}</span>
   `,
   styleUrls: ['./dashboard-tile-title.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatIcon]
 })
 export class DashboardTileTitleComponent {
@@ -49,6 +51,7 @@ export class DashboardTileTitleComponent {
   selector: 'planet-dashboard-tile',
   templateUrl: './dashboard-tile.component.html',
   styleUrls: ['./dashboard-tile.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatCard,
     RouterLink,

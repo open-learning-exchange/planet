@@ -1,4 +1,4 @@
-import { Component, OnInit, Input, EventEmitter, Output, HostListener } from '@angular/core';
+import { Component, OnInit, Input, EventEmitter, Output, HostListener, ChangeDetectionStrategy } from '@angular/core';
 import { FormArray, FormControl, FormGroup, NonNullableFormBuilder, Validators, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { interval, of, race } from 'rxjs';
@@ -64,6 +64,7 @@ interface MeetupFormControls {
       max-width: 750px;
     }
   `],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatToolbar,
     MatIconButton,

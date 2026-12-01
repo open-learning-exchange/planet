@@ -3,7 +3,7 @@
  *  list, rendered as a Material table
  */
 
-import { Component, Inject, ViewChild, AfterViewInit, OnDestroy } from '@angular/core';
+import { Component, Inject, ViewChild, AfterViewInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogContent, MatDialogActions, MatDialogClose } from '@angular/material/dialog';
 import { MatPaginator, PageEvent } from '@angular/material/paginator';
 import {
@@ -42,6 +42,7 @@ import { fullName } from '@shared/utils';
       overflow-y: auto;
     }
   `],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     CdkScrollable,
     MatDialogContent,

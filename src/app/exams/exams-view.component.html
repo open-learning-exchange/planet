@@ -45,7 +45,7 @@
       </button>
     }
   </mat-menu>
-  <planet-markdown class="question-body" [content]="question?.body"></planet-markdown>
+  <planet-markdown class="question-body" [content]="$safeNavigationMigration(question?.body)"></planet-markdown>
   <div>
     @switch (mode) {
       @case ('take') {

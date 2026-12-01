@@ -1,4 +1,6 @@
-import { Component, OnInit, OnDestroy, ViewChild, ElementRef, ChangeDetectorRef, Input, AfterViewInit } from '@angular/core';
+import {
+  Component, OnInit, OnDestroy, ViewChild, ElementRef, ChangeDetectorRef, Input, AfterViewInit, ChangeDetectionStrategy
+} from '@angular/core';
 import { NonNullableFormBuilder, FormGroup, FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Subject } from 'rxjs';
 import { filter, takeUntil } from 'rxjs/operators';
@@ -25,6 +27,7 @@ type PromptFormGroup = FormGroup<{ prompt: FormControl<string> }>;
   selector: 'planet-chat-window',
   templateUrl: './chat-window.component.html',
   styleUrls: ['./chat-window.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     PlanetMarkdownComponent,
     NgClass,

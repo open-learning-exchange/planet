@@ -27,7 +27,7 @@
       </div>
       @if (!parent && !isDialog) {
         <div>
-          <button mat-stroked-button class="margin-lr-3" [disabled]="this.dateNow > (meetupDetail?.endDate || meetupDetail?.startDate)" (click)="openInviteMemberDialog()">
+          <button mat-stroked-button class="margin-lr-3" [disabled]="!meetupDetail || this.dateNow > (meetupDetail.endDate || meetupDetail.startDate)" (click)="openInviteMemberDialog()">
             <span i18n>Invite Member</span>
           </button>
           <button mat-raised-button color="accent" class="margin-lr-3" [matTooltip]="joinMeetupTooltip()" [disabled]="isMeetupDisabled()" (click)="joinMeetup()">
@@ -51,19 +51,19 @@
           <p><b i18n>Category:</b> {{meetupDetail?.category}}</p>
         }
         @if (meetupDetail?.startDate || meetupDetail?.endDate) {
-          <p><b i18n>Date:</b> {{meetupDetail?.startDate | date: 'fullDate'}} {{ meetupDetail?.endDate && (meetupDetail?.endDate | date: 'fullDate') !== (meetupDetail?.startDate | date: 'fullDate') ? '- ' + (meetupDetail?.endDate | date: 'fullDate') : '' }}</p>
+          <p><b i18n>Date:</b> {{$safeNavigationMigration(meetupDetail?.startDate) | date: 'fullDate'}} {{ meetupDetail?.endDate && ($safeNavigationMigration(meetupDetail?.endDate) | date: 'fullDate') !== ($safeNavigationMigration(meetupDetail?.startDate) | date: 'fullDate') ? '- ' + ($safeNavigationMigration(meetupDetail?.endDate) | date: 'fullDate') : '' }}</p>
         }
         @if (meetupDetail?.deadline) {
-          <p><b i18n>Deadline:</b> {{meetupDetail?.deadline | date: 'fullDate'}} {{meetupDetail?.deadline | date: 'shortTime'}}</p>
+          <p><b i18n>Deadline:</b> {{$safeNavigationMigration(meetupDetail?.deadline) | date: 'fullDate'}} {{$safeNavigationMigration(meetupDetail?.deadline) | date: 'shortTime'}}</p>
         }
         @if (meetupDetail?.completedTime) {
-          <p><b i18n>Completed On:</b> {{meetupDetail?.completedTime | date: 'fullDate'}} {{meetupDetail?.completedTime | date: 'shortTime'}}</p>
+          <p><b i18n>Completed On:</b> {{$safeNavigationMigration(meetupDetail?.completedTime) | date: 'fullDate'}} {{$safeNavigationMigration(meetupDetail?.completedTime) | date: 'shortTime'}}</p>
         }
         @if (meetupDetail?.startTime || meetupDetail?.endTime) {
           <p i18n><b>Time:</b> {{meetupDetail?.startTime}} {{ meetupDetail?.endTime ? '-' : '' }} {{meetupDetail?.endTime}}</p>
         }
         @if (meetupDetail?.recurring && meetupDetail?.recurring !== 'none') {
-          <p><b i18n>Recurring:</b> {{meetupDetail?.recurring | titlecase}} for {{ meetupDetail?.recurringNumber }} {{ meetupDetail?.recurring === 'daily' ? 'days' : 'weeks' }}</p>
+          <p><b i18n>Recurring:</b> {{$safeNavigationMigration(meetupDetail?.recurring) | titlecase}} for {{ meetupDetail?.recurringNumber }} {{ meetupDetail?.recurring === 'daily' ? 'days' : 'weeks' }}</p>
         }
         @if (meetupDetail?.recurring === 'weekly') {
           <p><b i18n>Recurring Days: </b>@for (day of meetupDetail?.day; track day; let isLast = $last) {
@@ -74,7 +74,7 @@
         <p><b i18n>Location:</b> {{meetupDetail?.meetupLocation}}</p>
       }
       @if (meetupDetail?.meetupLink) {
-        <p><b i18n>Link: </b> <a [href]="meetupDetail?.meetupLink" target="_blank" rel="noopener noreferrer">{{meetupDetail?.meetupLink}}</a></p>
+        <p><b i18n>Link: </b> <a [href]="$safeNavigationMigration(meetupDetail?.meetupLink)" target="_blank" rel="noopener noreferrer">{{meetupDetail?.meetupLink}}</a></p>
       }
       @let meetupAssignees = effectiveAssignees(meetupDetail);
       @if (meetupAssignees.length > 0) {
@@ -89,7 +89,7 @@
       @if (meetupDetail?.description) {
         <b i18n>Description:</b>
         <planet-markdown
-          [content]="meetupDetail?.description"
+          [content]="$safeNavigationMigration(meetupDetail?.description)"
           [imageSource]="parent ? 'parent' : 'local'">
         </planet-markdown>
       }

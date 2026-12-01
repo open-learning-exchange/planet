@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { MatAnchor } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 
@@ -13,6 +13,7 @@ import { RouterLink } from '@angular/router';
       padding-top: 10vh;
     }
   `],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatAnchor, RouterLink]
 })
 export class PageNotFoundComponent {

@@ -1,5 +1,6 @@
 import {
-  Component, Input, OnInit, OnChanges, EventEmitter, Output, AfterViewInit, ViewChild, OnDestroy, SimpleChanges, ElementRef
+  Component, Input, OnInit, OnChanges, EventEmitter, Output, AfterViewInit, ViewChild, OnDestroy, SimpleChanges, ElementRef,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { ActivatedRoute, Router, NavigationEnd } from '@angular/router';
@@ -41,6 +42,7 @@ import { NewsListItemComponent } from './news-list-item.component';
   selector: 'planet-news-list',
   templateUrl: './news-list.component.html',
   styleUrls: ['./news-list.component.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatButton,
     NewsListItemComponent,

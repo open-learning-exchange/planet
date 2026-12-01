@@ -1,5 +1,6 @@
 import {
-  Component, Input, ViewEncapsulation, OnChanges, Output, EventEmitter, OnInit, ViewChildren, QueryList, ViewChild
+  Component, Input, ViewEncapsulation, OnChanges, Output, EventEmitter, OnInit, ViewChildren, QueryList, ViewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { MatSelectionList, MatListOption, MatListItemTitle } from '@angular/material/list';
@@ -58,6 +59,7 @@ export const coursesSearchCategories = [
     `,
   selector: 'planet-courses-search-list',
   encapsulation: ViewEncapsulation.None,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatSelectionList, MatListOption, MatListItemTitle, MatFormField, MatLabel, MatSelect, MatOption, NgTemplateOutlet]
 })
 export class CoursesSearchListComponent {
@@ -104,6 +106,7 @@ export class CoursesSearchListComponent {
     `,
   selector: 'planet-courses-search',
   encapsulation: ViewEncapsulation.None,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [CoursesSearchListComponent]
 })
 export class CoursesSearchComponent implements OnInit, OnChanges {

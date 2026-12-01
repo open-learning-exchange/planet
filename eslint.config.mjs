@@ -5,19 +5,10 @@ import stylistic from "@stylistic/eslint-plugin";
 import _import from "eslint-plugin-import";
 import jsdoc from "eslint-plugin-jsdoc";
 import preferArrow from "eslint-plugin-prefer-arrow";
+import angularTemplate from "@angular-eslint/eslint-plugin-template";
+import angularTemplateParser from "@angular-eslint/template-parser";
+import typescriptParser from "@typescript-eslint/parser";
 import { fixupPluginRules } from "@eslint/compat";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import js from "@eslint/js";
-import { FlatCompat } from "@eslint/eslintrc";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const compat = new FlatCompat({
-    baseDirectory: __dirname,
-    recommendedConfig: js.configs.recommended,
-    allConfig: js.configs.all
-});
 
 const rxjsPath = {
     name: "rxjs/Rx",
@@ -44,11 +35,12 @@ const restrictedImports = (bucketRegex, paths = [rxjsPath, ...markdownPaths]) =>
 
 export default defineConfig([globalIgnores(["projects/**/*", "gateway/**/*"]), {
     files: ["**/*.ts"],
-    extends: compat.extends("plugin:@angular-eslint/template/process-inline-templates"),
+    processor: "@angular-eslint/template/extract-inline-html",
 
     plugins: {
         "@typescript-eslint": typescriptEslint,
         "@angular-eslint": angularEslint,
+        "@angular-eslint/template": angularTemplate,
         "@stylistic": stylistic,
         import: fixupPluginRules(_import),
         jsdoc,
@@ -56,6 +48,7 @@ export default defineConfig([globalIgnores(["projects/**/*", "gateway/**/*"]), {
     },
 
     languageOptions: {
+        parser: typescriptParser,
         ecmaVersion: 2020,
         sourceType: "module",
 
@@ -99,7 +92,6 @@ export default defineConfig([globalIgnores(["projects/**/*", "gateway/**/*"]), {
         "@angular-eslint/component-class-suffix": "error",
         "@angular-eslint/contextual-lifecycle": "error",
         "@angular-eslint/directive-class-suffix": "error",
-        "@angular-eslint/no-conflicting-lifecycle": "error",
         "@angular-eslint/no-input-rename": "error",
         "@angular-eslint/no-inputs-metadata-property": "error",
         "@angular-eslint/no-output-native": "error",
@@ -346,6 +338,12 @@ export default defineConfig([globalIgnores(["projects/**/*", "gateway/**/*"]), {
     },
 }, {
     files: ["**/*.html"],
-    extends: compat.extends("plugin:@angular-eslint/template/recommended"),
-    rules: {},
+    plugins: { "@angular-eslint/template": angularTemplate },
+    languageOptions: { parser: angularTemplateParser },
+    rules: {
+        "@angular-eslint/template/banana-in-box": "error",
+        "@angular-eslint/template/eqeqeq": "error",
+        "@angular-eslint/template/no-negated-async": "error",
+        "@angular-eslint/template/prefer-control-flow": "error",
+    },
 }]);

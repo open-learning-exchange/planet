@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { switchMap } from 'rxjs/operators';
@@ -27,6 +27,7 @@ type PublicSurveyStep = 'intro' | 'questions' | 'demographics' | 'submitted';
   selector: 'planet-public-survey',
   templateUrl: './public-survey.component.html',
   styleUrls: ['./public-survey.component.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatIcon, PlanetMarkdownComponent, ExamsQuestionFrameComponent, ExamsTakeWidgetComponent, MatButton,
     ReactiveFormsModule, MatFormField, MatLabel, MatHint, MatError, MatInput, MatRadioGroup, MatRadioButton,

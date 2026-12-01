@@ -1,4 +1,6 @@
-import { Component, Input, ViewChild, OnChanges, AfterViewInit, OnInit, Output, EventEmitter } from '@angular/core';
+import {
+  Component, Input, ViewChild, OnChanges, AfterViewInit, OnInit, Output, EventEmitter, ChangeDetectionStrategy
+} from '@angular/core';
 import { MatPaginator } from '@angular/material/paginator';
 import { MatSort, MatSortHeader } from '@angular/material/sort';
 import {
@@ -38,6 +40,7 @@ const columns = {
     MatPaginator,
     DatePipe
   ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     :host {
       display: grid;

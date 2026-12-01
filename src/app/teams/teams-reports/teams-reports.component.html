@@ -118,22 +118,22 @@
               <div class="report-card-hero">
                 <div class="report-card-hero-label" i18n>Net (Profit / Loss)</div>
                 <div class="report-card-hero-value" [ngClass]="card.isLoss ? 'debit' : 'credit'">
-                  {{ card.net | currency:curCode?.code:curCode?.symbol:'1.0-2' }}
+                  {{ card.net | currency:$safeNavigationMigration(curCode?.code):$safeNavigationMigration(curCode?.symbol):'1.0-2' }}
                 </div>
               </div>
               <div class="report-card-stats">
                 <div class="report-card-stat credit">
                   <div class="report-card-stat-label" i18n>Credit</div>
-                  <div class="report-card-stat-value">{{ card.income | currency:curCode?.code:curCode?.symbol:'1.0-2' }}</div>
+                  <div class="report-card-stat-value">{{ card.income | currency:$safeNavigationMigration(curCode?.code):$safeNavigationMigration(curCode?.symbol):'1.0-2' }}</div>
                 </div>
                 <div class="report-card-stat debit">
                   <div class="report-card-stat-label" i18n>Debit</div>
-                  <div class="report-card-stat-value">{{ card.expenses | currency:curCode?.code:curCode?.symbol:'1.0-2' }}</div>
+                  <div class="report-card-stat-value">{{ card.expenses | currency:$safeNavigationMigration(curCode?.code):$safeNavigationMigration(curCode?.symbol):'1.0-2' }}</div>
                 </div>
               </div>
               <div class="report-card-balance">
                 <span i18n>Ending Balance</span>
-                <span class="num">{{ card.endingBalance | currency:curCode?.code:curCode?.symbol:'1.0-2' }}</span>
+                <span class="num">{{ card.endingBalance | currency:$safeNavigationMigration(curCode?.code):$safeNavigationMigration(curCode?.symbol):'1.0-2' }}</span>
               </div>
               @if (card.receiptImageCount > 0) {
                 <div class="report-card-receipt-images">

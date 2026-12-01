@@ -77,11 +77,11 @@
 
   <div class="view-container view-full-height" [ngClass]="{'full-view-container':fullView==='on'}">
     <div class="resource-detail bg-light-grey" [ngClass]="{'invisible':fullView==='on'}">
-      <planet-rating [rating]="resource?.rating" [item]="resource.doc" [parent]="parent" [ratingType]="'resource'"></planet-rating>
+      <planet-rating [rating]="$safeNavigationMigration(resource?.rating)" [item]="resource.doc" [parent]="parent" [ratingType]="'resource'"></planet-rating>
       @if (formattedFileSize) {
         <p><b i18n>Total File Size:</b>{{' ' + formattedFileSize}}</p>
       }
-      <p><b i18n>Description:</b><planet-markdown [content]="resource?.doc?.description"
+      <p><b i18n>Description:</b><planet-markdown [content]="$safeNavigationMigration(resource?.doc?.description)"
         [imageSource]="parent ? 'parent' : 'local'"></planet-markdown></p>
       @if (resource?.doc?.author) {
         <p><b i18n>Author:</b><i>{{' ' + resource?.doc?.author}}</i></p>
@@ -109,10 +109,10 @@
     }</planet-language-label>
   }</p>
   @if (resource?.doc?.medium) {
-    <p><b i18n>Media:</b>{{' '}}<planet-language-label [options]="constantsOptions.media" [label]="resource?.doc?.medium"></planet-language-label></p>
+    <p><b i18n>Media:</b>{{' '}}<planet-language-label [options]="constantsOptions.media" [label]="$safeNavigationMigration(resource?.doc?.medium)"></planet-language-label></p>
   }
   @if (resource?.doc?.language) {
-    <p><b i18n>Language:</b>{{' ' }}<planet-language-label [options]="languageOptions" [label]="resource?.doc?.language"></planet-language-label></p>
+    <p><b i18n>Language:</b>{{' ' }}<planet-language-label [options]="languageOptions" [label]="$safeNavigationMigration(resource?.doc?.language)"></planet-language-label></p>
   }
   <p><b i18n>Subject(s):</b>{{' '}}@for (sub of resource?.doc?.subject; track sub; let isLast = $last) {
   <planet-language-label [options]="constantsOptions.subjectList" [label]="sub">@if (!isLast) {
@@ -130,7 +130,7 @@
 }</p>
 }
 @if (resource?.doc?.resourceType) {
-  <p><b i18n>Type:</b>{{' '}}<planet-language-label [options]="constantsOptions.resourceType" [label]="resource?.doc?.resourceType"></planet-language-label></p>
+  <p><b i18n>Type:</b>{{' '}}<planet-language-label [options]="constantsOptions.resourceType" [label]="$safeNavigationMigration(resource?.doc?.resourceType)"></planet-language-label></p>
 }
 @if (resource?.doc?.sourcePlanet !== planetConfiguration.code && resource?.doc?.sourcePlanet) {
   <p><b i18n>Source:</b>{{' ' + resource?.doc?.sourcePlanet}}</p>

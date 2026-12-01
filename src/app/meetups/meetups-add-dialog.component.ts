@@ -1,4 +1,4 @@
-import { Component, Inject, ViewChild } from '@angular/core';
+import { Component, Inject, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef, MatDialog } from '@angular/material/dialog';
 
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
@@ -28,6 +28,7 @@ import { MeetupsViewComponent } from './view-meetups/meetups-view.component';
   }
 }
 `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MeetupsAddComponent, MeetupsViewComponent]
 })
 export class MeetupsAddDialogComponent implements CanComponentDeactivate {

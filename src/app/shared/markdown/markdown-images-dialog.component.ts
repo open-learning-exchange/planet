@@ -1,4 +1,4 @@
-import { Component, DestroyRef, Inject, OnInit, ViewChild, inject } from '@angular/core';
+import { Component, DestroyRef, Inject, OnInit, ViewChild, inject, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   MAT_DIALOG_DATA, MatDialogRef, MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose
@@ -36,6 +36,7 @@ const normalizedMarkdownImage = (file: File, usedNames: string[]): Promise<Norma
 @Component({
   templateUrl: './markdown-images-dialog.component.html',
   styleUrls: ['./markdown-images-dialog.component.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatDialogTitle,
     CdkScrollable,

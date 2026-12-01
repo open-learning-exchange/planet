@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { MatTableDataSource } from '@angular/material/table';
 
 @Component({
@@ -10,6 +10,7 @@ import { MatTableDataSource } from '@angular/material/table';
       }</ng-container>
     </span>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'planet-filtered-amount'
 })
 export class PlanetFilteredAmountComponent {

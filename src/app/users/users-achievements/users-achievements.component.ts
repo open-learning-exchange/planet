@@ -1,4 +1,4 @@
-import { Component, Inject, LOCALE_ID, OnDestroy, OnInit, ViewEncapsulation } from '@angular/core';
+import { Component, Inject, LOCALE_ID, OnDestroy, OnInit, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
 import { Router, ActivatedRoute, ParamMap, RouterLink } from '@angular/router';
 import { catchError, auditTime, filter, map, shareReplay, switchMap, take, takeUntil } from 'rxjs/operators';
 import { throwError, combineLatest, defer, EMPTY, merge, of, Observable, Subject } from 'rxjs';
@@ -47,6 +47,7 @@ type AchievementsUpdate =
   templateUrl: './users-achievements.component.html',
   styleUrls: ['./users-achievements.scss'],
   encapsulation: ViewEncapsulation.None,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatToolbar,
     MatIconButton,

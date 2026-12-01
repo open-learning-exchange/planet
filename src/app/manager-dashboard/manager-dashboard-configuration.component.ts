@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconAnchor } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
@@ -13,6 +13,7 @@ import { ConfigurationComponent } from '../configuration/configuration.component
     </mat-toolbar>
     <planet-configuration></planet-configuration>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatToolbar, MatIconAnchor, RouterLink, MatIcon, ConfigurationComponent]
 })
 export class ManagerDashboardConfigurationComponent { }

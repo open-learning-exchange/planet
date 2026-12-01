@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { LineController } from 'chart.js';
@@ -41,6 +41,7 @@ class FakeIntersectionObserver {
 
 @Component({
   template: '<planet-chart chartId="test-chart" [labels]="labels" [datasets]="datasets"></planet-chart>',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [ PlanetChartComponent ]
 })
 class HostComponent {

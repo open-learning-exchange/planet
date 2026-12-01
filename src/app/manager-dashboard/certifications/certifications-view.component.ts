@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { Router, ActivatedRoute, ParamMap, RouterLink } from '@angular/router';
 import { Subject, combineLatest } from 'rxjs';
 import { switchMap, takeUntil, auditTime } from 'rxjs/operators';
@@ -36,6 +36,7 @@ import { CoursesComponent } from '../../courses/courses.component';
       height: 100%;
     }
   `],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatToolbar, MatIconButton, RouterLink, MatIcon, MatButton, MatTabGroup, MatTab, CoursesComponent, UsersTableComponent]
 })
 export class CertificationsViewComponent implements OnInit, OnDestroy {

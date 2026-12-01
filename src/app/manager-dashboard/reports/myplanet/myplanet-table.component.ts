@@ -1,4 +1,4 @@
-import { Component, OnChanges, AfterViewInit, ViewChild, Input, OnInit } from '@angular/core';
+import { Component, OnChanges, AfterViewInit, ViewChild, Input, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { MatPaginator } from '@angular/material/paginator';
 import { MatSort, MatSortHeader } from '@angular/material/sort';
 import {
@@ -16,6 +16,7 @@ import { TimePipe } from '../time.pipe';
 @Component({
   selector: 'planet-myplanet-table',
   templateUrl: './myplanet-table.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatTable, MatSort, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCellDef, MatCell, MatSortHeader, MatButton,
     MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, MatPaginator, DatePipe, TimePipe

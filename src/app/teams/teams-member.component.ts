@@ -1,4 +1,6 @@
-import { Component, Input, EventEmitter, Output, OnInit, OnChanges, SimpleChanges, HostBinding } from '@angular/core';
+import {
+  Component, Input, EventEmitter, Output, OnInit, OnChanges, SimpleChanges, HostBinding, ChangeDetectionStrategy
+} from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
@@ -22,6 +24,7 @@ const initialsColorCount = 12;
   selector: 'planet-teams-member',
   templateUrl: './teams-member.component.html',
   styleUrls: [ './teams-member.component.scss' ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatButton,
     MatIconButton,

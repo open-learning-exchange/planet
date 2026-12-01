@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { forkJoin } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 import { MatToolbar } from '@angular/material/toolbar';
@@ -15,6 +15,7 @@ import { SyncDirective } from './sync.directive';
 
 @Component({
   templateUrl: './manager-sync.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatToolbar,
     MatIconButton,

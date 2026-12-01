@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild, AfterViewInit, Input, EventEmitter, Output } from '@angular/core';
+import { Component, OnInit, ViewChild, AfterViewInit, Input, EventEmitter, Output, ChangeDetectionStrategy } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatPaginator } from '@angular/material/paginator';
 import { MatSort, MatSortHeader } from '@angular/material/sort';
@@ -42,6 +42,7 @@ import { enterpriseJoinAgreement } from './teams.utils';
   templateUrl: './teams.component.html',
   styleUrls: ['./teams.scss'],
   selector: 'planet-teams',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ListToolbarComponent,
     MatToolbar,

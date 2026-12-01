@@ -1,5 +1,7 @@
-import { Component, Input, EventEmitter, Output, Directive, ContentChildren, ViewChild,
-  TemplateRef, Injectable, OnDestroy, AfterContentChecked, ViewEncapsulation, HostBinding, QueryList
+import {
+  Component, Input, EventEmitter, Output, Directive, ContentChildren, ViewChild,
+  TemplateRef, Injectable, OnDestroy, AfterContentChecked, ViewEncapsulation, HostBinding, QueryList,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { of, Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
@@ -61,6 +63,7 @@ export class PlanetStepListService {
       </ng-container>
     </ng-template>
     `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatListItemMeta, MatIconButton, MatIcon, MatTooltip]
 })
 export class PlanetStepListItemComponent {
@@ -84,6 +87,7 @@ export class PlanetStepListItemComponent {
   templateUrl: './planet-step-list.component.html',
   styleUrls: ['./planet-step-list.scss'],
   encapsulation: ViewEncapsulation.None,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatNavList, NgClass, MatListItem, NgTemplateOutlet, MatButton, MatIcon]
 })
 export class PlanetStepListComponent implements AfterContentChecked, OnDestroy {

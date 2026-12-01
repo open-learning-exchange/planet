@@ -1,6 +1,7 @@
 import {
   Component, Input, OnInit, OnChanges, EventEmitter, Output, ElementRef,
-  ViewChildren, AfterViewChecked, QueryList, ChangeDetectorRef, OnDestroy
+  ViewChildren, AfterViewChecked, QueryList, ChangeDetectorRef, OnDestroy,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { FormArray, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Subject } from 'rxjs';
@@ -26,6 +27,7 @@ import { CustomValidators } from '../validators/custom-validators';
   selector: 'planet-exam-question',
   templateUrl: 'exams-question.component.html',
   styleUrls: ['exams-question.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     FormsModule,
     ReactiveFormsModule,

@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, FormGroup, NonNullableFormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatFormField, MatLabel, MatError } from '@angular/material/form-field';
 import { MatCheckbox } from '@angular/material/checkbox';
@@ -34,6 +34,7 @@ interface ArchiveFormControls {
       margin: 1rem;
     }
   `],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     FormsModule, ReactiveFormsModule, MatFormField, MatLabel, PlanetMarkdownTextboxComponent, MatError,
     FormErrorMessagesComponent, MatCheckbox, MatButton, SubmitDirective

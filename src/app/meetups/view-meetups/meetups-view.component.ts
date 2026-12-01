@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, Input, Output, EventEmitter, Inject, Optional } from '@angular/core';
+import { Component, OnInit, OnDestroy, Input, Output, EventEmitter, Inject, Optional, ChangeDetectionStrategy } from '@angular/core';
 import { Router, ActivatedRoute, ParamMap, RouterLink } from '@angular/router';
 import { finalize, map, takeUntil } from 'rxjs/operators';
 import { Subject } from 'rxjs';
@@ -30,6 +30,7 @@ import { assigneeKey, assigneeName as assigneeNameImport, effectiveAssignees as 
   selector: 'planet-meetups-view',
   templateUrl: './meetups-view.component.html',
   styleUrls: ['./meetups-view.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatToolbar,
     MatIconAnchor,

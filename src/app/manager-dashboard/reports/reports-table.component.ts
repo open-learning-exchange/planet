@@ -1,4 +1,4 @@
-import { Component, Input, ViewChild, OnChanges, AfterViewInit, OnInit } from '@angular/core';
+import { Component, Input, ViewChild, OnChanges, AfterViewInit, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { MatPaginator } from '@angular/material/paginator';
 import { MatSort, MatSortHeader } from '@angular/material/sort';
 import {
@@ -16,6 +16,7 @@ import { ReportsService } from './reports.service';
 @Component({
   selector: 'planet-reports-table',
   templateUrl: './reports-table.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatTable, MatSort, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatSortHeader, MatCellDef, MatCell,
     RouterLink, MatButton, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, MatPaginator, DatePipe

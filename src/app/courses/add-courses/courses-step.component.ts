@@ -1,4 +1,4 @@
-import { Component, Input, Output, EventEmitter, OnDestroy, ViewEncapsulation, ViewChild } from '@angular/core';
+import { Component, Input, Output, EventEmitter, OnDestroy, ViewEncapsulation, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { NonNullableFormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
@@ -42,6 +42,7 @@ interface CoursesStepForm {
   templateUrl: 'courses-step.component.html',
   styleUrls: ['courses-step.scss'],
   encapsulation: ViewEncapsulation.None,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     PlanetStepListComponent, PlanetStepListItemComponent, MatListItemTitle, MatListItemMeta,
     CoursesIconComponent, PlanetStepListNumberDirective, PlanetStepListFormDirective,

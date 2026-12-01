@@ -1,5 +1,7 @@
-import { AfterViewChecked, Component, ElementRef, HostListener, Input, OnChanges, OnDestroy, Renderer2,
-  ViewChild, ViewEncapsulation
+import {
+  AfterViewChecked, Component, ElementRef, HostListener, Input, OnChanges, OnDestroy, Renderer2,
+  ViewChild, ViewEncapsulation,
+  ChangeDetectionStrategy
 } from '@angular/core';
 
 import { StateService } from '@shared/state.service';
@@ -24,6 +26,7 @@ import { MarkdownProfile, MarkdownRenderService } from './markdown-render.servic
     }
     `,
   styleUrls: ['./planet-markdown.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   encapsulation: ViewEncapsulation.None
 })
 export class PlanetMarkdownComponent implements OnChanges, AfterViewChecked, OnDestroy {

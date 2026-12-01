@@ -4,7 +4,7 @@ import { RouterTestingModule } from '@angular/router/testing';
 import { By } from '@angular/platform-browser';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { vi } from 'vitest';
@@ -21,7 +21,7 @@ describe('Users', () => {
   const setup = () => {
     TestBed.configureTestingModule({
       imports: [RouterTestingModule.withRoutes([]), FormsModule, CommonModule, MaterialModule, BrowserAnimationsModule, UsersComponent],
-      providers: [CouchService, UserService, provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]
+      providers: [CouchService, UserService, provideHttpClient(withXhr(), withInterceptorsFromDi()), provideHttpClientTesting()]
     });
     const fixture = TestBed.createComponent(UsersComponent);
     const comp = fixture.componentInstance;

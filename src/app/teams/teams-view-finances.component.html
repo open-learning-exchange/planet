@@ -6,7 +6,7 @@
           <mat-card class="finance-stat" [ngClass]="'tone-' + s.tone">
             <mat-card-content>
               <div class="finance-stat-label"><mat-icon>{{ s.icon }}</mat-icon><span>{{ s.label }}</span></div>
-              <div class="finance-stat-value">{{ s.value | currency:curCode?.code:curCode?.symbol }}</div>
+              <div class="finance-stat-value">{{ s.value | currency:$safeNavigationMigration(curCode?.code):$safeNavigationMigration(curCode?.symbol) }}</div>
               @if (s.alert) {
                 <div class="finance-stat-alert"><mat-icon>warning</mat-icon><span i18n>Balance is negative</span></div>
               }
@@ -104,17 +104,17 @@
           </ng-container>
           <ng-container matColumnDef="credit">
             <mat-header-cell *matHeaderCellDef mat-sort-header="credit" class="num" i18n>Credit</mat-header-cell>
-            <mat-cell *matCellDef="let element" class="num credit card-value">{{ element.credit ? '+' + (element.credit | currency:curCode?.code:curCode?.symbol) : '' }}</mat-cell>
+            <mat-cell *matCellDef="let element" class="num credit card-value">{{ element.credit ? '+' + (element.credit | currency:$safeNavigationMigration(curCode?.code):$safeNavigationMigration(curCode?.symbol)) : '' }}</mat-cell>
           </ng-container>
           <ng-container matColumnDef="debit">
             <mat-header-cell *matHeaderCellDef mat-sort-header="debit" class="num" i18n>Debit</mat-header-cell>
-            <mat-cell *matCellDef="let element" class="num debit card-value">{{ element.debit ? '−' + (element.debit | currency:curCode?.code:curCode?.symbol) : '' }}</mat-cell>
+            <mat-cell *matCellDef="let element" class="num debit card-value">{{ element.debit ? '−' + (element.debit | currency:$safeNavigationMigration(curCode?.code):$safeNavigationMigration(curCode?.symbol)) : '' }}</mat-cell>
           </ng-container>
           <ng-container matColumnDef="balance">
             <mat-header-cell *matHeaderCellDef class="num km-balance" i18n>Balance</mat-header-cell>
             <mat-cell *matCellDef="let element" class="num balance card-value" [ngClass]="{ debit: element.balance < 0 }">
               <span class="card-label" i18n>Balance</span>
-              {{ element.balance | currency:curCode?.code:curCode?.symbol }}
+              {{ element.balance | currency:$safeNavigationMigration(curCode?.code):$safeNavigationMigration(curCode?.symbol) }}
             </mat-cell>
           </ng-container>
           <ng-container matColumnDef="action">

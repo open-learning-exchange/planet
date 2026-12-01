@@ -10,6 +10,7 @@
     "moduleResolution": "bundler",
     "experimentalDecorators": true,
     "skipLibCheck": true,
+    "strict": false,
     "target": "ES2022",
     "useDefineForClassFields": false,
     "paths": {
@@ -18,7 +19,8 @@
   },
   "angularCompilerOptions": {
     "enableI18nLegacyMessageIdFormat": false,
-    "preserveWhitespaces": false
+    "preserveWhitespaces": false,
+    "strictTemplates": false
   },
   "include": [ "src/**/*" ]
 }

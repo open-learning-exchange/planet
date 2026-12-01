@@ -1,4 +1,4 @@
-import { Component, OnInit, isDevMode, OnDestroy } from '@angular/core';
+import { Component, OnInit, isDevMode, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { map, switchMap, takeUntil, finalize } from 'rxjs/operators';
 import { forkJoin, Subject } from 'rxjs';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
@@ -30,6 +30,7 @@ import { ManagerService } from './manager.service';
 @Component({
   templateUrl: './manager-dashboard.component.html',
   styleUrls: ['./manager-dashboard.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatToolbar,
     MatIconButton,

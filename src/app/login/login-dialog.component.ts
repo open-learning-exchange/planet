@@ -1,4 +1,4 @@
-import { Component, Inject } from '@angular/core';
+import { Component, Inject, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
 import { MaterialModule } from '@shared/material.module';
@@ -21,6 +21,7 @@ export const loginDialogId = 'login-dialog';
       </div>
     </mat-dialog-content>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [ MaterialModule, LoginFormComponent ]
 })
 export class LoginDialogComponent {

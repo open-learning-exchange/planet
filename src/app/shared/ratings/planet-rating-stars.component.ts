@@ -1,4 +1,4 @@
-import { Component, HostBinding, Input, Optional, Self } from '@angular/core';
+import { Component, HostBinding, Input, Optional, Self, ChangeDetectionStrategy } from '@angular/core';
 import { coerceBooleanProperty } from '@angular/cdk/coercion';
 import { ControlValueAccessor, NgControl } from '@angular/forms';
 import { NgClass, NgStyle } from '@angular/common';
@@ -15,6 +15,7 @@ import { MatIcon } from '@angular/material/icon';
       cursor: pointer;
     }
   `],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [NgClass, MatIcon, NgStyle]
 })
 export class PlanetRatingStarsComponent implements ControlValueAccessor {

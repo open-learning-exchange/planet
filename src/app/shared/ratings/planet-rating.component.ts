@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges } from '@angular/core';
+import { Component, Input, OnChanges, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, FormGroup, NonNullableFormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { tap } from 'rxjs/operators';
 import { NgClass, PercentPipe } from '@angular/common';
@@ -25,6 +25,7 @@ interface RateFormModel {
     max-width: 225px;
   } `],
   selector: 'planet-rating',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [NgClass, PercentPipe, MatIcon, PlanetStackedBarComponent, FormsModule, ReactiveFormsModule, PlanetRatingStarsComponent]
 })
 export class PlanetRatingComponent implements OnChanges {

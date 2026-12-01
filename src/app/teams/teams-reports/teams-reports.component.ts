@@ -1,4 +1,4 @@
-import { Component, Inject, Input, LOCALE_ID, Output, EventEmitter, OnChanges, OnDestroy } from '@angular/core';
+import { Component, Inject, Input, LOCALE_ID, Output, EventEmitter, OnChanges, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { Validators } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import { finalize, map, switchMap, takeUntil, tap } from 'rxjs/operators';
@@ -56,6 +56,7 @@ interface NewReportForm {
   selector: 'planet-teams-reports',
   styleUrls: ['./teams-reports.scss'],
   templateUrl: './teams-reports.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     NgClass,
     MatButton,

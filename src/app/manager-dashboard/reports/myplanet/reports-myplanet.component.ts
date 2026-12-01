@@ -1,4 +1,4 @@
-import { Component, Inject, LOCALE_ID, OnInit } from '@angular/core';
+import { Component, Inject, LOCALE_ID, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { formatDate } from '@angular/common';
 import { NonNullableFormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -42,6 +42,7 @@ import { MyPlanetTableComponent } from './myplanet-table.component';
     MyPlanetTableComponent,
     PlanetLoadingSpinnerComponent
   ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [ TimePipe ]
 })
 export class ReportsMyPlanetComponent extends MyPlanetFiltersBase implements OnInit {

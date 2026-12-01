@@ -42,7 +42,7 @@
             <form [formGroup]="teamForm" (ngSubmit)="shareWithTeam()">
               <mat-horizontal-stepper #linkStepper linear (selectionChange)="linkStepperChange($event)">
                 <mat-step i18n-label completed="false" label="Select">
-                  <planet-teams [mode]="selectedLink?.selector?.type" [isDialog]="true" [excludeIds]="excludeIds" (rowClick)="teamSelect($event)"></planet-teams>
+                  <planet-teams [mode]="$safeNavigationMigration(selectedLink?.selector?.type)" [isDialog]="true" [excludeIds]="excludeIds" (rowClick)="teamSelect($event)"></planet-teams>
                 </mat-step>
                 <mat-step i18n-label label="Message" [stepControl]="teamForm">
                   <mat-form-field class="full-width">

@@ -5,7 +5,7 @@
   </ng-container>
   <ng-container matColumnDef="weekOf">
     <mat-header-cell *matHeaderCellDef mat-sort-header="weekOf" i18n>Week Starting</mat-header-cell>
-    <mat-cell *matCellDef="let element" class="card-title">{{element?.weekOf | date}}</mat-cell>
+    <mat-cell *matCellDef="let element" class="card-title">{{$safeNavigationMigration(element?.weekOf) | date}}</mat-cell>
   </ng-container>
   <ng-container matColumnDef="count">
     <mat-header-cell *matHeaderCellDef mat-sort-header="count">
@@ -64,7 +64,7 @@
   </ng-container>
   <ng-container matColumnDef="createdDate">
     <mat-header-cell *matHeaderCellDef mat-sort-header="createdDate" i18n>Timestamp</mat-header-cell>
-    <mat-cell *matCellDef="let element"><span class="card-label" i18n>Timestamp</span>{{element?.createdDate | date:'medium'}}</mat-cell>
+    <mat-cell *matCellDef="let element"><span class="card-label" i18n>Timestamp</span>{{$safeNavigationMigration(element?.createdDate) | date:'medium'}}</mat-cell>
   </ng-container>
   <ng-container matColumnDef="conversationLength">
     <mat-header-cell *matHeaderCellDef mat-sort-header="conversationLength" i18n>Chat Responses</mat-header-cell>

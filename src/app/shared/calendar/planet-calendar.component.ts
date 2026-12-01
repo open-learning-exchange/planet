@@ -1,5 +1,6 @@
 import {
-  AfterViewInit, Component, ElementRef, Inject, Input, LOCALE_ID, NgZone, OnChanges, OnDestroy, OnInit, SimpleChanges, ViewChild
+  AfterViewInit, Component, ElementRef, Inject, Input, LOCALE_ID, NgZone, OnChanges, OnDestroy, OnInit, SimpleChanges, ViewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { CalendarOptions } from '@fullcalendar/core';
@@ -70,6 +71,7 @@ const taskEventColors = {
       </div>
     }
     `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [FullCalendarModule, MatTooltip]
 })
 export class PlanetCalendarComponent implements OnInit, OnChanges, AfterViewInit, OnDestroy {

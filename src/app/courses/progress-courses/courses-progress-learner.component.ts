@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { Router, ActivatedRoute } from '@angular/router';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
@@ -16,6 +16,7 @@ import { CoursesProgressChartComponent } from './courses-progress-chart.componen
 @Component({
   templateUrl: 'courses-progress-learner.component.html',
   styleUrls: ['courses-progress.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatToolbar, MatIconButton, MatIcon, CoursesProgressChartComponent, PlanetLoadingSpinnerComponent]
 })
 export class CoursesProgressLearnerComponent implements OnInit, OnDestroy {

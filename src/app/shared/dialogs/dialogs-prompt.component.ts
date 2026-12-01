@@ -16,7 +16,7 @@
  * okClick - Optional.  { request, onNext, onError } run when user clicks OK.  Defaults to closing
  *  the dialog with true, or false if the request errors.
  */
-import { Component, Inject } from '@angular/core';
+import { Component, Inject, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef, MatDialogContent, MatDialogActions, MatDialogClose } from '@angular/material/dialog';
 import { timer, throwError, of } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
@@ -46,6 +46,7 @@ import { SubmitDirective } from './submit.directive';
       font-style: italic;
     }
   `],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     CdkScrollable,
     MatDialogContent,

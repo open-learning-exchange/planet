@@ -1,4 +1,4 @@
-import { Component, Inject, ViewChild, AfterContentChecked } from '@angular/core';
+import { Component, Inject, ViewChild, AfterContentChecked, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose } from '@angular/material/dialog';
 import { UsersProfileComponent } from './users-profile.component';
 import { CdkScrollable } from '@angular/cdk/scrolling';
@@ -30,6 +30,7 @@ import { RouterLink } from '@angular/router';
       scrollbar-gutter: stable;
     }
   `],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatDialogTitle,
     CdkScrollable,

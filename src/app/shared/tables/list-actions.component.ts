@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, ContentChild, TemplateRef, ViewEncapsulation, computed, input, output } from '@angular/core';
+import { Component, ContentChild, TemplateRef, ViewEncapsulation, computed, input, output, ChangeDetectionStrategy } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuTrigger } from '@angular/material/menu';
@@ -11,6 +11,7 @@ import { DeviceInfoService } from '@shared/ui/device-info.service';
   templateUrl: './list-actions.component.html',
   styleUrls: [ './list-actions.component.scss' ],
   encapsulation: ViewEncapsulation.None,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [ NgTemplateOutlet, MatIconButton, MatIcon, MatMenu, MatMenuTrigger, MatToolbar ]
 })
 export class ListActionsComponent {

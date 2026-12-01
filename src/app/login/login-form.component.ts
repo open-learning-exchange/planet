@@ -1,5 +1,5 @@
 
-import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output, ChangeDetectionStrategy } from '@angular/core';
 import {
   AbstractControl, AsyncValidatorFn, FormControl, FormGroup, NonNullableFormBuilder, ReactiveFormsModule,
   ValidationErrors, ValidatorFn, Validators
@@ -43,6 +43,7 @@ type RegisterFormGroup = FormGroup<RegisterFormControls>;
   templateUrl: './login-form.component.html',
   selector: 'planet-login-form',
   styleUrls: ['./login.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [ReactiveFormsModule, MaterialModule, PlanetFormsModule, SharedComponentsModule]
 })
 export class LoginFormComponent implements OnInit {

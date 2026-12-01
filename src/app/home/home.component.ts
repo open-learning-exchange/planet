@@ -1,4 +1,6 @@
-import { Component, OnInit, ViewChild, ElementRef, DoCheck, AfterViewChecked, OnDestroy, Injector, afterNextRender } from '@angular/core';
+import {
+  Component, OnInit, ViewChild, ElementRef, DoCheck, AfterViewChecked, OnDestroy, Injector, afterNextRender, ChangeDetectionStrategy
+} from '@angular/core';
 import {
   Router, RouterLink, RouterLinkActive, RouterOutlet, NavigationEnd, NavigationSkipped, NavigationSkippedCode
 } from '@angular/router';
@@ -49,6 +51,7 @@ import { PulsateIconDirective } from './pulsate-icon.directive';
       transition('closed <=> open', animate('500ms ease'))
     ]),
   ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatToolbar, MatIconButton, MatIcon, RouterLink, MatAnchor,
     RouterLinkActive, PlanetBetaDirective, AuthorizedRolesDirective, FeedbackDirective, SyncDirective,

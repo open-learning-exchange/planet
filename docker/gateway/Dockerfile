@@ -1,10 +1,9 @@
-ARG BASE_IMAGE
-ARG BUILD_IMAGE=treehouses/node:3.21
-
-FROM --platform=$BUILDPLATFORM ${BUILD_IMAGE} AS builder
+FROM --platform=$BUILDPLATFORM alpine:3.24 AS builder
 LABEL maintainer="dogi@ole.org,mutugiii@ole.org"
 
 WORKDIR /
+
+RUN apk add --no-cache nodejs npm
 
 COPY ./gateway/package.json ./gateway/package-lock.json ./
 
@@ -17,12 +16,12 @@ RUN npm run build
 RUN --mount=type=cache,id=npm-builder,target=/root/.npm npm prune --omit=dev
 RUN ! find node_modules -name '*.node' | grep .
 
-FROM ${BASE_IMAGE}
+FROM alpine:3.24
 LABEL maintainer="dogi@ole.org,mutugiii@ole.org"
 
 WORKDIR /
 
-RUN apk add --no-cache poppler-utils
+RUN apk add --no-cache nodejs poppler-utils
 COPY ./gateway/package.json ./gateway/package-lock.json ./
 
 COPY --from=builder /node_modules ./node_modules/

@@ -1,6 +1,7 @@
 import {
   AfterViewInit, Component, Input, Optional, Self, OnDestroy, HostBinding, EventEmitter, Output, OnInit, ViewEncapsulation, ElementRef,
-  DoCheck, ViewChild, NgZone
+  DoCheck, ViewChild, NgZone,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { ControlValueAccessor, NgControl } from '@angular/forms';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
@@ -31,6 +32,7 @@ interface FullscreenState {
     { provide: MatFormFieldControl, useExisting: PlanetMarkdownTextboxComponent },
   ],
   encapsulation: ViewEncapsulation.None,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [NgClass]
 })
 export class PlanetMarkdownTextboxComponent implements ControlValueAccessor, AfterViewInit, DoCheck, OnInit, OnDestroy {

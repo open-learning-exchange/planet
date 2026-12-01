@@ -1,5 +1,6 @@
 import {
-  Component, Input, Optional, Self, OnInit, OnChanges, OnDestroy, HostBinding, EventEmitter, Output, ElementRef
+  Component, Input, Optional, Self, OnInit, OnChanges, OnDestroy, HostBinding, EventEmitter, Output, ElementRef,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { Router, ActivatedRoute } from '@angular/router';
 import { ControlValueAccessor, FormControl, NgControl } from '@angular/forms';
@@ -41,6 +42,7 @@ interface PlanetTagDialogData {
   providers: [
     { provide: MatFormFieldControl, useExisting: PlanetTagInputComponent }
   ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     PlanetTagSelectedInputComponent, MatButton, NgClass, MatChip, MatChipRemove, MatChipSet, MatIcon
   ]

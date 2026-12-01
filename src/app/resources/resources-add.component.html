@@ -98,7 +98,7 @@
           </div>
           <div class="checkbox-row">
             @if (showDownloadCheckbox) {
-              <mat-checkbox [disabled]="resourceForm?.errors?.fileTooBig" formControlName="isDownloadable" i18n>File downloadable</mat-checkbox>
+              <mat-checkbox [disabled]="$safeNavigationMigration(resourceForm?.errors?.fileTooBig)" formControlName="isDownloadable" i18n>File downloadable</mat-checkbox>
             }
             @if (privateFor) {
               <mat-checkbox formControlName="private" i18n-matTooltip matTooltip="If checked, resource will only be viewable by this team" i18n>Private Resource</mat-checkbox>

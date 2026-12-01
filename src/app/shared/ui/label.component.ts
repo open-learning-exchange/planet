@@ -1,7 +1,8 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 
 @Component({
   selector: 'planet-label',
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: '<span>{{getTranslatedLabel()}}</span>'
 })
 export class LabelComponent {

@@ -1,4 +1,4 @@
-import { Component, Inject, LOCALE_ID } from '@angular/core';
+import { Component, Inject, LOCALE_ID, ChangeDetectionStrategy } from '@angular/core';
 import { formatDate } from '@angular/common';
 import { zip } from 'rxjs';
 import { switchMap, take, finalize } from 'rxjs/operators';
@@ -19,6 +19,7 @@ import { attachNamesToPlanets } from '../../manager-dashboard/reports/reports.ut
 
 @Component({
   templateUrl: './courses-enroll.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatToolbar, MatIconButton, MatIcon, MatButton, UsersTableComponent]
 })
 

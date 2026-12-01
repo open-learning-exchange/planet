@@ -6,7 +6,7 @@
  * Message will need update if used for other situations
  */
 
-import { Component, Input, OnDestroy, Optional } from '@angular/core';
+import { Component, Input, OnDestroy, Optional, ChangeDetectionStrategy } from '@angular/core';
 import { AbstractControl, AbstractControlDirective, FormGroupDirective, NgForm } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -55,6 +55,7 @@ import { Subscription } from 'rxjs';
       }
     }
     `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatTooltip, DatePipe]
 })
 export class FormErrorMessagesComponent implements OnDestroy {

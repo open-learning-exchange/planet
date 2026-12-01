@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { CdkScrollable } from '@angular/cdk/scrolling';
@@ -13,6 +13,7 @@ import { ExamsQuestionFrameComponent } from './exams-question-frame.component';
       <planet-exams-question-frame [questionNum]="questionNum" [maxQuestions]="3" [isDialog]="true"></planet-exams-question-frame>
     </mat-dialog-content>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [ MatDialogContent, ExamsQuestionFrameComponent ]
 })
 class DialogHostComponent {

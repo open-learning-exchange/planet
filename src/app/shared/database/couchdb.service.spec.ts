@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -60,7 +60,7 @@ describe('CouchService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [ provideHttpClient(), provideHttpClientTesting(), { provide: PlanetMessageService, useValue: {} } ]
+      providers: [ provideHttpClient(withXhr()), provideHttpClientTesting(), { provide: PlanetMessageService, useValue: {} } ]
     });
     couchService = TestBed.inject(CouchService);
     httpMock = TestBed.inject(HttpTestingController);
@@ -103,7 +103,7 @@ describe('CouchService findAll', () => {
   const docs = (count: number) => Array.from({ length: count }, (_, i) => ({ _id: `${i}` }));
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [ provideHttpClient(), provideHttpClientTesting() ] });
+    TestBed.configureTestingModule({ providers: [ provideHttpClient(withXhr()), provideHttpClientTesting() ] });
     service = TestBed.inject(CouchService);
     http = TestBed.inject(HttpTestingController);
   });

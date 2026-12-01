@@ -96,7 +96,7 @@
         <planet-loading-spinner text="Loading messages..." i18n-text></planet-loading-spinner>
       }
       @if (!newsLoading) {
-        <planet-news-list [items]="news" viewableBy="teams" [viewableId]="team?._id" [customLabels]="customVoiceLabels" [shareTarget]="configuration?.planetType" editSuccessMessage="Message has been updated successfully" [editable]="userStatus === 'member'">
+        <planet-news-list [items]="news" viewableBy="teams" [viewableId]="$safeNavigationMigration(team?._id)" [customLabels]="customVoiceLabels" [shareTarget]="$safeNavigationMigration(configuration?.planetType)" editSuccessMessage="Message has been updated successfully" [editable]="userStatus === 'member'">
           @if (userStatus === 'member') {
             <button class="new-message-btn" mat-raised-button (click)="openAddMessageDialog()" i18n>New message</button>
           }
@@ -140,7 +140,7 @@
         }
       }
       @if (mode!=='services' && team?.createdDate) {
-        <p><ng-container i18n>{ mode, select, enterprise {Enterprise Created} other {Team Created} }</ng-container> {{ team?.createdDate | date:'medium' }}</p>
+        <p><ng-container i18n>{ mode, select, enterprise {Enterprise Created} other {Team Created} }</ng-container> {{ $safeNavigationMigration(team?.createdDate) | date:'medium' }}</p>
       }
       @if (team?.description && mode === 'services') {
         <button mat-raised-button color="accent" (click)="updateTeam()" i18n>Edit Services</button>
@@ -180,7 +180,7 @@
             @for (member of members; track member) {
               <planet-teams-member
                 [member]="member"
-                [leadershipTitle]="member.userDoc?.doc?.leadershipTitle"
+                [leadershipTitle]="$safeNavigationMigration(member.userDoc?.doc?.leadershipTitle)"
                 [actionMenu]="[]
                   .concat(member.userId !== currentUserId && isUserLeader ? [ 'remove' ] : [])
                   .concat((member.userId !== leader.userId || member.userPlanetCode !== leader.userPlanetCode) && ((user.isUserAdmin && team.teamPlanetCode === user.planetCode) || isUserLeader) ? [ 'leader' ] : [])
@@ -240,7 +240,7 @@
         } @else {
           <div class="card-grid">
             @for (resource of resources; track resource) {
-              <mat-card (click)="openResource(resource.resource._id)" i18n-matTooltip matTooltip="There is no content for this resource" [matTooltipDisabled]="resource.resource?._attachments" class="cursor-pointer">
+              <mat-card (click)="openResource(resource.resource._id)" i18n-matTooltip matTooltip="There is no content for this resource" [matTooltipDisabled]="$safeNavigationMigration(resource.resource?._attachments)" class="cursor-pointer">
                 <div class="mat-subtitle-1">
                   <span class="resource-title-wrapper">
                     <planet-resource-icon [resource]="resource.resource"></planet-resource-icon><b>{{resource.resource.title | truncateText:75}}</b>

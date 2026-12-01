@@ -100,7 +100,7 @@
       <mat-header-cell *matHeaderCellDef mat-sort-header="lastVisit" i18n>Last Examination</mat-header-cell>
       <mat-cell *matCellDef="let element">
         <span class="card-label" i18n>Last Examination</span>
-        {{(element.health?.lastVisit | date: 'mediumDate')}}
+        {{($safeNavigationMigration(element.health?.lastVisit) | date: 'mediumDate')}}
         @if (element.health && !element.health?.lastVisit) {
           <span i18n>Never</span>
         }

@@ -1,4 +1,4 @@
-import { Component, Inject, Directive, Input, HostListener } from '@angular/core';
+import { Component, Inject, Directive, Input, HostListener, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose } from '@angular/material/dialog';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
@@ -11,6 +11,7 @@ import { MatButton } from '@angular/material/button';
 
 @Component({
   templateUrl: './planet-rating-dialog.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatDialogTitle,
     CdkScrollable,

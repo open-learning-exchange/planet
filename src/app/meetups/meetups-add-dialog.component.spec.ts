@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { EMPTY, Subject, of } from 'rxjs';
@@ -11,6 +11,7 @@ import { MeetupsAddDialogComponent } from './meetups-add-dialog.component';
 
 @Component({
   selector: 'planet-meetups-add',
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: ''
 })
 class MeetupsAddStubComponent {
@@ -32,6 +33,7 @@ class MeetupsAddStubComponent {
 
 @Component({
   selector: 'planet-meetups-view',
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: ''
 })
 class MeetupsViewStubComponent {
