@@ -10,14 +10,19 @@ import { CSV_PREVIEW_MAX_ROWS, CsvService } from './csv.service';
 describe('CsvService', () => {
   let service: CsvService;
   let couchService: { get: ReturnType<typeof vi.fn> };
+  let dialog: { open: ReturnType<typeof vi.fn> };
+  let closeWith: (rows: any[]) => any[] | undefined;
 
   beforeEach(() => {
     couchService = { get: vi.fn() };
+    closeWith = rows => rows;
+    dialog = { open: vi.fn((_component, { data }) => ({ afterClosed: () => of(closeWith(data.rows)) })) };
     service = new CsvService(
       couchService as any,
       {} as any,
       {} as any,
       TestBed.inject(MarkdownRenderService),
+      dialog as any,
       'en-US'
     );
   });
@@ -160,6 +165,39 @@ describe('CsvService', () => {
       }));
 
       expect(csv).toEqual([ [ 'Intro,=1+1, "Basics"' ], [ '\'=HYPERLINK("x")' ], [ 'Question 1: yes, "no"' ], [ 'yes' ] ]);
+    });
+
+    it('writes the rows the preview closes with, in their order', () => {
+      closeWith = rows => [ ...rows ].reverse();
+
+      const csv = exportedCsv(() => service.exportCSV({ data: [ { Name: 'Ada' }, { Name: 'Grace' } ], title: 'Report' }));
+
+      expect(dialog.open.mock.calls[0][1].data).toEqual(expect.objectContaining({ columns: [ 'Name' ], sortable: true }));
+      expect(csv).toEqual([ [ 'Report' ], [ 'Name' ], [ 'Grace' ], [ 'Ada' ] ]);
+    });
+
+    it('keeps the preview\'s columns when a sort puts a row with fewer fields first', () => {
+      closeWith = rows => [ ...rows ].reverse();
+
+      const csv = exportedCsv(() => service.exportCSV({ data: [ { Name: 'Ada', Note: 'x' }, { Name: 'Grace' } ], title: 'Report' }));
+
+      expect(csv).toEqual([ [ 'Report' ], [ 'Name', 'Note' ], [ 'Grace', '' ], [ 'Ada', 'x' ] ]);
+    });
+
+    it('opens the preview unsortable when the export asks', () => {
+      closeWith = () => undefined;
+      service.exportCSV({ data: [ { Name: 'Ada' } ], title: 'Report', sortable: false });
+
+      expect(dialog.open.mock.calls[0][1].data.sortable).toBe(false);
+    });
+
+    it('writes nothing when the preview is cancelled', () => {
+      closeWith = () => undefined;
+      const generateCsv = vi.spyOn(ExportToCsv.prototype, 'generateCsv');
+
+      service.exportCSV({ data: [ { Name: 'Ada' } ], title: 'Report' });
+
+      expect(generateCsv).not.toHaveBeenCalled();
     });
   });
 

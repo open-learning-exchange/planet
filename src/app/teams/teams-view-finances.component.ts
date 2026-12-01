@@ -373,7 +373,8 @@ export class TeamsViewFinancesComponent implements OnChanges, OnDestroy {
 
   exportTableData() {
     const { data, title } = this.financeExportData(this.sortedData);
-    this.csvService.exportCSV({ data, title, markdown: false });
+    // rows already follow the page's sort, and the running balance only reads right in date order
+    this.csvService.exportCSV({ data, title, markdown: false, sortable: false });
   }
 
   exportTablePdf() {

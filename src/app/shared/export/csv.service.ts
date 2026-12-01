@@ -3,6 +3,7 @@ import { formatDate as formatLocaleDate } from '@angular/common';
 import { ExportToCsv } from 'export-to-csv/build';
 import { Observable, forkJoin } from 'rxjs';
 import { map } from 'rxjs/operators';
+import { MatDialog } from '@angular/material/dialog';
 
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { CouchService } from '@shared/database/couchdb.service';
@@ -12,6 +13,7 @@ import { createGenderCounts, reportGenderOptions, ReportGenderValue } from '@sha
 
 import { ReportsService } from '../../manager-dashboard/reports/reports.service';
 import { monthDataLabels } from '../../manager-dashboard/reports/reports.utils';
+import { CsvPreviewDialogComponent, CsvPreviewDialogData } from './csv-preview-dialog.component';
 
 export const CSV_PREVIEW_MAX_BYTES = 5 * 1024 * 1024;
 export const CSV_PREVIEW_MAX_ROWS = 5000;
@@ -43,21 +45,37 @@ export class CsvService {
     private reportsService: ReportsService,
     private planetMessageService: PlanetMessageService,
     private markdownRenderer: MarkdownRenderService,
+    private dialog: MatDialog,
     @Inject(LOCALE_ID) private localeId: string
   ) {}
 
-  private generate(data, options?) {
-    if (data.length > 0) {
-      const csvOptions = { ...this.default, ...options };
-      const title = csvOptions.title?.split(/\r?\n/).map(quotedCell).join('\r\n');
-      const rows = data.map(row => Object.fromEntries(
-        Object.entries(row).map(([ key, value ]) => [ quotedCell(key), neutralizeFormula(value) ])
-      ));
-      new ExportToCsv({ ...csvOptions, title }).generateCsv(rows);
+  private generate(data, options?, sortable = true) {
+    if (data.length === 0) {
+      return;
     }
+    const csvOptions = { ...this.default, ...options };
+    const columns = Object.keys(data[0]);
+    const previewData: CsvPreviewDialogData = { title: csvOptions.title, columns, rows: data, sortable };
+    this.dialog.open(CsvPreviewDialogComponent, { data: previewData, width: '90vw', maxWidth: '90vw' })
+      .afterClosed().subscribe(rows => {
+        if (rows) {
+          this.download(rows, columns, csvOptions);
+        }
+      });
   }
 
-  exportCSV({ data, title, markdown = true }: { data: any[], title: string, markdown?: boolean }) {
+  // export-to-csv takes its header from the first row, which a sort can swap for one with other fields
+  private download(data: any[], columns: string[], csvOptions) {
+    const title = csvOptions.title?.split(/\r?\n/).map(quotedCell).join('\r\n');
+    const rows = data.map(row => Object.fromEntries(
+      columns.map(column => [ quotedCell(column), neutralizeFormula(row[column] ?? '') ])
+    ));
+    new ExportToCsv({ ...csvOptions, title }).generateCsv(rows);
+  }
+
+  exportCSV(
+    { data, title, markdown = true, sortable = true }: { data: any[], title: string, markdown?: boolean, sortable?: boolean }
+  ) {
     const reportDate = formatLocaleDate(new Date(), 'mediumDate', this.localeId);
     const options = { title, filename: $localize`Report of ${title} on ${reportDate}`, showTitle: true };
     const formattedData = data.map(
@@ -75,7 +93,7 @@ export class CsvService {
       this.planetMessageService.showAlert($localize`There was no data during that period to export`);
       return;
     }
-    this.generate(formattedData, options);
+    this.generate(formattedData, options, sortable);
   }
 
   exportMyPlanet(
@@ -116,7 +134,7 @@ export class CsvService {
       { title: $localize`Chats Created`, data: groupedChatData, countUnique: false },
       { title: $localize`Voices Created`, data: groupedVoicesData, countUnique: false }
     ]);
-    this.generate(formattedData, options);
+    this.generate(formattedData, options, false);
   }
 
   private getMonthlyData(month: string, data: any[], countUnique: boolean): number {
