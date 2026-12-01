@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -38,7 +38,7 @@ describe('PublicSurveyComponent', () => {
         { provide: PublicSurveysService, useValue: publicSurveysService },
         { provide: MatDialog, useValue: { open: vi.fn() } },
         { provide: AndroidAppPromptService, useValue: { openIfEligible: vi.fn() } },
-        provideHttpClient(withInterceptorsFromDi())
+        provideHttpClient(withXhr(), withInterceptorsFromDi())
       ]
     });
     fixture = TestBed.createComponent(PublicSurveyComponent);

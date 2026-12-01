@@ -1,5 +1,5 @@
 import { TestBed, inject } from '@angular/core/testing';
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { of } from 'rxjs';
 
@@ -11,7 +11,7 @@ describe('ValidatorService', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [],
-      providers: [ValidatorService, CouchService, provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]
+      providers: [ValidatorService, CouchService, provideHttpClient(withXhr(), withInterceptorsFromDi()), provideHttpClientTesting()]
     });
   });
 

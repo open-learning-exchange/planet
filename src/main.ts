@@ -1,5 +1,5 @@
 import { enableProdMode, importProvidersFrom, provideZoneChangeDetection } from '@angular/core';
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 import { BrowserModule, bootstrapApplication } from '@angular/platform-browser';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { FullCalendarModule } from '@fullcalendar/angular';
@@ -27,7 +27,7 @@ bootstrapApplication(AppComponent, {
       FullCalendarModule,
       environment.production ? ServiceWorkerModule.register('/ngsw-worker.js') : []
     ),
-    provideHttpClient(withInterceptorsFromDi()),
+    provideHttpClient(withXhr(), withInterceptorsFromDi()),
     provideAnimations()
   ]
 });
