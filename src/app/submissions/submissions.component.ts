@@ -354,15 +354,15 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
 
   // Responses carry their team's name, which a Nation's teams db lacks for a community's local teams
   private loadTeamNames(submissions: any[]) {
-    const names = new Map<string, string>(submissions.filter(sub => sub.team?.name).map(sub => [ sub.team._id, sub.team.name ]));
-    const unnamed = [ ...new Set(submissions.map(submissionTeamId).filter(id => id && !names.has(id))) ];
+    this.teamNames = new Map(submissions.filter(sub => sub.team?.name).map(sub => [ sub.team._id, sub.team.name ]));
+    const unnamed = [ ...new Set(submissions.map(submissionTeamId).filter(id => id && !this.teamNames.has(id))) ];
     if (unnamed.length === 0) {
-      this.teamNames = names;
       return;
     }
     this.couchService.findAll('teams', findDocuments({ _id: { $in: unnamed } }, [ '_id', 'name' ])).subscribe((teams: any[]) => {
       const found = new Map(teams.map(team => [ team._id, team.name ]));
-      this.teamNames = new Map([ ...names, ...unnamed.map(id => [ id, found.get(id) ?? $localize`Unknown team` ] as [ string, string ]) ]);
+      const looked = unnamed.map(id => [ id, found.get(id) ?? $localize`Unknown team` ] as [ string, string ]);
+      this.teamNames = new Map([ ...this.teamNames, ...looked ]);
     });
   }
 
