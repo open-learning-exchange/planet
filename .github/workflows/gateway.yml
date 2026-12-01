@@ -82,11 +82,14 @@ jobs:
       matrix:
         include:
           - arch: amd64
-            base_image: amd64/alpine:3.24
+            platform: linux/amd64
+            apk_arch: x86_64
           - arch: arm
-            base_image: arm32v6/alpine:3.24
+            platform: linux/arm/v6
+            apk_arch: armhf
           - arch: arm64
-            base_image: arm64v8/alpine:3.24
+            platform: linux/arm64
+            apk_arch: aarch64
 
     steps:
       - name: Checkout Code
@@ -118,12 +121,15 @@ jobs:
           fi
           docker buildx build \
             -f './docker/gateway/Dockerfile' \
-            --build-arg BASE_IMAGE='${{ matrix.base_image }}' \
+            --platform '${{ matrix.platform }}' \
             "${cacheargs[@]}" \
             --load \
             -t $repo .
           actual_arch="$(docker image inspect "$repo" --format '{{.Architecture}}')"
           [ "$actual_arch" = '${{ matrix.arch }}' ] || { echo "architecture mismatch: expected ${{ matrix.arch }}, got ${actual_arch:-<none>}"; exit 1; }
+          # The manifest's v6 label is our own annotation; armhf is what proves the content runs on ARMv6
+          apk_arch="$(docker run --rm --entrypoint cat "$repo" /etc/apk/arch)"
+          [ "$apk_arch" = '${{ matrix.apk_arch }}' ] || { echo "content mismatch: expected ${{ matrix.apk_arch }}, got ${apk_arch:-<none>}"; exit 1; }
           docker run -d --name gateway-check -p 127.0.0.1:5000:5000 $repo
           timeout 90 sh -c 'until curl -sf http://127.0.0.1:5000/; do sleep 2; done' || { docker logs gateway-check; exit 1; }
           docker rm -f gateway-check
