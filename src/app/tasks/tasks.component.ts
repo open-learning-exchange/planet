@@ -85,8 +85,6 @@ export class TasksComponent implements OnInit, OnDestroy {
   set assignees(newAssignees: any[]) {
     const uniqueAssignees = new Map<string, any>();
     (newAssignees || []).forEach(assignee => {
-      // Without a userId there is no identity to store, notify or match on, so the entry cannot be
-      // assigned at all — listing it would only let one member's toggle select all of them.
       const key = assigneeKey(assignee, this.localPlanetCode);
       if (!key) {
         return;
@@ -114,7 +112,6 @@ export class TasksComponent implements OnInit, OnDestroy {
   statusOptions = ([ 'to_do', 'in_progress', 'completed' ] as TaskStatus[])
     .map(status => ({ status, label: taskStatusBadgeLabel(status) }));
   readonly isTabletOrSmaller = this.deviceInfoService.isTabletOrSmaller;
-  // A touch has to rest on a card before it drags, so a swipe across the board still scrolls the page.
   readonly dragStartDelay = { touch: 250, mouse: 0 };
   private assigneesList: any[] = [];
   private currentAssignees = new Map<string, any>();
