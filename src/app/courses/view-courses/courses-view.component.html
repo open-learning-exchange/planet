@@ -147,7 +147,7 @@
             @if (!parent && (step?.resources?.length > 0 || ((step?.exam?.questions.length || step?.survey?.questions.length) && (isUserEnrolled || canManage)))) {
               <mat-action-row>
                 @if (step?.resources?.length > 0) {
-                  <planet-resources-menu [resources]="step?.resources" i18n>View Resource</planet-resources-menu>
+                  <planet-resources-menu [resources]="$safeNavigationMigration(step?.resources)" i18n>View Resource</planet-resources-menu>
                 }
                 @if (step?.exam?.questions.length && isUserEnrolled) {
                   <button mat-raised-button color="accent" class="margin-lr-10" [disabled]="!step.submission || isStepLocked(stepNum) || (!canManage && stepNum > 0 && !step.isPreviousTestTaken)" (click)="goToExam(step, stepNum)" i18n>{step.examText, select, continue {Continue Test} retake {Retake Test} other {Take Test}}</button>

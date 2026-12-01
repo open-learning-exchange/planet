@@ -127,11 +127,11 @@
     <div class="stat-row">
       <div class="stat-item">
         <span i18n><b>Last Upgrade</b></span>
-        <div>{{activityLogs?.lastUpgrade?.max.time | date: 'medium'}}</div>
+        <div>{{$safeNavigationMigration(activityLogs?.lastUpgrade?.max.time) | date: 'medium'}}</div>
       </div>
       <div class="stat-item">
         <span i18n><b>Last Sync</b></span>
-        <div>{{activityLogs?.lastSync?.max.time | date: 'medium'}}</div>
+        <div>{{$safeNavigationMigration(activityLogs?.lastSync?.max.time) | date: 'medium'}}</div>
       </div>
     </div>
     <div class="stat-row">

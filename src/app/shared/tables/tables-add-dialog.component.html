@@ -20,7 +20,7 @@
           <planet-teams
             [isDialog]="true"
             [excludeIds]="data.excludeIds"
-            [mode]="selectedLink?.selector?.type"
+            [mode]="$safeNavigationMigration(selectedLink?.selector?.type)"
             (rowClick)="teamSelect($event)"
           ></planet-teams>
         }

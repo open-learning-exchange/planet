@@ -49,7 +49,7 @@
             <div class="user-info">
               @if (user._id && hasAvatarToLoad) {
                 <planet-avatar class="profile-image" [username]="userName" [planetCode]="userPlanetCode"
-                  [attachment]="user._attachments?.img"></planet-avatar>
+                  [attachment]="$safeNavigationMigration(user._attachments?.img)"></planet-avatar>
               } @else {
                 <img class="profile-image" src="assets/image.png" alt="">
               }

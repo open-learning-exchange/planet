@@ -63,7 +63,7 @@
         <div class="column margin-lr-5">
           <planet-filtered-amount [table]="resources"></planet-filtered-amount>
           @if (myView !== 'myPersonals') {
-            <planet-tag-selected-input [selectedIds]="tagFilter.value" [allTags]="tagInputComponent?.tags"></planet-tag-selected-input>
+            <planet-tag-selected-input [selectedIds]="tagFilter.value" [allTags]="$safeNavigationMigration(tagInputComponent?.tags)"></planet-tag-selected-input>
           }
         </div>
         <span class="toolbar-fill"></span>

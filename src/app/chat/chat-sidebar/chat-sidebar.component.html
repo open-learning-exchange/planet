@@ -51,9 +51,9 @@
                 @if (selectedConversation?._id === conversation?._id) {
                   <form [formGroup]="titleForm[conversation._id]" (ngSubmit)="submitTitle(conversation)">
                     <mat-form-field class="mat-form-field half-width">
-                      <input matInput [formControl]="titleForm[conversation._id]?.controls.title" required>
+                      <input matInput [formControl]="$safeNavigationMigration(titleForm[conversation._id]?.controls.title)" required>
                       <mat-error>
-                        <planet-form-error-messages [control]="titleForm[conversation._id]?.controls.title"></planet-form-error-messages>
+                        <planet-form-error-messages [control]="$safeNavigationMigration(titleForm[conversation._id]?.controls.title)"></planet-form-error-messages>
                       </mat-error>
                     </mat-form-field>
                     <button mat-icon-button class="sidebar-icon" matTooltip="Submit" i18n-matTooltip>
@@ -64,7 +64,7 @@
                     </button>
                   </form>
                 } @else {
-                  {{ conversation?.title | truncateText:19 }}
+                  {{ $safeNavigationMigration(conversation?.title) | truncateText:19 }}
                 }
               } @else {
                 <ng-container *ngTemplateOutlet="conversationTitle"></ng-container>
@@ -84,7 +84,7 @@
                   </button>
                 }
               }
-              <ng-template #conversationTitle>{{ conversation?.title | truncateText:19 }}</ng-template>
+              <ng-template #conversationTitle>{{ $safeNavigationMigration(conversation?.title) | truncateText:19 }}</ng-template>
             </li>
           }
         </ul>
