@@ -19,7 +19,8 @@
   },
   "angularCompilerOptions": {
     "enableI18nLegacyMessageIdFormat": false,
-    "preserveWhitespaces": false
+    "preserveWhitespaces": false,
+    "strictTemplates": false
   },
   "include": [ "src/**/*" ]
 }
