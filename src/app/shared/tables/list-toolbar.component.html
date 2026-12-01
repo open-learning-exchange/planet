@@ -19,7 +19,7 @@
       <ng-container *ngTemplateOutlet="searchTemplate; context: { $implicit: false }"></ng-container>
     }
   </mat-toolbar-row>
-  <ng-content select="[planetListToolbarRow]"></ng-content>
+  <ng-content select="[planetListToolbarRow]" ngProjectAs="mat-toolbar-row"></ng-content>
   @if (compact() && searchTemplate && searchOpen()) {
     <mat-toolbar-row class="list-toolbar-search">
       <ng-container *ngTemplateOutlet="searchTemplate; context: { $implicit: true }"></ng-container>
