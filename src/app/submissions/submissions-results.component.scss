@@ -1,6 +1,5 @@
 @use '../variables' as v;
 
-// The view is a full-height grid, so the charts scroll inside their own row like the table does
 :host {
   display: block;
   min-height: 0;
@@ -10,7 +9,6 @@
 
 .submissions-results-grid {
   display: grid;
-  // At most two per row
   grid-template-columns: repeat(auto-fill, minmax(min(100%, max(28rem, calc((100% - 1rem) / 2))), 1fr));
   gap: 1rem;
 }
