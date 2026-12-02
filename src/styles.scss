@@ -1203,6 +1203,25 @@ body {
     }
   }
 
+  @media (max-width: v.$screen-md) {
+    .mat-toolbar.primary-color,
+    .mat-toolbar-row.primary-color {
+      > .ellipsis-title {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        line-height: 1.25;
+        padding-inline-end: 8px;
+      }
+
+      > .mat-mdc-button-base {
+        flex-shrink: 0;
+      }
+    }
+  }
+
   mat-toolbar.action-buttons {
     margin: 0;
   }
