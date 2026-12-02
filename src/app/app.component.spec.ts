@@ -7,6 +7,7 @@ import { Subject } from 'rxjs';
 import { vi } from 'vitest';
 
 import { StateService } from '@shared/state.service';
+import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { AppComponent } from './app.component';
 
 describe('App', () => {
@@ -89,5 +90,38 @@ describe('App navigation blocker', () => {
     fixture.detectChanges();
     expect(blocker()).toBeNull();
     expect(router.url).toBe('/slow?again=1');
+  });
+});
+
+describe('App chunk load errors', () => {
+  let planetMessageService: { showReload: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    planetMessageService = { showReload: vi.fn() };
+    TestBed.configureTestingModule({
+      imports: [ AppComponent ],
+      providers: [
+        provideRouter([
+          { path: 'lazy', loadChildren: () => Promise.reject(new TypeError('Failed to fetch dynamically imported module: /chunk-OLD.js')) },
+          { path: 'html', loadChildren: () => Promise.reject(new TypeError('\'text/html\' is not a valid JavaScript MIME type.')) },
+          { path: 'guarded', canActivate: [ () => Promise.reject(new Error('guard failed')) ], children: [] }
+        ]),
+        { provide: StateService, useValue: { requestData: vi.fn() } },
+        { provide: PlanetMessageService, useValue: planetMessageService }
+      ]
+    });
+    TestBed.createComponent(AppComponent);
+  });
+
+  it.each([ '/lazy', '/html' ])('offers a reload when a page\'s code fails to download (%s)', async url => {
+    await TestBed.inject(Router).navigateByUrl(url).catch(() => false);
+
+    expect(planetMessageService.showReload).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves other navigation errors alone', async () => {
+    await TestBed.inject(Router).navigateByUrl('/guarded').catch(() => false);
+
+    expect(planetMessageService.showReload).not.toHaveBeenCalled();
   });
 });

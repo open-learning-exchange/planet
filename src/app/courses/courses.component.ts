@@ -12,7 +12,7 @@ import { SelectionModel } from '@angular/cdk/collections';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Subject, defer, of } from 'rxjs';
-import { map, switchMap, takeUntil, catchError, finalize } from 'rxjs/operators';
+import { map, switchMap, takeUntil, catchError, finalize, filter } from 'rxjs/operators';
 import { NgTemplateOutlet, NgClass, DatePipe } from '@angular/common';
 import { MatToolbarRow } from '@angular/material/toolbar';
 import { MatIconButton, MatButton, MatMiniFabButton } from '@angular/material/button';
@@ -65,6 +65,7 @@ import { CoursesService } from './courses.service';
 import { CoursesSearchComponent, coursesSearchCategories } from './search-courses/courses-search.component';
 import { CoursesProgressBarComponent } from './progress-courses/courses-progress-bar.component';
 import { FeedbackDirective } from '../feedback/feedback.directive';
+import { stepProgress } from './courses.utils';
 
 @Component({
   selector: 'planet-courses',
@@ -133,6 +134,7 @@ import { FeedbackDirective } from '../feedback/feedback.directive';
 
 export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDestroy {
   isLoading = true;
+  loadFailed = false;
   selection = new SelectionModel(true, []);
   pageSelection = new PaginatedSelection(this.selection);
   selectedNotEnrolled = 0;
@@ -177,7 +179,6 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
     this.courses.filter = value ? value : this.dropdownsFill();
     this.#titleSearch = value;
     this.recordSearch();
-    this.pageSelection.removeFiltered();
   }
   user = this.userService.get();
   userShelf: any = [];
@@ -240,7 +241,7 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
     this.userShelf = this.userService.shelf;
     this.courses.filterPredicate = this.filterPredicate;
     this.courses.sortingDataAccessor = commonSortingDataAccessor;
-    this.pageSelection.connect(this.courses, this.onDestroy$);
+    this.pageSelection.connect(this.courses, this.onDestroy$, { keepFilteredOut: this.isDialog });
     this.coursesService.coursesListener$(this.parent).pipe(
       takeUntil(this.onDestroy$),
       switchMap((courses: any) => this.parent && courses !== undefined ?
@@ -258,6 +259,15 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
         .filter((course: any) => !this.requireSteps || course.doc.steps?.length > 0);
       this.stopLoading();
     }, () => this.stopLoading());
+    this.stateService.couchStateListener(this.dbName).pipe(
+      filter(({ planetField }) => planetField === (this.parent ? 'parent' : 'local')),
+      takeUntil(this.onDestroy$)
+    ).subscribe(({ failed }) => {
+      if (failed === true && !this.loadFailed) {
+        this.planetMessageService.showAlert($localize`There was a problem getting courses.`);
+      }
+      this.loadFailed = failed === true;
+    });
     this.selection.changed.subscribe(({ source }) => {
       this.countSelectNotEnrolled(source.selected);
     });
@@ -647,6 +657,10 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
     if (tag.trim()) {
       this.tagInputComponent.writeValue([ tag ]);
     }
+  }
+
+  completedSteps(element: any): number {
+    return element.doc.steps.filter((_: any, index: number) => stepProgress(element.progress, index + 1)?.passed).length;
   }
 
   toggleRow(element: any) {

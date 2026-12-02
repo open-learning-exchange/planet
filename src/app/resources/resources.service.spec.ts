@@ -45,17 +45,28 @@ describe('ResourcesService', () => {
   it('saves an edit that replaces the file as one write carrying the doc and the new file', () => {
     const edit = { _id: 'res-1', _rev: '1-a', filename: 'canción__1.pdf', _attachments: {} };
 
-    setup(vi.fn().mockReturnValue(of({ ok: true, id: 'res-1', rev: '2-b' }))).updateResource(edit, file).subscribe();
+    setup(vi.fn().mockReturnValue(of({ ok: true, id: 'res-1', rev: '2-b' }))).updateResource(edit, { 'canción__1.pdf': file }).subscribe();
 
     expect(couchService.putDocumentWithFiles).toHaveBeenCalledWith('resources', expect.objectContaining(edit), { 'canción__1.pdf': file });
     expect(couchService.updateDocument).not.toHaveBeenCalled();
+  });
+
+  it('saves an edit with no new file as a plain doc write', () => {
+    const edit = { _id: 'res-1', _rev: '1-a', title: 'Renamed' };
+    const service = setup(vi.fn());
+    couchService.updateDocument.mockReturnValue(of({ ok: true, id: 'res-1', rev: '2-b' }));
+
+    service.updateResource(edit, {}).subscribe();
+
+    expect(couchService.updateDocument).toHaveBeenCalledWith('resources', expect.objectContaining(edit));
+    expect(couchService.putDocumentWithFiles).not.toHaveBeenCalled();
   });
 
   it('writes nothing else when the write with the file fails', () => {
     const error = vi.fn();
 
     setup(vi.fn().mockReturnValue(throwError(() => new Error('offline'))))
-      .updateResource({ filename: 'canción__1.pdf' }, file).subscribe({ error });
+      .updateResource({ filename: 'canción__1.pdf' }, { 'canción__1.pdf': file }).subscribe({ error });
 
     expect(error).toHaveBeenCalled();
     expect(couchService.updateDocument).not.toHaveBeenCalled();
@@ -72,7 +83,7 @@ describe('ResourcesService', () => {
     couchService.get.mockReturnValue(of({ _id: 'res-1', _rev: '1-a' }));
     couchService.findAll.mockReturnValue(of([ link ]));
 
-    service.updateResource(create, file, { newTags: [ 'math' ], existingTags: undefined }).subscribe();
+    service.updateResource(create, { 'canción__1.pdf': file }, { newTags: [ 'math' ], existingTags: undefined }).subscribe();
 
     expect(put).toHaveBeenLastCalledWith('resources', expect.objectContaining({ ...create, _rev: '1-a' }), { 'canción__1.pdf': file });
     expect(tagsService.tagBulkDocs).toHaveBeenCalledWith('res-1', 'resources', [ 'math' ], [ { tagId: 'math', tagLink: link } ]);
@@ -85,7 +96,7 @@ describe('ResourcesService', () => {
     couchService.get.mockReturnValue(of({ _id: 'res-1', _rev: '2-c' }));
     couchService.findAll.mockReturnValue(of([]));
 
-    service.updateResource({ _id: 'res-1', filename: 'canción__1.pdf' }, file).subscribe({ error });
+    service.updateResource({ _id: 'res-1', filename: 'canción__1.pdf' }, { 'canción__1.pdf': file }).subscribe({ error });
 
     expect(error).toHaveBeenCalledWith({ status: 409 });
     expect(put).toHaveBeenCalledTimes(1);
@@ -98,7 +109,7 @@ describe('ResourcesService', () => {
 
     const edit = { _id: 'res-1', _rev: '1-a', filename: 'canción__1.pdf' };
 
-    setup(vi.fn().mockReturnValue(conflict)).updateResource(edit, file).subscribe({ error });
+    setup(vi.fn().mockReturnValue(conflict)).updateResource(edit, { 'canción__1.pdf': file }).subscribe({ error });
 
     expect(error).toHaveBeenCalled();
     expect(couchService.bulkDocs).not.toHaveBeenCalled();

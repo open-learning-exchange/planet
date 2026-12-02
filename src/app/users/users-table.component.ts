@@ -29,6 +29,7 @@ import { DialogsPromptComponent } from '@shared/dialogs/dialogs-prompt.component
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
+import { AvatarComponent, mayHaveAvatar } from '@shared/ui/avatar.component';
 import { PlanetRoleComponent } from '@shared/auth/planet-role.component';
 
 import { UsersService } from './users.service';
@@ -69,13 +70,15 @@ export class TableState {
     MatRow,
     MatNoDataRow,
     MatPaginator,
-    DatePipe
+    DatePipe,
+    AvatarComponent
   ]
 })
 export class UsersTableComponent implements OnInit, OnDestroy, AfterViewInit, OnChanges {
 
   @Input() displayedColumns = [ 'select', 'profile', 'name', 'visitCount', 'joinDate', 'lastLogin', 'roles', 'action' ];
   @Input() users: any[];
+  mayHaveAvatar = mayHaveAvatar;
   @Input() containerClass: string;
   @Input() matSortActive = '';
   @Input() isDialog = false;
@@ -124,7 +127,7 @@ export class UsersTableComponent implements OnInit, OnDestroy, AfterViewInit, On
   selection = new SelectionModel(true, [], true,
     (o1, o2) => !!o1 && !!o2 && o1._id === o2._id && o1.planetCode === o2.planetCode
   );
-  pageSelection = new PaginatedSelection(this.selection, { selectValue: (row: any) => row.doc, keepAcrossPages: true });
+  pageSelection = new PaginatedSelection(this.selection, { selectValue: (row: any) => row.doc });
   private onDestroy$ = new Subject<void>();
   isOnlyManagerSelected = false;
   configuration = this.stateService.configuration;
@@ -159,7 +162,7 @@ export class UsersTableComponent implements OnInit, OnDestroy, AfterViewInit, On
       this.tableState = { ...this.tableState, isOnlyManagerSelected: this.onlyManagerSelected() };
     });
     this.usersTable.filterPredicate = this.filterPredicate();
-    this.pageSelection.connect(this.usersTable, this.onDestroy$);
+    this.pageSelection.connect(this.usersTable, this.onDestroy$, { keepFilteredOut: this.isDialog });
     this.usersTable.connect().pipe(takeUntil(this.onDestroy$)).subscribe(data => {
       if (this.usersTable.paginator) {
         this.tableDataChange.emit(data);
@@ -283,14 +286,10 @@ export class UsersTableComponent implements OnInit, OnDestroy, AfterViewInit, On
 
   toggleStatus(event, user, type: 'admin' | 'manager', isDemotion: boolean) {
     event.stopPropagation();
-    const request: Observable<any> = type === 'admin' ?
-      this.usersService.toggleAdminStatus(user) :
-      this.usersService.toggleManagerStatus(user);
-    request.subscribe(
-      () => {
-        this.usersService.requestUsers(true);
-        this.planetMessageService.showMessage($localize`${user.name} ${isDemotion ? 'demoted from' : 'promoted to'} ${type}`);
-      },
+    const request: Observable<any> = type === 'manager' ? this.usersService.toggleManagerStatus(user) :
+      isDemotion ? this.usersService.demoteFromAdmin(user) : this.usersService.promoteToAdmin(user);
+    request.pipe(finalize(() => this.usersService.requestUsers(true))).subscribe(
+      () => this.planetMessageService.showMessage($localize`${user.name} ${isDemotion ? 'demoted from' : 'promoted to'} ${type}`),
       () => this.planetMessageService.showAlert($localize`There was an error ${isDemotion ? 'demoting' : 'promoting'} user`)
     );
   }

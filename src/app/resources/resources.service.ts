@@ -117,13 +117,13 @@ export class ResourcesService {
     }));
   }
 
-  updateResource(resourceInfo, file, { newTags, existingTags } = { newTags: [], existingTags: [] }) {
+  updateResource(resourceInfo, files, { newTags, existingTags } = { newTags: [], existingTags: [] }) {
     const resource = { createdDate: this.couchService.datePlaceholder, ...resourceInfo };
-    return this.writeResource(resource, file).pipe(
+    return this.writeResource(resource, files).pipe(
       map((resourceRes) => ({ resourceRes, savedTags: existingTags })),
       // A 409 on a create means an earlier attempt from this form landed
       catchError((error) => error.status === 409 && !resource._rev ?
-        this.replaceLandedCreate(resource, file, error) :
+        this.replaceLandedCreate(resource, files, error) :
         throwError(() => error)
       ),
       switchMap(({ resourceRes, savedTags }) => forkJoin([
@@ -133,13 +133,13 @@ export class ResourcesService {
     );
   }
 
-  private writeResource(resource, file) {
-    return file ?
-      this.couchService.putDocumentWithFiles(this.dbName, resource, { [resource.filename]: file }) :
+  private writeResource(resource, files) {
+    return Object.keys(files).length ?
+      this.couchService.putDocumentWithFiles(this.dbName, resource, files) :
       this.couchService.updateDocument(this.dbName, resource);
   }
 
-  private replaceLandedCreate(resource, file, conflict) {
+  private replaceLandedCreate(resource, files, conflict) {
     return forkJoin([
       this.couchService.get(`${this.dbName}/${resource._id}`),
       this.couchService.findAll('tags', findDocuments({ docType: 'link', db: this.dbName, linkId: resource._id }))
@@ -149,7 +149,7 @@ export class ResourcesService {
         if (!_rev.startsWith('1-')) {
           return throwError(() => conflict);
         }
-        return this.writeResource({ ...resource, _rev }, file).pipe(
+        return this.writeResource({ ...resource, _rev }, files).pipe(
           map((resourceRes) => ({ resourceRes, savedTags: links.map((tagLink) => ({ tagId: tagLink.tagId, tagLink })) }))
         );
       })
