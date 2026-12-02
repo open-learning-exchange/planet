@@ -37,8 +37,6 @@ interface FullscreenState {
 export class PlanetMarkdownTextboxComponent implements ControlValueAccessor, AfterViewInit, DoCheck, OnInit, OnDestroy {
 
   static nextId = 0;
-  // Action-row containers this component knows how to pin during fullscreen; a form whose
-  // action row uses a class not listed here keeps the old behavior (buttons hidden behind the overlay).
   private static readonly actionSelector =
     '.mat-mdc-dialog-actions, .actions-container, .exam-buttons, .action-buttons, div.action-button';
 
@@ -419,7 +417,6 @@ export class PlanetMarkdownTextboxComponent implements ControlValueAccessor, Aft
     this.stateChanges.next();
   }
 
-  // Forms read their { text, images } value from this echo. It goes in as a model write, because onChange would mark the form dirty.
   private echoToForm() {
     this.ngControl.control.setValue(this.value, { emitModelToViewChange: false });
   }
@@ -439,7 +436,6 @@ export class PlanetMarkdownTextboxComponent implements ControlValueAccessor, Aft
   }
 
   onContainerClick(event: MouseEvent) {
-    // EasyMDE handles its own clicks, and CodeMirror stays editable hidden under the preview.
     if (!this.easyMDE?.isPreviewActive() && !(event.target as Element).closest('.EasyMDEContainer')) {
       (this.easyMDE?.codemirror ?? this.textarea.nativeElement).focus();
     }
