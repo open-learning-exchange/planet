@@ -15,11 +15,15 @@ describe('PdfService', () => {
   let download: ReturnType<typeof vi.fn>;
   let planetMessageService: { showAlert: ReturnType<typeof vi.fn> };
   let couchService: { getAttachment: ReturnType<typeof vi.fn> };
+  let dialogsLoadingService: { start: ReturnType<typeof vi.fn>, stop: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     planetMessageService = { showAlert: vi.fn() };
     couchService = { getAttachment: vi.fn() };
-    service = new PdfService(planetMessageService as any, couchService as any, TestBed.inject(MarkdownRenderService));
+    dialogsLoadingService = { start: vi.fn(), stop: vi.fn() };
+    service = new PdfService(
+      planetMessageService as any, couchService as any, dialogsLoadingService as any, TestBed.inject(MarkdownRenderService)
+    );
     download = vi.fn();
     vi.spyOn(pdfMake, 'createPdf').mockReturnValue({ download } as any);
   });
@@ -28,13 +32,21 @@ describe('PdfService', () => {
     vi.restoreAllMocks();
   });
 
-  it('downloads a custom document definition', async () => {
+  it('downloads a custom document definition behind the loading wheel', async () => {
     const documentDefinition = { content: [ { text: 'Custom PDF' } ] };
 
-    await service.download(documentDefinition, 'custom.pdf');
+    let saved: () => void;
+    download.mockReturnValue(new Promise<void>(resolve => saved = resolve));
 
+    const exported = service.download(documentDefinition, 'custom.pdf');
+
+    expect(dialogsLoadingService.start).toHaveBeenCalled();
+    await vi.waitFor(() => expect(download).toHaveBeenCalledWith('custom.pdf'));
     expect(pdfMake.createPdf).toHaveBeenCalledWith(documentDefinition);
-    expect(download).toHaveBeenCalledWith('custom.pdf');
+    expect(dialogsLoadingService.stop).not.toHaveBeenCalled();
+    saved();
+    await exported;
+    expect(dialogsLoadingService.stop).toHaveBeenCalledTimes(1);
   });
 
   it('embeds each linked image once and leaves out one that fails to load', async () => {
@@ -109,7 +121,7 @@ describe('PdfService', () => {
     expect(stack).not.toContain('alert');
   });
 
-  it('shows an alert when the export fails', async () => {
+  it('shows an alert and stops the loading wheel when the export fails', async () => {
     vi.mocked(pdfMake.createPdf).mockImplementation(() => {
       throw new Error('export failed');
     });
@@ -118,5 +130,6 @@ describe('PdfService', () => {
 
     expect(planetMessageService.showAlert).toHaveBeenCalled();
     expect(download).not.toHaveBeenCalled();
+    expect(dialogsLoadingService.stop).toHaveBeenCalledTimes(1);
   });
 });

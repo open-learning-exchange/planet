@@ -3,6 +3,7 @@ import { forkJoin, Observable, of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 
 import { CouchService } from '@shared/database/couchdb.service';
+import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { MarkdownRenderService } from '@shared/markdown/markdown-render.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { normalizeMarkdownWhitespace } from '@shared/utils';
@@ -135,13 +136,16 @@ export class PdfService {
   constructor(
     private planetMessageService: PlanetMessageService,
     private couchService: CouchService,
+    private dialogsLoadingService: DialogsLoadingService,
     private markdownRenderer: MarkdownRenderService
   ) {}
 
   download(documentDefinition: any, filename: string): Promise<void> {
+    this.dialogsLoadingService.start();
     return Promise.all([ loadPdfMake(), this.convertHtml(documentDefinition).then(converted => this.embedLinkedImages(converted)) ])
       .then(([ pdfMake, definition ]) => pdfMake.createPdf(definition).download(filename))
-      .catch(() => this.planetMessageService.showAlert($localize`There was an error exporting the PDF`));
+      .catch(() => this.planetMessageService.showAlert($localize`There was an error exporting the PDF`))
+      .finally(() => this.dialogsLoadingService.stop());
   }
 
   // { markdown } and { html } aren't pdfmake nodes: builders use them for rich fields, and they become pdfmake content only here
