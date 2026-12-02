@@ -272,7 +272,6 @@ export class SurveysComponent implements OnInit, AfterViewInit, OnDestroy {
       // without a target team, include surveys that are original rather than derived copies
       return targetTeamId ? survey.teamId === targetTeamId : !survey.sourceSurveyId;
     });
-    this.selection.deselect(...this.selection.selected.filter(id => !findByIdInArray(this.surveys.data, id)));
   }
 
   createParentSurveys(submissions) {
@@ -303,7 +302,6 @@ export class SurveysComponent implements OnInit, AfterViewInit, OnDestroy {
   applyFilter(filterValue: string) {
     this.searchValue = filterValue;
     this.surveys.filter = filterValue;
-    this.pageSelection.removeFiltered();
   }
 
   isRowSelectable(row: any): boolean {

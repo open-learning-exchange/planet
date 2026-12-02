@@ -148,7 +148,11 @@ List pages use the two shared toolbars in `shared/tables` instead of their own `
 
 Search fields, in these toolbars or anywhere else, use `planet-search-field` from `shared/search`: the search icon sits inside the field, next to its clear button. Fields inside `planet-list-toolbar` reserve no space for hints, so they stay centred in the row.
 
-Other toolbars (item views, forms) keep the older pattern: a white primary toolbar, then secondary toolbars with the `primary-color` class, white icons and text (`mat-icon`, `font-size-1`), and their actions in a ⋮ menu on tablets and phones.
+The course, resource and team views draw their primary-colour band with `planet-view-actions` in `shared/ui`: project the title and pass `[edit]` and `[actions]` templates plus `[menu]`, the page's own `<mat-menu>`. Above 1000px both templates sit in the band; at 1000px and below the actions move into ⋮, and at 780px and below the edit controls too, so the page's menu lists its edit items only when `isMobile()`.
+
+Other toolbars (forms and the remaining views) keep the older pattern: a white primary toolbar, then secondary toolbars with the `primary-color` class, white icons and text (`mat-icon`, `font-size-1`), and their actions in a ⋮ menu on tablets and phones.
+
+Every ⋮ menu lists its actions as `mat-menu-item`s, each with an icon and a label, declared inside the page's `<mat-menu>`, since Material only gives arrow keys to items declared there; don't stamp the page's toolbar buttons into a menu. A click inside a menu closes it, so form fields don't belong in one either. The one exception for now is `planet-list-actions` above, which still stamps `#listActions` into its ⋮ until #10768 lands.
 
 ### Lists on phones and tablets
 Up to `$screen-md`, a `mat-table` with the `card-mode` class shows each row as a full-width card (rules in `styles.scss`). Opt a list in by putting a role class on its cells, never by styling its columns for phones:
@@ -174,6 +178,8 @@ For consistent loading states across the application, follow these standards:
   - Start loading with `dialogsLoadingService.start()` in the click handler, before the request, so the wheel also takes a second click
   - Stop loading with `dialogsLoadingService.stop()` in both success and error cases
   - Always use within a `finalize()` operator in RxJS pipes to ensure loading stops
+  - A `DialogsFormService` form starts the wheel before calling its `onSubmit`, so the handler only stops it, on every path including errors
+  - `PdfService.download` holds the wheel itself until the PDF is saved or fails, so callers don't wrap it
 
 - For clicks that open a dialog after a request (a session check or a fetch):
   - Wrap the opening in `DialogGuardService.open(key, ...)`, one key per action, so a second click while the request is pending opens nothing
@@ -240,6 +246,10 @@ For consistency in forms across the application, follow these standards:
   - Use Sentence case
   - End with a period
   - Be specific about the error
+- When Errors Show:
+  - Errors appear once a field is typed in or its form is submitted, never on blur. `MaterialModule` provides `ShowOnDirtyErrorStateMatcher` for this, so don't mark fields touched to reveal errors.
+  - Save through `(ngSubmit)` so the form is marked submitted. A button outside the `<form>` uses `type="submit" form="<form id>"`, and a page with two form groups wraps them in one parent group.
+  - Show messages with `<mat-error><planet-form-error-messages [control]="...">`, which follows the same rule, instead of hand-written `touched` checks.
 
 ### Form Validation Patterns
 For form validation, refer to these standard validator implementations:
