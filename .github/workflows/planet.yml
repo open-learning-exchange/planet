@@ -87,6 +87,14 @@ jobs:
         if: steps.node-modules.outputs.cache-hit != 'true'
         run: npm ci
 
+      # Angular turns its build cache off on CI unless angular.json sets environment "all"
+      - name: Restore Angular build cache
+        uses: actions/cache@v4
+        with:
+          path: .angular/cache
+          key: angular-cache-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: angular-cache-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+
       - name: Remove Landing Video
         run: |
           rm -rf ./src/assets/landing-page/video/landing.mp4
