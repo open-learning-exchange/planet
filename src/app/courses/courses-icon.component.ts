@@ -66,5 +66,4 @@ export class CoursesIconComponent {
   hideTooltip() {
     this.tooltip?.hide();
   }
-
 }
