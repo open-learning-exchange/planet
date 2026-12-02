@@ -6,7 +6,7 @@ if [ "$(git branch --show-current)" = "master" ] || [ "$IS_RELEASE" = "true" ]; 
   PREVIOUS_REF="origin/master~1"
 fi
 
-if ! git diff --quiet "$PREVIOUS_REF" -- package-lock.json; then
+if ! git diff --quiet "$PREVIOUS_REF" -- package-lock.json docker/planet/pre-builder-Dockerfile; then
   echo 1;
   exit 0;
 fi
