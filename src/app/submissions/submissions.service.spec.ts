@@ -218,6 +218,22 @@ describe('SubmissionsService survey exports', () => {
     ));
     expect(pdfService.download).toHaveBeenCalled();
     expect(planetMessageService.showMessage).not.toHaveBeenCalledWith('There is no survey response');
+    await vi.waitFor(() => expect(dialogsLoadingService.stop).toHaveBeenCalledTimes(1));
+  });
+
+  it('stops the loading wheel and alerts when the PDF export data fails to load', async () => {
+    vi.spyOn(service, 'getSubmissionsExport').mockReturnValue(throwError(new Error('offline')));
+
+    await service.exportSubmissionsPdf(exam, 'survey', {
+      includeQuestions: true,
+      includeAnswers: true,
+      includeCharts: false,
+      includeAnalysis: false
+    }, 'team-1');
+
+    expect(dialogsLoadingService.stop).toHaveBeenCalledTimes(1);
+    expect(planetMessageService.showAlert).toHaveBeenCalled();
+    expect(pdfService.download).not.toHaveBeenCalled();
   });
 
   const capturePdfHtml = async (exportOptions: { includeAnswers: boolean, includeQuestions: boolean }) => {

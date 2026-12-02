@@ -1,9 +1,9 @@
 {
   "name": "planet",
   "license": "AGPL-3.0",
-  "version": "0.26.14",
+  "version": "0.26.30",
   "myplanet": {
-    "latest": "v0.79.69",
+    "latest": "v0.80.0",
     "min": "v0.79.0"
   },
   "scripts": {

@@ -1,5 +1,5 @@
 import { Inject, Injectable, LOCALE_ID } from '@angular/core';
-import { Observable, Subject, of, forkJoin, throwError } from 'rxjs';
+import { EMPTY, Observable, Subject, of, forkJoin } from 'rxjs';
 import { catchError, map, switchMap, tap } from 'rxjs/operators';
 import type { ChartConfiguration } from 'chart.js';
 
@@ -520,8 +520,9 @@ export class SubmissionsService {
     ])
       .pipe(
         catchError((error) => {
+          this.dialogsLoadingService.stop();
           this.planetMessageService.showAlert($localize`Error exporting PDF: ${error.message}`);
-          return throwError(error);
+          return EMPTY;
         }),
         map(([ submissionsTuple, planets ]: [ [ any[], number, string[] ], any[] ]) => {
           const [ submissions, time, questionTexts ] = submissionsTuple;
