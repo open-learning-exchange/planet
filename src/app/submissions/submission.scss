@@ -53,3 +53,17 @@
 .no-name-column .mat-column-lastUpdateTime {
   @include m.table-column-grow;
 }
+
+.mat-column-team {
+  @include m.table-column-fixed(12rem);
+}
+
+.survey-summary {
+  display: flex;
+  flex-direction: column;
+  line-height: normal;
+}
+
+.survey-summary-meta {
+  font-size: 0.8rem;
+}

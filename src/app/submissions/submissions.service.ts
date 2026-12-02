@@ -1,5 +1,5 @@
 import { Inject, Injectable, LOCALE_ID } from '@angular/core';
-import { Observable, Subject, of, forkJoin, throwError } from 'rxjs';
+import { EMPTY, Observable, Subject, of, forkJoin } from 'rxjs';
 import { catchError, map, switchMap, tap } from 'rxjs/operators';
 import type { ChartConfiguration } from 'chart.js';
 
@@ -20,10 +20,12 @@ import { MarkdownRenderService } from '@shared/markdown/markdown-render.service'
 import { getGenderLabel, parseGender } from '@shared/demographics/gender.constants';
 
 import { CoursesService } from '../courses/courses.service';
-import { attemptPasses } from '../courses/courses.utils';
+import { attemptPasses, questionMarks } from '../courses/courses.utils';
 import { ManagerService } from '../manager-dashboard/manager.service';
 import { attachNamesToPlanets, codeToPlanetName, fullLabel } from '../manager-dashboard/reports/reports.utils';
 import { environment } from '../../environments/environment';
+
+export const submissionTeamId = (submission): string | null => submission.team?._id ?? submission.parent?.teamId ?? null;
 
 @Injectable({
   providedIn: 'root'
@@ -165,25 +167,31 @@ export class SubmissionsService {
     if (submission.type === 'exam' && submission.answers.findIndex(ans => ans.grade === undefined) > -1) {
       return 'requires grading';
     }
-    const [ examId, getCourseId ] = this.submission.parentId.split('@');
-    this.couchService.get('courses/' + getCourseId).subscribe((res: any) => {
-      this.courseService.updateProgress({
-        courseId: res._id,
-        stepNum: res.steps.findIndex((step: any) => step.exam && (step.exam._id === examId)) + 1,
-        passed: this.submission.answers.every(eachAnswer => eachAnswer.grade === 1)
-      }, submission.user._id);
-    }, error => console.log(error));
     return 'complete';
+  }
+
+  private updateStepProgress(submission: any) {
+    const [ examId, courseId ] = submission.parentId.split('@');
+    this.couchService.get('courses/' + courseId).subscribe((course: any) => {
+      const stepNum = course.steps.findIndex((step: any) => step.exam?._id === examId) + 1;
+      // A test removed from its step before the attempt was graded has no step left to record
+      if (stepNum > 0) {
+        this.courseService.updateProgress({ courseId, stepNum, passed: attemptPasses(submission) }, submission.user._id);
+      }
+    }, error => console.log(error));
   }
 
   calcTotalGrade(submission: any) {
     return submission.answers.reduce((total: number, answer: any, index: number) =>
-      total + (submission.parent.questions[index].marks * (answer && answer.grade || 0)), 0);
+      total + (questionMarks(submission.parent.questions[index]) * (answer && answer.grade || 0)), 0);
   }
 
   updateSubmission(submission: any, takingExam: boolean, nextQuestion: number) {
     submission.status = nextQuestion === -1 ? this.updateStatus(submission) : submission.status;
     return this.couchService.updateDocument('submissions', submission).pipe(map((res) => {
+      if (submission.type === 'exam' && submission.status === 'complete') {
+        this.updateStepProgress(submission);
+      }
       let attempts = this.submissionAttempts;
       if (submission.status === 'complete' && takingExam) {
         attempts += 1;
@@ -321,9 +329,7 @@ export class SubmissionsService {
   }
 
   private filterSurveySubmissionsByTeam(submissions: any[], teamId?: string) {
-    return teamId ? submissions.filter(submission =>
-      (submission.team?._id ?? submission.parent?.teamId ?? null) === teamId
-    ) : submissions;
+    return teamId ? submissions.filter(submission => submissionTeamId(submission) === teamId) : submissions;
   }
 
   exportSubmissionsCsv(exam, type: 'exam' | 'survey', team?: string) {
@@ -415,17 +421,19 @@ export class SubmissionsService {
         )
       });
       if (question.type === 'selectMultiple') {
-        const barAgg = this.aggregateQuestionResponses(question, updatedSubmissions, 'percent', 'users');
+        const barAgg = this.aggregateQuestionResponses(question, updatedSubmissions, 'percent', 'responses');
         const barImg = await this.generateChartImage(barAgg);
 
         const selectionAgg = this.aggregateQuestionResponses(question, updatedSubmissions, 'percent', 'selections');
         const tableData = [
-          [ $localize`Option`, $localize`User Count`, $localize`% of Users*`, $localize`Selections count`, $localize`% of All Selections` ],
+          [
+            $localize`Option`, $localize`Responses`, $localize`% of Responses*`, $localize`Selections count`, $localize`% of All Selections`
+          ],
           ...barAgg.labels.map((label, index) => [
             label,
-            `${barAgg.userCounts[index].toString()} / ${barAgg.totalUsers}`,
+            `${barAgg.responseCounts[index].toString()} / ${barAgg.totalResponses}`,
             `${barAgg.data[index]}%`,
-            `${barAgg.userCounts[index].toString()} / ${selectionAgg.totalSelections}`,
+            `${barAgg.responseCounts[index].toString()} / ${selectionAgg.totalSelections}`,
             `${selectionAgg.data[index]}%`
           ])
         ];
@@ -445,7 +453,7 @@ export class SubmissionsService {
               layout: 'lightHorizontalLines',
               margin: [ 0, 5, 0, 10 ]
             },
-            { text: $localize`*Percentage of users who selected the choice. Users may select multiple options` },
+            { text: $localize`*Percentage of responses that selected the choice. Each response may select multiple options` },
           ],
           alignment: 'center'
         });
@@ -512,8 +520,9 @@ export class SubmissionsService {
     ])
       .pipe(
         catchError((error) => {
+          this.dialogsLoadingService.stop();
           this.planetMessageService.showAlert($localize`Error exporting PDF: ${error.message}`);
-          return throwError(error);
+          return EMPTY;
         }),
         map(([ submissionsTuple, planets ]: [ [ any[], number, string[] ], any[] ]) => {
           const [ submissions, time, questionTexts ] = submissionsTuple;
@@ -649,7 +658,7 @@ export class SubmissionsService {
     const maxCount = Math.max(...data.data);
     const axisTitleFont = { size: 12, weight: 'bold' as const };
     const xAxisText = isRatingScale ? $localize`Rating` : $localize`Choice`;
-    const yAxisText = isRatingScale ? $localize`Number of responses` : $localize`% of responders`;
+    const yAxisText = isRatingScale ? $localize`Number of responses` : $localize`% of responses`;
     const backgroundColor = chartColors(data.labels.length);
     const chartConfig: ChartConfiguration<'bar' | 'doughnut', number[], string> = {
       type: isBar ? 'bar' : 'doughnut',
@@ -699,9 +708,9 @@ export class SubmissionsService {
       ctx.textBaseline = 'middle';
       ctx.font = '12px sans-serif';
 
-      if (isBar && data.userCounts) {
+      if (isBar && data.responseCounts) {
         chart.getDatasetMeta(0).data.forEach((bar, index) => {
-          const count = data.userCounts[index];
+          const count = data.responseCounts[index];
           if (count > 0) {
             ctx.fillText(`${count}`, bar.x, bar.y - 6);
           }
@@ -727,85 +736,82 @@ export class SubmissionsService {
   calculateAverageRating(question, submissions): number {
     const scaleMax = question.scaleMax ?? 9;
     const validRatings = submissions.map(
-      sub => parseInt(sub.answers[question.index].value, 10)).filter(rating => !isNaN(rating) && rating >= 1 && rating <= scaleMax
+      sub => parseInt(sub.answers[question.index]?.value, 10)).filter(rating => !isNaN(rating) && rating >= 1 && rating <= scaleMax
     );
     const sum = validRatings.reduce((total, rating) => total + rating, 0);
-    return parseFloat((sum / validRatings.length).toFixed(1));
+    return validRatings.length ? parseFloat((sum / validRatings.length).toFixed(1)) : 0;
   }
 
   aggregateQuestionResponses(
-    question, submissions, mode: 'percent' | 'count' = 'percent', calculationMode: 'users' | 'selections' = 'users'
+    question, submissions, mode: 'percent' | 'count' = 'percent', calculationMode: 'responses' | 'selections' = 'responses'
   ) {
-    const totalUsers = submissions.length;
-    const counts: Record<string, Set<string>> = Object.create(null);
+    const totalResponses = submissions.length;
+    const counts: Record<string, number> = Object.create(null);
+    const choiceTexts: Record<string, string> = Object.create(null);
     const scaleMax = question.scaleMax ?? 9;
 
     if (question.type === 'ratingScale') {
       for (let i = 1; i <= scaleMax; i++) {
-        counts[i.toString()] = new Set();
+        counts[i.toString()] = 0;
       }
     } else {
       question.choices.forEach(c => {
-        counts[c.text] = new Set();
+        counts[c.text] = 0;
+        if (c.id) {
+          choiceTexts[c.id] = c.text;
+        }
       });
       if (question.hasOtherOption) {
-        counts[$localize`Other`] = new Set();
+        counts[$localize`Other`] = 0;
       }
     }
 
-    submissions.forEach((sub, submissionIndex) => {
+    submissions.forEach(sub => {
       const ans = sub.answers[question.index];
       if (!ans) {
         return;
       }
 
-      const userId = sub.user?._id || sub.user?.name || sub._id || `submission_${submissionIndex}`;
       if (question.type === 'ratingScale') {
-        if (ans.value) {
-          const value = ans.value.toString();
-          if (counts[value]) {
-            counts[value].add(userId);
-          }
+        const value = ans.value?.toString();
+        if (value in counts) {
+          counts[value]++;
         }
       } else {
         const selections = question.type === 'selectMultiple' ? ans.value ?? [] : ans.value ? [ ans.value ] : [];
-        selections.forEach(selection => {
+        const picked = new Set<string>(selections.map(selection => {
           // myPlanet saves a single choice's Other answer as the typed text alone
-          const isMyPlanetOther = question.hasOtherOption && typeof selection === 'string' && !counts[selection];
-          if (selection.isOther || selection.id === 'other' || isMyPlanetOther) {
-            counts[$localize`Other`]?.add(userId);
-          } else {
-            const txt = selection.text ?? selection;
-            counts[txt]?.add(userId);
+          const isMyPlanetOther = question.hasOtherOption && typeof selection === 'string' && !(selection in counts);
+          const isOther = selection.isOther || selection.id === 'other' || isMyPlanetOther;
+          // myPlanet Lite saves a translated label with the original choice id
+          return isOther ? $localize`Other` : choiceTexts[selection.id] ?? selection.text ?? selection;
+        }));
+        picked.forEach(label => {
+          if (label in counts) {
+            counts[label]++;
           }
         });
       }
     });
 
     const labels = question.type === 'ratingScale' ? Array.from({length: scaleMax}, (_, i) => (i + 1).toString()) : Object.keys(counts);
-    const userCounts = labels.map(l => counts[l].size);
-    const totalSelections = userCounts.reduce((sum, count) => sum + count, 0);
+    const responseCounts = labels.map(l => counts[l]);
+    const totalSelections = responseCounts.reduce((sum, count) => sum + count, 0);
+    const percentOf = (total: number) => responseCounts.map(c => total > 0 ? parseFloat(((c / total) * 100).toFixed(1)) : 0);
     let data: number[];
 
     if (mode === 'percent') {
-      if (question.type === 'selectMultiple') {
-        if (calculationMode === 'users') {
-          data = totalUsers > 0 ? userCounts.map(c => parseFloat(((c / totalUsers) * 100).toFixed(1))) : userCounts.map(_ => 0);
-        } else {
-          data = totalSelections > 0 ? userCounts.map(c => parseFloat(((c / totalSelections) * 100).toFixed(1))) : userCounts.map(_ => 0);
-        }
-      } else {
-        data = totalUsers > 0 ? userCounts.map(c => parseFloat(((c / totalUsers) * 100).toFixed(1))) : userCounts.map(_ => 0);
-      }
+      const bySelections = question.type === 'selectMultiple' && calculationMode === 'selections';
+      data = percentOf(bySelections ? totalSelections : totalResponses);
     } else {
-      data = userCounts;
+      data = responseCounts;
     }
 
     return {
       labels,
       data,
-      userCounts,
-      totalUsers,
+      responseCounts,
+      totalResponses,
       totalSelections,
       chartType: question.type === 'ratingScale' ?
         'bar' :
