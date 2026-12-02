@@ -3,16 +3,39 @@
     <button mat-icon-button (click)="goBack()">
       <mat-icon>arrow_back</mat-icon>
     </button>
-    @if (showCourseHeader) {
+    @if (surveyId) {
+      <span class="ellipsis-title">{{ survey?.name }}</span>
+    } @else if (showCourseHeader) {
       <span i18n>Course Submissions & Grading</span>
     } @else {
       <span i18n>{mode, select, survey {mySurveys} grade {Submissions}}</span>
     }
     @if (surveyId) {
-      <mat-button-toggle-group planetListToolbarEnd class="margin-lr-5 font-size-1" [value]="surveyView" (change)="showSurveyView($event.value)">
-        <mat-button-toggle value="responses" i18n>Responses</mat-button-toggle>
-        <mat-button-toggle value="charts" i18n>Charts</mat-button-toggle>
-      </mat-button-toggle-group>
+      <ng-template #listFilters let-compact>
+        <mat-form-field class="font-size-1 margin-lr-5 mdc-toolbar-input list-toolbar-date-range">
+          <mat-label i18n>Submitted</mat-label>
+          <mat-date-range-input [rangePicker]="submittedPicker">
+            <input matStartDate [ngModel]="surveyFilter.from" (ngModelChange)="setSurveyFilter({ from: $event })" placeholder="From" i18n-placeholder>
+            <input matEndDate [ngModel]="surveyFilter.to" (ngModelChange)="setSurveyFilter({ to: $event })" placeholder="To" i18n-placeholder>
+          </mat-date-range-input>
+          <mat-datepicker-toggle matIconSuffix [for]="submittedPicker"></mat-datepicker-toggle>
+          <mat-date-range-picker #submittedPicker></mat-date-range-picker>
+        </mat-form-field>
+        @if (teamNames.size) {
+          <mat-form-field class="font-size-1 margin-lr-5 mdc-toolbar-input list-toolbar-field">
+            <mat-label i18n>Team</mat-label>
+            <mat-select [value]="surveyFilter.teamId" (selectionChange)="setSurveyFilter({ teamId: $event.value })">
+              <mat-option value="" i18n>All teams</mat-option>
+              @for (team of teamNames | keyvalue: byName; track team.key) {
+                <mat-option [value]="team.key">{{ team.value }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
+        @if (!compact) {
+          <button mat-raised-button color="primary" class="margin-lr-5" [disabled]="!hasSurveyFilter" (click)="resetFilter()" i18n>Clear</button>
+        }
+      </ng-template>
     } @else {
       <ng-template #listFilters>
         <ng-container *ngTemplateOutlet="filterDropdown"></ng-container>
@@ -68,6 +91,26 @@
 </ng-template>
 
 <div class="primary-link-hover space-container">
+  @if (surveyId) {
+    <planet-list-actions>
+      <div class="survey-summary margin-lr-5">
+        <planet-filtered-amount [table]="submissions" labelFor="responses"></planet-filtered-amount>
+        @if (survey) {
+          <span class="survey-summary-meta margin-lr-5">
+            <span i18n>{survey.questions?.length || 0, plural, =1 {1 question} other {{{survey.questions?.length || 0}} questions}}</span>
+            @if (copyCount) {
+              · <span i18n>{copyCount, plural, =1 {1 team copy} other {{{copyCount}} team copies}}</span>
+            }
+          </span>
+        }
+      </div>
+      <span class="toolbar-fill"></span>
+      <mat-button-toggle-group class="margin-lr-5 font-size-1" [value]="surveyView" (change)="showSurveyView($event.value)">
+        <mat-button-toggle value="responses" i18n>Responses</mat-button-toggle>
+        <mat-button-toggle value="charts" i18n>Charts</mat-button-toggle>
+      </mat-button-toggle-group>
+    </planet-list-actions>
+  }
   <div class="view-container view-table view-full-height">
     @if (surveyView === 'charts') {
       <planet-submissions-results [survey]="survey" [submissions]="submissions.filteredData"></planet-submissions-results>
@@ -89,6 +132,10 @@
       <ng-container matColumnDef="docSource">
         <mat-header-cell *matHeaderCellDef mat-sort-header="docSource" i18n>Source</mat-header-cell>
         <mat-cell *matCellDef="let element" style="cursor: pointer">@if (element.docSource) {<span class="card-label" i18n>Source</span>{{element.docSource}}}</mat-cell>
+      </ng-container>
+      <ng-container matColumnDef="team">
+        <mat-header-cell *matHeaderCellDef mat-sort-header="team" i18n>Team</mat-header-cell>
+        <mat-cell *matCellDef="let element" style="cursor: pointer">@if (teamName(element)) {<span class="card-label" i18n>Team</span>{{ teamName(element) }}}</mat-cell>
       </ng-container>
       <ng-container matColumnDef="status">
         <mat-header-cell *matHeaderCellDef mat-sort-header="status" i18n>Status</mat-header-cell>
