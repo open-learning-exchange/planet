@@ -85,11 +85,16 @@ export class PlanetChartComponent implements OnChanges, OnDestroy {
       return;
     }
     const types = new Set([ this.type, ...this.datasets.map(dataset => dataset.type as PlanetChartType).filter(type => type) ]);
-    const { Chart: ChartJs } = await loadChart([ 'Legend', 'Tooltip', ...[ ...types ].flatMap(type => registerablesByType[type]) ]);
+    const chartJs = await loadChart([ 'Legend', 'Tooltip', ...[ ...types ].flatMap(type => registerablesByType[type]) ])
+      .catch(error => {
+        console.error(error);
+        this.planetMessageService.showReload();
+      });
     // The canvas can be replaced while Chart.js loads, and the render for the new one draws it
-    if (canvas !== this.canvasElement) {
+    if (!chartJs || canvas !== this.canvasElement) {
       return;
     }
+    const { Chart: ChartJs } = chartJs;
     const data = { labels: this.labels, datasets: this.datasets };
     if (this.chart?.canvas === canvas && (this.chart.config as ChartConfiguration).type === this.type) {
       this.chart.data = data;
