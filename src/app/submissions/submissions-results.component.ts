@@ -66,7 +66,7 @@ export class SubmissionsResultsComponent implements OnChanges {
           beginAtZero: true,
           max: isPercent ? 100 : undefined,
           ticks: { precision: 0 },
-          title: { display: true, text: isRatingScale ? $localize`Number of responses` : $localize`% of responders` }
+          title: { display: true, text: isRatingScale ? $localize`Number of responses` : $localize`% of responses` }
         }
       }
     };
