@@ -7,19 +7,12 @@ on:
   release:
     types: [published]
   workflow_dispatch:
-    inputs:
-      buildtype:
-        description: 'Build by "prebuild", "single-language", "planet", or "deploy"'
-        required: true
-        default: 'single-language'
 
 permissions:
   contents: read
 
 env:
   DOCKER_ORG: treehouses
-  DOCKER_REPO_PRE: planet-base
-  DOCKER_REPO_LANG: planet-lang
   DOCKER_REPO_TAG: planet-tags
   DOCKER_REPO: planet
 
@@ -51,10 +44,16 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: 24
-          cache: 'npm'
-          cache-dependency-path: package-lock.json
+
+      - name: Restore node_modules
+        id: node-modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
 
       - name: Install dependencies
+        if: steps.node-modules.outputs.cache-hit != 'true'
         run: npm ci
 
       - name: Run lint
@@ -63,105 +62,59 @@ jobs:
       - name: Run unit Tests
         run: npm run test
 
-  pre-build:
-    name: Pre-Planet build
-    needs: [build-prepare]
+  angular-build:
+    name: Angular build
     runs-on: ubuntu-latest
     timeout-minutes: 8
-    env:
-      PLANET_VERSION: ${{ needs.build-prepare.outputs.planet_version }}
 
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Set is release
-        if: ${{ endsWith(github.ref_name, env.PLANET_VERSION) }}
-        run: |
-          echo "IS_RELEASE=true" >> $GITHUB_ENV
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
 
-      - name: Check Package Changes
-        run: |
-          git fetch origin master --depth 2
-          echo "SHOULD_UPDATE_PACKAGES=$(./docker/planet/scripts/check_dependencies.sh)" >> $GITHUB_ENV
+      - name: Restore node_modules
+        id: node-modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
 
-      - name: Docker login
-        if: ${{ env.SHOULD_UPDATE_PACKAGES == 1 || github.event.inputs.buildtype == 'prebuild' }}
-        run: docker login -u ${{ secrets.DOCKERUSERNAME }} -p ${{ secrets.DOCKERAPIKEY }}
+      - name: Install dependencies
+        if: steps.node-modules.outputs.cache-hit != 'true'
+        run: npm ci
 
-      - name: Pre-Build Planet
-        if: ${{ env.SHOULD_UPDATE_PACKAGES == 1 || github.event.inputs.buildtype == 'prebuild' }}
-        run: |
-          BRANCH="${GITHUB_REF_NAME//\//-}"
-          BRANCH_HASH="$(printf '%s' "$BRANCH" | sha256sum | cut -c1-8)"
-          SAFE_BRANCH="${BRANCH:0:75}-$BRANCH_HASH"
-          repo="$DOCKER_ORG/$DOCKER_REPO_PRE:$PLANET_VERSION-$SAFE_BRANCH-${GITHUB_SHA::8}"
-          mkdir -p ./ng-app/dist
-          docker build -f './docker/planet/pre-builder-Dockerfile' -t $repo .
-          docker images
-          docker push $repo
-
-      - name: Push latest pre-build
-        if: ${{ (github.ref == 'refs/heads/master' || env.IS_RELEASE == 'true') && (env.SHOULD_UPDATE_PACKAGES == 1 || github.event.inputs.buildtype == 'prebuild') }}
-        run: |
-          BRANCH="${GITHUB_REF_NAME//\//-}"
-          BRANCH_HASH="$(printf '%s' "$BRANCH" | sha256sum | cut -c1-8)"
-          SAFE_BRANCH="${BRANCH:0:75}-$BRANCH_HASH"
-          repo="$DOCKER_ORG/$DOCKER_REPO_PRE:$PLANET_VERSION-$SAFE_BRANCH-${GITHUB_SHA::8}"
-          latestrepo="$DOCKER_ORG/$DOCKER_REPO_PRE:latest"
-          docker tag $repo $latestrepo
-          docker push $latestrepo
-
-  deploy-single-language:
-    name: Deploy single language build
-    needs: [build-prepare, pre-build]
-    if: ${{ (github.event.inputs.buildtype == 'prebuild' || ((github.event.inputs.buildtype == 'single-language' || github.event_name != 'workflow_dispatch') && always())) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
-    env:
-      PLANET_VERSION: ${{ needs.build-prepare.outputs.planet_version }}
-
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
+      # Angular turns its build cache off on CI unless angular.json sets environment "all"
+      - name: Restore Angular build cache
+        uses: actions/cache@v4
+        with:
+          path: .angular/cache
+          key: angular-cache-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: angular-cache-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
 
       - name: Remove Landing Video
         run: |
           rm -rf ./src/assets/landing-page/video/landing.mp4
 
-      - name: Docker login
-        run: docker login -u ${{ secrets.DOCKERUSERNAME }} -p ${{ secrets.DOCKERAPIKEY }}
-
-      - name: Tag prebuild as latest
-        continue-on-error: true # no changes = no new build = error = proceed with old
+      - name: Build all languages
         run: |
-          BRANCH="${GITHUB_REF_NAME//\//-}"
-          BRANCH_HASH="$(printf '%s' "$BRANCH" | sha256sum | cut -c1-8)"
-          SAFE_BRANCH="${BRANCH:0:75}-$BRANCH_HASH"
-          prerepo="$DOCKER_ORG/$DOCKER_REPO_PRE:$PLANET_VERSION-$SAFE_BRANCH-${GITHUB_SHA::8}"
-          latestprerepo="$DOCKER_ORG/$DOCKER_REPO_PRE:latest"
-          docker pull $prerepo
-          docker tag $prerepo $latestprerepo
+          npm run ng-high-memory -- build --configuration production --aot --localize=true
+          tar -C dist/browser -cf dist.tar .
 
-      - name: Build single language build
-        run: |
-          BRANCH="${GITHUB_REF_NAME//\//-}"
-          BRANCH_HASH="$(printf '%s' "$BRANCH" | sha256sum | cut -c1-8)"
-          SAFE_BRANCH="${BRANCH:0:75}-$BRANCH_HASH"
-          repo="$DOCKER_ORG/$DOCKER_REPO_LANG:$PLANET_VERSION-$SAFE_BRANCH-${GITHUB_SHA::8}"
-          branchrepo="$DOCKER_ORG/$DOCKER_REPO_LANG:$PLANET_VERSION-$SAFE_BRANCH"
-          export NODE_OPTIONS=--max_old_space_size=4096
-          mkdir -p ./ng-app/dist
-          docker build -f './docker/planet/builder-Dockerfile' -t $repo .
-          docker images
-          docker push $repo
-          docker tag $repo $branchrepo
-          docker push $branchrepo
+      - name: Upload bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: planet-dist
+          path: dist.tar
+          retention-days: 1
+          compression-level: 0
 
   build:
     name: Planet build
-    needs: [build-prepare, deploy-single-language]
-    if: ${{ (github.event.inputs.buildtype != 'deploy' || (github.event.inputs.buildtype == 'planet' && always())) }}
+    needs: [build-prepare, angular-build]
     runs-on: ubuntu-latest
     timeout-minutes: 8
     env:
@@ -186,6 +139,11 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
+      - name: Download bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: planet-dist
+
       - name: Docker login
         run: docker login -u ${{ secrets.DOCKERUSERNAME }} -p ${{ secrets.DOCKERAPIKEY }}
 
@@ -208,9 +166,7 @@ jobs:
           LANGUAGES=( 'eng' 'ara' 'fra' 'spa' 'nep' 'som')
           mkdir -p ./ng-app/dist
           mkdir -p ./ng-app/langbuild
-          docker create --name langbuild "$DOCKER_ORG/$DOCKER_REPO_LANG:$PLANET_VERSION-$SAFE_BRANCH"
-          docker export langbuild > langbuild.tar
-          tar -xf langbuild.tar -C ./ng-app/langbuild
+          tar -xf dist.tar -C ./ng-app/langbuild
           for LANGUAGE in "${LANGUAGES[@]}"; do
             case $LANGUAGE in
               eng) : "en" ;;
@@ -221,7 +177,7 @@ jobs:
               som) : "so" ;;
             esac
             lang2="$_"
-            cp -ar ./ng-app/langbuild/ng-app/dist/$lang2 ./ng-app/dist/
+            cp -ar ./ng-app/langbuild/$lang2 ./ng-app/dist/
             mv ./ng-app/dist/$lang2 ./ng-app/dist/$LANGUAGE
           done
           cacherepo="$DOCKER_ORG/$DOCKER_REPO_TAG:${{ matrix.arch }}-planet-cache"
