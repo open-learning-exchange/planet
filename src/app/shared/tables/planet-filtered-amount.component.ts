@@ -7,6 +7,7 @@ import { MatTableDataSource } from '@angular/material/table';
       <ng-container i18n>{labelFor, select,
         resources {{table.data.length, plural, =0 {resources} =1 {resource} other {resources}}}
         courses {{table.data.length, plural, =0 {courses} =1 {course} other {courses}}}
+        responses {{table.data.length, plural, =0 {responses} =1 {response} other {responses}}}
       }</ng-container>
     </span>
   `,
