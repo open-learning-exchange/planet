@@ -71,7 +71,7 @@
       @case ('view') {
         <p><b i18n>Response:</b></p>
         <planet-markdown [content]="answer?.value?.text || answer?.value"></planet-markdown>
-        @if (grade>=0) {
+        @if (examType !== 'survey' && grade >= 0) {
           <p><b i18n>Grade:</b></p>
           @if (grade===1) {
             <p i18n>Correct</p>

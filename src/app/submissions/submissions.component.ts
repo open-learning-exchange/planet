@@ -8,9 +8,9 @@ import {
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntil } from 'rxjs/operators';
 import { Subject, Subscription, zip } from 'rxjs';
-import { NgTemplateOutlet, NgClass, DatePipe } from '@angular/common';
+import { NgTemplateOutlet, NgClass, DatePipe, KeyValuePipe } from '@angular/common';
 import { MatToolbar } from '@angular/material/toolbar';
-import { MatIconButton } from '@angular/material/button';
+import { MatIconButton, MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatFormField, MatLabel, MatSuffix } from '@angular/material/form-field';
 import { MatSelect } from '@angular/material/select';
@@ -20,6 +20,7 @@ import { MatInput } from '@angular/material/input';
 import { MatChipSet, MatChip } from '@angular/material/chips';
 import { FormsModule } from '@angular/forms';
 import { MatTooltip } from '@angular/material/tooltip';
+import { MatDateRangeInput, MatStartDate, MatEndDate, MatDatepickerToggle, MatDateRangePicker } from '@angular/material/datepicker';
 
 import { composeFilterFunctions, filterDropdowns, dropdownsFill, filterSpecificFieldsHybrid } from '@shared/tables/table.helpers';
 import { appSourceLabel } from '@shared/android/app-source';
@@ -29,11 +30,14 @@ import { findDocuments } from '@shared/database/mango-queries';
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { StateService } from '@shared/state.service';
 import { ListToolbarComponent, ActiveFilter } from '@shared/tables/list-toolbar.component';
+import { ListActionsComponent } from '@shared/tables/list-actions.component';
+import { PlanetFilteredAmountComponent } from '@shared/tables/planet-filtered-amount.component';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 
-import { SubmissionsService } from './submissions.service';
+import { SubmissionsService, submissionTeamId } from './submissions.service';
 import { SubmissionsResultsComponent } from './submissions-results.component';
 import { CoursesService } from '../courses/courses.service';
+import { endOfDay, startOfDay } from '../manager-dashboard/reports/reports.utils';
 
 const columnsByFilterAndMode = {
   exam: {
@@ -45,6 +49,8 @@ const columnsByFilterAndMode = {
     survey: [ 'name', 'courseTitle', 'docSource', 'stepNum', 'status', 'lastUpdateTime' ]
   }
 };
+// A survey's results never include course-step submissions, so it has no course columns
+const surveyResultsColumns = [ 'name', 'team', 'docSource', 'status', 'user', 'lastUpdateTime' ];
 
 @Component({
   selector: 'planet-submissions',
@@ -52,8 +58,11 @@ const columnsByFilterAndMode = {
   styleUrls: ['./submission.scss'],
   imports: [
     ListToolbarComponent,
+    ListActionsComponent,
+    PlanetFilteredAmountComponent,
     MatToolbar,
     MatIconButton,
+    MatButton,
     MatIcon,
     NgTemplateOutlet,
     MatFormField,
@@ -85,6 +94,12 @@ const columnsByFilterAndMode = {
     MatNoDataRow,
     MatPaginator,
     DatePipe,
+    KeyValuePipe,
+    MatDateRangeInput,
+    MatStartDate,
+    MatEndDate,
+    MatDatepickerToggle,
+    MatDateRangePicker,
     SubmissionsResultsComponent
   ]
 })
@@ -116,8 +131,11 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   defaultType = 'exam';
   surveyId: string | null = null;
   surveyView: 'responses' | 'charts' = 'responses';
-  survey: any;
+  surveyFilter: { from: Date | null, to: Date | null, teamId: string } = { from: null, to: null, teamId: '' };
+  teamNames = new Map<string, string>();
+  copyCount = 0;
   private surveyRequest: Subscription;
+  survey: any;
   isManagerSurveysRoute = false;
   searchValue = '';
 
@@ -139,7 +157,7 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
 
   ngOnInit() {
     this.setMode();
-    this.onFilterChange(this.route.snapshot.paramMap.get('type') || 'exam', 'type');
+    this.onFilterChange(this.surveyId ? 'survey' : this.route.snapshot.paramMap.get('type') || 'exam', 'type');
     if (this.mode === 'survey') {
       this.onFilterChange('survey', 'type');
     } else if (this.mode === 'review') {
@@ -195,9 +213,29 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
       }));
       this.dialogsLoadingService.stop();
       this.applyFilter('');
+      if (this.surveyId) {
+        this.loadTeamNames(this.submissions.data);
+      }
     });
     this.submissionsService.updateSubmissions(this.submissionQuery());
     this.setupTable();
+    if (this.surveyId) {
+      this.loadSurvey();
+      this.couchService.findAll('exams', findDocuments({ sourceSurveyId: this.surveyId }, [ '_id' ])).subscribe(copies => {
+        this.copyCount = copies.length;
+      });
+    }
+  }
+
+  private loadSurvey() {
+    this.surveyRequest = this.couchService.get(`exams/${this.surveyId}`).subscribe(
+      survey => this.survey = survey,
+      () => {
+        this.surveyRequest = undefined;
+        this.surveyView = 'responses';
+        this.planetMessageService.showAlert($localize`There was a problem loading the survey.`);
+      }
+    );
   }
 
   ngAfterViewChecked() {
@@ -252,13 +290,15 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   setupTable() {
     this.submissions.filterPredicate = composeFilterFunctions([
       filterSpecificFieldsHybrid([ 'parent.name' ]),
-      filterDropdowns(this.filter)
+      filterDropdowns(this.filter),
+      this.filterSurveyRound
     ]);
     this.submissions.sortingDataAccessor = (item: any, property) => {
       switch (property) {
         case 'name': return item.parent.name.trim().toLowerCase();
         case 'courseTitle': return (item.courseTitle || '').trim().toLowerCase();
         case 'user': return item.submittedBy.toLowerCase();
+        case 'team': return this.teamName(item).toLowerCase();
         default: return typeof item[property] === 'string' ? item[property].toLowerCase() : item[property];
       }
     };
@@ -276,14 +316,54 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
     this.filter[field] = filterValue === 'All' ? '' : filterValue;
     // Force filter to update by setting it to a space if empty
     this.submissions.filter = this.submissions.filter || ' ';
-    this.displayedColumns = columnsByFilterAndMode[this.filter.type][this.mode] || this.displayedColumns;
+    this.displayedColumns = this.surveyId ?
+      surveyResultsColumns :
+      columnsByFilterAndMode[this.filter.type][this.mode] || this.displayedColumns;
     this.setActiveFilters();
     this.submissions.paginator = undefined;
     this.submissions.sort = undefined;
   }
 
   resetFilter() {
+    this.surveyFilter = { from: null, to: null, teamId: '' };
     this.onFilterChange(this.defaultType, 'type');
+  }
+
+  setSurveyFilter(change: Partial<SubmissionsComponent['surveyFilter']>) {
+    this.surveyFilter = { ...this.surveyFilter, ...change };
+    this.submissions.filter = this.submissions.filter || ' ';
+    this.setActiveFilters();
+  }
+
+  get hasSurveyFilter() {
+    return !!(this.surveyFilter.from || this.surveyFilter.to || this.surveyFilter.teamId);
+  }
+
+  byName = (a: { value: string }, b: { value: string }) => a.value.localeCompare(b.value);
+
+  teamName(submission) {
+    return this.teamNames.get(submissionTeamId(submission)) ?? '';
+  }
+
+  private filterSurveyRound = (submission) => {
+    const { from, to, teamId } = this.surveyFilter;
+    return (!from || submission.lastUpdateTime >= startOfDay(from).getTime()) &&
+      (!to || submission.lastUpdateTime <= endOfDay(to).getTime()) &&
+      (!teamId || submissionTeamId(submission) === teamId);
+  };
+
+  // Responses carry their team's name, which a Nation's teams db lacks for a community's local teams
+  private loadTeamNames(submissions: any[]) {
+    this.teamNames = new Map(submissions.filter(sub => sub.team?.name).map(sub => [ sub.team._id, sub.team.name ]));
+    const unnamed = [ ...new Set(submissions.map(submissionTeamId).filter(id => id && !this.teamNames.has(id))) ];
+    if (unnamed.length === 0) {
+      return;
+    }
+    this.couchService.findAll('teams', findDocuments({ _id: { $in: unnamed } }, [ '_id', 'name' ])).subscribe((teams: any[]) => {
+      const found = new Map(teams.map(team => [ team._id, team.name ]));
+      const looked = unnamed.map(id => [ id, found.get(id) ?? $localize`Unknown team` ] as [ string, string ]);
+      this.teamNames = new Map([ ...this.teamNames, ...looked ]);
+    });
   }
 
   dropdownsFill() {
@@ -302,21 +382,22 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
         label: this.filter.type === 'survey' ? $localize`Surveys` : $localize`Tests`,
         clear: () => this.onFilterChange(this.defaultType, 'type')
       } ] : []),
-      ...(status ? [ { label: status, clear: () => this.onFilterChange(this.defaultStatus(this.filter.type), 'status') } ] : [])
+      ...(status ? [ { label: status, clear: () => this.onFilterChange(this.defaultStatus(this.filter.type), 'status') } ] : []),
+      ...(this.surveyFilter.from || this.surveyFilter.to ? [ {
+        label: [ this.surveyFilter.from, this.surveyFilter.to ].map(date => date?.toLocaleDateString() ?? '…').join(' – '),
+        clear: () => this.setSurveyFilter({ from: null, to: null })
+      } ] : []),
+      ...(this.surveyFilter.teamId ? [ {
+        label: this.teamNames.get(this.surveyFilter.teamId) ?? $localize`Team`,
+        clear: () => this.setSurveyFilter({ teamId: '' })
+      } ] : [])
     ];
   }
 
   showSurveyView(view: 'responses' | 'charts') {
     this.surveyView = view;
     if (view === 'charts' && !this.surveyRequest) {
-      this.surveyRequest = this.couchService.get(`exams/${this.surveyId}`).subscribe(
-        survey => this.survey = survey,
-        () => {
-          this.surveyRequest = undefined;
-          this.surveyView = 'responses';
-          this.planetMessageService.showAlert($localize`There was a problem loading the survey charts.`);
-        }
-      );
+      this.loadSurvey();
     }
   }
 

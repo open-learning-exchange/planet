@@ -1,10 +1,16 @@
 import { Component } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { MatIconRegistry } from '@angular/material/icon';
-import { Router, NavigationStart, RouterOutlet } from '@angular/router';
+import { Router, NavigationError, NavigationStart, RouterOutlet } from '@angular/router';
 import { Dir } from '@angular/cdk/bidi';
 
 import { StateService } from '@shared/state.service';
+import { PlanetMessageService } from '@shared/ui/planet-message.service';
+
+const chunkLoadErrors = [
+  'Failed to fetch dynamically imported module', 'error loading dynamically imported module', 'Importing a module script failed',
+  'is not a valid JavaScript MIME type'
+];
 
 @Component({
   selector: 'planet-app',
@@ -21,7 +27,8 @@ export class AppComponent {
     iconRegistry: MatIconRegistry,
     sanitizer: DomSanitizer,
     public router: Router,
-    private stateService: StateService
+    private stateService: StateService,
+    private planetMessageService: PlanetMessageService
   ) {
     iconRegistry.addSvgIcon(
       'myLibrary',
@@ -90,6 +97,9 @@ export class AppComponent {
     this.router.events.subscribe(event => {
       if (event instanceof NavigationStart) {
         this.stateService.requestData('configurations', 'local');
+      }
+      if (event instanceof NavigationError && chunkLoadErrors.some(text => event.error?.message?.includes(text))) {
+        this.planetMessageService.showReload();
       }
     });
   }
