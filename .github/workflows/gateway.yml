@@ -48,12 +48,18 @@ jobs:
         with:
           node-version: 24
           cache: 'npm'
-          cache-dependency-path: |
-            package-lock.json
-            gateway/package-lock.json
+          cache-dependency-path: gateway/package-lock.json
 
       # Vitest resolves from the repository root's node_modules
+      - name: Restore root node_modules
+        id: node-modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+
       - name: Install root dependencies
+        if: steps.node-modules.outputs.cache-hit != 'true'
         run: npm ci
 
       - name: Install gateway dependencies
