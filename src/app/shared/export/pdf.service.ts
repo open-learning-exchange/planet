@@ -3,6 +3,7 @@ import { forkJoin, Observable, of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 
 import { CouchService } from '@shared/database/couchdb.service';
+import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 
 let pdfMakePromise: Promise<any> | null = null;
@@ -99,13 +100,16 @@ export class PdfService {
 
   constructor(
     private planetMessageService: PlanetMessageService,
-    private couchService: CouchService
+    private couchService: CouchService,
+    private dialogsLoadingService: DialogsLoadingService
   ) {}
 
   download(documentDefinition: any, filename: string): Promise<void> {
+    this.dialogsLoadingService.start();
     return Promise.all([ loadPdfMake(), this.embedLinkedImages(documentDefinition) ])
       .then(([ pdfMake, definition ]) => pdfMake.createPdf(definition).download(filename))
-      .catch(() => this.planetMessageService.showAlert($localize`There was an error exporting the PDF`));
+      .catch(() => this.planetMessageService.showAlert($localize`There was an error exporting the PDF`))
+      .finally(() => this.dialogsLoadingService.stop());
   }
 
   // pdfmake only embeds data URLs: each linked image is fetched once and keyed by URL, and one that fails to load is left out
