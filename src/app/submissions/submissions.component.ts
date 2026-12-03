@@ -33,6 +33,7 @@ import { ListToolbarComponent, ActiveFilter } from '@shared/tables/list-toolbar.
 import { ListActionsComponent } from '@shared/tables/list-actions.component';
 import { PlanetFilteredAmountComponent } from '@shared/tables/planet-filtered-amount.component';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
+import { formatDate, parseDate } from '@shared/utils';
 
 import { SubmissionsService, submissionTeamId } from './submissions.service';
 import { SubmissionsResultsComponent } from './submissions-results.component';
@@ -168,6 +169,14 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
     }
     this.defaultType = this.filter.type;
     this.setActiveFilters();
+    if (this.surveyId) {
+      // Browser history can return to this page with another query while Angular keeps the component
+      this.route.queryParamMap.pipe(takeUntil(this.onDestroy$)).subscribe(query => {
+        this.surveyFilter = { from: parseDate(query.get('from')), to: parseDate(query.get('to')), teamId: query.get('team') ?? '' };
+        this.submissions.filter = this.submissions.filter || ' ';
+        this.setActiveFilters();
+      });
+    }
     this.coursesService.requestCourses();
     zip(
       this.submissionsService.submissionsUpdated$,
@@ -325,7 +334,7 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   }
 
   resetFilter() {
-    this.surveyFilter = { from: null, to: null, teamId: '' };
+    this.setSurveyFilter({ from: null, to: null, teamId: '' });
     this.onFilterChange(this.defaultType, 'type');
   }
 
@@ -333,6 +342,14 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
     this.surveyFilter = { ...this.surveyFilter, ...change };
     this.submissions.filter = this.submissions.filter || ' ';
     this.setActiveFilters();
+    if (this.surveyId) {
+      const { from, to, teamId } = this.surveyFilter;
+      this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { from: from ? formatDate(from) : null, to: to ? formatDate(to) : null, team: teamId || null },
+        replaceUrl: true
+      });
+    }
   }
 
   get hasSurveyFilter() {
@@ -355,6 +372,7 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   // Responses carry their team's name, which a Nation's teams db lacks for a community's local teams
   private loadTeamNames(submissions: any[]) {
     this.teamNames = new Map(submissions.filter(sub => sub.team?.name).map(sub => [ sub.team._id, sub.team.name ]));
+    this.setActiveFilters();
     const unnamed = [ ...new Set(submissions.map(submissionTeamId).filter(id => id && !this.teamNames.has(id))) ];
     if (unnamed.length === 0) {
       return;
@@ -363,6 +381,7 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
       const found = new Map(teams.map(team => [ team._id, team.name ]));
       const looked = unnamed.map(id => [ id, found.get(id) ?? $localize`Unknown team` ] as [ string, string ]);
       this.teamNames = new Map([ ...this.teamNames, ...looked ]);
+      this.setActiveFilters();
     });
   }
 
@@ -419,7 +438,7 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
       this.router.navigate([
         './exam',
         { submissionId: submission._id, questionNum: 1, status: submission.status, mode: this.surveyMode(this.mode, submission) }
-      ], { relativeTo: this.route });
+      ], { relativeTo: this.route, queryParamsHandling: 'preserve' });
     }
   }
 
