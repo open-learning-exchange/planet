@@ -84,6 +84,7 @@ describe('ChallengesEditorComponent', () => {
     const component = createComponent('reto');
 
     expect(component.step).toBe(4);
+    expect([ 1, 2, 3, 4 ].map(step => component.canGoTo(step))).toEqual([ false, true, true, true ]);
     expect(component.isLocked(component.tasks.at(0))).toBe(true);
 
     component.tasks.at(0).patchValue({ reward: 2 });

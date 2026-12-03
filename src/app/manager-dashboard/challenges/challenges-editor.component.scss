@@ -76,13 +76,24 @@
   border-bottom: 1px solid v.$medium-grey;
   color: v.$grey-text;
 
-  .row {
-    gap: 0.5rem;
-  }
-
   .current {
     color: v.$primary-dark;
     font-weight: 500;
+  }
+}
+
+.step-link {
+  gap: 0.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.6;
   }
 }
 

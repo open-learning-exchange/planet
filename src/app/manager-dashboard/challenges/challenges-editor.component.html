@@ -22,11 +22,14 @@
     } @else {
       <ol class="stepper" aria-label="Steps" i18n-aria-label>
         @for (label of stepLabels; track $index) {
-          <li class="row" [class.current]="step === $index + 1" [class.done]="step > $index + 1">
-            <span class="step-dot">
-              @if (step > $index + 1) { <mat-icon>check</mat-icon> } @else { {{ $index + 1 }} }
-            </span>
-            {{ label }}
+          <li [class.current]="step === $index + 1" [class.done]="step > $index + 1">
+            <button type="button" class="row step-link" [disabled]="!canGoTo($index + 1)" (click)="goTo($index + 1)"
+              [attr.aria-current]="step === $index + 1 ? 'step' : null">
+              <span class="step-dot">
+                @if (step > $index + 1) { <mat-icon>check</mat-icon> } @else { {{ $index + 1 }} }
+              </span>
+              {{ label }}
+            </button>
           </li>
         }
       </ol>
@@ -346,10 +349,10 @@
         @if (step === 1 || (saved && step === 4)) {
           <a mat-button color="primary" routerLink="/manager/challenges" i18n>Cancel</a>
         } @else {
-          <button mat-button color="primary" type="button" [disabled]="saved && step === 2 && !targetsPicked()" (click)="back()" i18n>Back</button>
+          <button mat-button color="primary" type="button" [disabled]="!canGoTo(previousStep())" (click)="goTo(previousStep())" i18n>Back</button>
         }
         @if (step < 3) {
-          <button mat-raised-button color="primary" type="button" [disabled]="step === 1 ? !recipe : !targetsPicked()" (click)="goTo(step + 1)">
+          <button mat-raised-button color="primary" type="button" [disabled]="!canGoTo(step + 1)" (click)="goTo(step + 1)">
             <span i18n>Next: {step, select, 1 {targets} other {dates and rewards}}</span><mat-icon iconPositionEnd>arrow_forward</mat-icon>
           </button>
         } @else if (step === 3) {

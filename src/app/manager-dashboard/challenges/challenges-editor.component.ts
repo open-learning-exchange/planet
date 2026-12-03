@@ -190,7 +190,7 @@ export class ChallengesEditorComponent implements OnInit, CanComponentDeactivate
     return task.value.type === 'resource_open' || !UNTARGETED_TASK_TYPES.includes(task.value.type);
   }
 
-  // The pickers select several; a task takes the first, so three courses mean three tasks
+  // The pickers allow several picks, but a task has one target, so only the first counts
   pickTarget(task: FormGroup) {
     const { type } = task.value;
     if (type === 'resource_open') {
@@ -296,8 +296,18 @@ export class ChallengesEditorComponent implements OnInit, CanComponentDeactivate
     }
   }
 
-  back() {
-    this.goTo(this.saved && this.step === 2 ? 4 : this.step - 1);
+  previousStep() {
+    return this.saved && this.step === 2 ? 4 : this.step - 1;
+  }
+
+  // A saved challenge never goes back to recipes, as a recipe replaces the tasks
+  canGoTo(step: number) {
+    switch (step) {
+      case 1: return !this.saved;
+      case 2: return !!(this.recipe || this.saved);
+      case 3: return this.targetsPicked();
+      default: return this.targetsPicked() && this.form.valid && this.hasRequiredTask();
+    }
   }
 
   goTo(step: number) {
