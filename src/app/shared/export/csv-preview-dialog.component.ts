@@ -33,5 +33,4 @@ export class CsvPreviewDialogComponent {
   download() {
     this.dialogRef.close(this.table.sortedRows());
   }
-
 }
