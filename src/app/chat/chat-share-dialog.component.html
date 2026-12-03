@@ -54,7 +54,7 @@
       }
     }
   }
-  @if (conversation.shares?.length) {
+  @if (conversation.shares?.length && !pickingTeam) {
     <h3 i18n>Already shared</h3>
     @for (share of conversation.shares; track share.id) {
       <div class="share-row">

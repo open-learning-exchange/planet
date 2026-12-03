@@ -102,6 +102,10 @@ export class ChatShareDialogComponent implements OnInit {
     return this.conversation.conversations.length * 2;
   }
 
+  get pickingTeam() {
+    return this.selectedLink?.db === 'teams' && !this.teamForm.controls.linkId.value;
+  }
+
   ngOnInit() {
     this.communityForm = this.fb.group({
       message: ''
