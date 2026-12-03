@@ -43,5 +43,4 @@ export class CsvTableComponent implements OnChanges {
   sortedRows() {
     return this.dataSource.sortData(this.dataSource.filteredData.slice(), this.dataSource.sort);
   }
-
 }
