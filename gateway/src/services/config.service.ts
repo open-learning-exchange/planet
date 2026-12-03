@@ -61,10 +61,8 @@ const readCurrentDocument = () => readDocument().catch((error) => {
   throw unavailable();
 });
 
-// For writes stamped with the planet's code and parent, which a manager can change while the gateway runs
 export const getCurrentConfiguration = async (): Promise<Configuration> => toConfiguration(await readCurrentDocument() || {});
 
-// A fresh read rather than a shared one, which could have started before the save it follows
 export const reloadConfiguration = async (): Promise<void> => {
   const doc = await readCurrentDocument();
   if (doc) {
