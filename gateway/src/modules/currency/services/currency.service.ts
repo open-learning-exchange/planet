@@ -60,7 +60,7 @@ const fetchCurrencyRate = async (timestamp: string | number) => {
   if (!isValidDate(date, parsedTimestamp)) {
     return {
       'error': 'Invalid date',
-      'description': 'Number must parse to valid date after 1st January 1999 and before current time'
+      'message': 'Number must parse to valid date after 1st January 1999 and before current time'
     };
   }
 
@@ -89,7 +89,7 @@ export const getCurrencyRate = async (req: Request<CurrencyParams>, res: Respons
   if (response.error) {
     return res.status(response.status || 400).json({
       'error': response.error,
-      'message': response.description || 'Request to currency exchange API failed.'
+      'message': response.message || 'Request to currency exchange API failed.'
     });
   }
   return res.status(200).json({
