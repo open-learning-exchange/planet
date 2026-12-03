@@ -1,0 +1,92 @@
+<mat-toolbar>
+  <button mat-icon-button routerLink="/manager">
+    <mat-icon>arrow_back</mat-icon>
+  </button>
+  <span i18n>Challenges</span>
+</mat-toolbar>
+
+<div class="space-container">
+  <mat-toolbar class="primary-color font-size-1">
+    <span i18n>Challenges</span>
+    <span class="toolbar-fill"></span>
+    <a mat-raised-button color="accent" routerLink="add"><mat-icon>add</mat-icon><span i18n>New challenge</span></a>
+  </mat-toolbar>
+  <div class="view-container view-full-height timeline-page">
+    @if (isLoading) {
+      <planet-loading-spinner></planet-loading-spinner>
+    } @else {
+      <div class="card timeline-card">
+        @if (rows.length) {
+          <div class="timeline" [style.min-width.rem]="16 + months.length * 7">
+            <div class="timeline-row header">
+              <span class="timeline-label" i18n>Challenge</span>
+              <div class="timeline-track">
+                @for (month of months; track month.start.getTime()) {
+                  <span class="month" [style.width.%]="month.width">{{ month.start | date: 'MMM y' }}</span>
+                }
+              </div>
+            </div>
+            @for (row of rows; track row.challenge._id) {
+              <div class="timeline-row">
+                <span class="timeline-label">
+                  <a [routerLink]="[ 'update', row.challenge._id ]"><b>{{ row.challenge.title }}</b></a>
+                  <small class="grey-text-color">
+                    <span i18n>{row.status, select, running {Running} upcoming {Upcoming} other {Ended}}</span>
+                    @if (totals[row.challenge._id]; as total) {
+                      · ${{ total.earned | number }} / ${{ row.challenge.goal | number }} · <span i18n>{total.learners, plural, =1 {1 learner} other {{{ total.learners }} learners}}</span>
+                    } @else {
+                      · <span i18n>goal ${{ row.challenge.goal | number }}</span>
+                    }
+                  </small>
+                </span>
+                <div class="timeline-track">
+                  <span class="today" [style.left.%]="todayLeft"></span>
+                  <a class="bar" [ngClass]="row.status" [routerLink]="[ 'update', row.challenge._id ]"
+                    [style.left.%]="row.left" [style.width.%]="row.width">
+                    {{ row.challenge.startsAt | date: 'd MMM' }} – {{ row.challenge.endsAt | date: 'd MMM' }}
+                  </a>
+                </div>
+              </div>
+            }
+            <div class="timeline-row today-row">
+              <span class="timeline-label"></span>
+              <div class="timeline-track">
+                <span class="today-label" [style.left.%]="todayLeft" i18n>Today</span>
+              </div>
+            </div>
+          </div>
+        } @else {
+          <p class="grey-text-color" i18n>No challenges are scheduled. Start one with New challenge.</p>
+        }
+      </div>
+      @if (others.length) {
+        <section class="card">
+          <h3 i18n>Disabled, without dates or ended earlier</h3>
+          @for (challenge of others; track challenge._id) {
+            <div class="other">
+              <b>{{ challenge.title }}</b>
+              @if (!challenge.enabled) {
+                <span class="chip" i18n>Disabled</span>
+              }
+              <small class="grey-text-color">
+                @if (challenge.startsAt && challenge.endsAt) {
+                  {{ challenge.startsAt }} – {{ challenge.endsAt }}
+                } @else {
+                  <span i18n>No dates</span>
+                }
+                · <span i18n>{challenge.tasks.length, plural, =1 {1 task} other {{{ challenge.tasks.length }} tasks}}</span>
+              </small>
+              <span class="toolbar-fill"></span>
+              <a mat-button color="primary" [routerLink]="[ 'update', challenge._id ]"><mat-icon>edit</mat-icon><span i18n>Open</span></a>
+              @if (!challenge.enabled) {
+                <button mat-stroked-button type="button" (click)="enable(challenge)">
+                  <mat-icon>play_circle_outline</mat-icon><span i18n>Enable</span>
+                </button>
+              }
+            </div>
+          }
+        </section>
+      }
+    }
+  </div>
+</div>

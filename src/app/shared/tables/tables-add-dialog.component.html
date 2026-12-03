@@ -8,14 +8,16 @@
     }
     @case ('teams') {
       <div>
-        <mat-form-field class="full-width">
-          <mat-label i18n>Send to team or enterprise</mat-label>
-          <mat-select (selectionChange)="onSelectionChange($event)">
-            @for (link of links; track link) {
-              <mat-option [value]="link">{{link.title}}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
+        @if (links.length > 1) {
+          <mat-form-field class="full-width">
+            <mat-label i18n>Send to team or enterprise</mat-label>
+            <mat-select (selectionChange)="onSelectionChange($event)">
+              @for (link of links; track link) {
+                <mat-option [value]="link">{{link.title}}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
         @if (selectedLink) {
           <planet-teams
             [isDialog]="true"

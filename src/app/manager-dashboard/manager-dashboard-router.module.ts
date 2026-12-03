@@ -19,6 +19,7 @@ const routes: Routes = [
   { path: 'aiservices', component: ManagerAIServicesComponent },
   { path: 'currency', component: ManagerCurrencyComponent },
   { path: 'certifications', loadChildren: () => import('./certifications/certifications.module').then(m => m.CertificationsModule) },
+  { path: 'challenges', loadChildren: () => import('./challenges/challenges-router.module').then(m => m.ChallengesRouterModule) },
   { path: 'sync', component: ManagerSyncComponent },
   { path: 'fetch', component: ManagerFetchComponent },
   { path: 'meetups', loadChildren: () => import('../meetups/meetups.module').then(m => m.MeetupsModule), data: { parent: true } },

@@ -24,6 +24,7 @@ export class ChallengesAnnouncementComponent implements OnInit {
   @Input() progress: UserProgress | undefined;
   @Input() groupEarned = 0;
   @Input() preview = false;
+  @Input() coverPreviewUrl = '';
   @Output() leave = new EventEmitter<void>();
   isJoining = false;
 
@@ -40,7 +41,7 @@ export class ChallengesAnnouncementComponent implements OnInit {
   }
 
   coverImageUrl(): string {
-    return this.challengesService.coverImageUrl(this.challenge);
+    return this.coverPreviewUrl || this.challengesService.coverImageUrl(this.challenge);
   }
 
   goalPercentage(): number {

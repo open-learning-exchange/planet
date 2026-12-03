@@ -22,7 +22,7 @@ export const CHALLENGE_TASK_TYPES: ChallengeTaskType[] = [
 export const REPEATABLE_TASK_TYPES: ChallengeTaskType[] = [
   'voice_post', 'voice_reply', 'login', 'resource_open', 'rating', 'course_step'
 ];
-const UNTARGETED_TASK_TYPES: ChallengeTaskType[] = [ 'voice_post', 'voice_reply', 'login', 'resource_open', 'rating' ];
+export const UNTARGETED_TASK_TYPES: ChallengeTaskType[] = [ 'voice_post', 'voice_reply', 'login', 'resource_open', 'rating' ];
 export const COMPLETE_TASK_ID = 'complete';
 
 export interface ChallengeTask {
@@ -179,7 +179,7 @@ export class ChallengesService {
       CHALLENGE_TASK_TYPES.includes(task.type) && (UNTARGETED_TASK_TYPES.includes(task.type) || !!task.targetId);
   }
 
-  private normalizeTask(task: Partial<ChallengeTask>): ChallengeTask {
+  normalizeTask(task: Partial<ChallengeTask>): ChallengeTask {
     const limit = (value: any) => value === undefined || value === null || value === '' ? undefined : Math.floor(this.getNumber(value, 0));
     const repeatable = REPEATABLE_TASK_TYPES.includes(task.type);
     const requiredCount = repeatable ? limit(task.requiredCount) : undefined;
