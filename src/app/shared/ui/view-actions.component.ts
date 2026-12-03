@@ -16,9 +16,11 @@ import { DeviceInfoService } from './device-info.service';
       }
       <span class="toolbar-fill"></span>
       @if (isTabletOrSmaller()) {
-        <button class="km-view-actions-menu" mat-icon-button [matMenuTriggerFor]="menu()" aria-label="Actions" i18n-aria-label>
-          <mat-icon>more_vert</mat-icon>
-        </button>
+        @if (hasMenu()) {
+          <button class="km-view-actions-menu" mat-icon-button [matMenuTriggerFor]="menu()" aria-label="Actions" i18n-aria-label>
+            <mat-icon>more_vert</mat-icon>
+          </button>
+        }
       } @else {
         <ng-container *ngTemplateOutlet="actions()"></ng-container>
       }
@@ -32,6 +34,7 @@ export class ViewActionsComponent {
   readonly menu = input.required<MatMenuPanel>();
   readonly edit = input.required<TemplateRef<unknown>>();
   readonly actions = input.required<TemplateRef<unknown>>();
+  readonly hasMenu = input(true);
   readonly isMobile = this.deviceInfoService.isMobile;
   readonly isTabletOrSmaller = this.deviceInfoService.isTabletOrSmaller;
 

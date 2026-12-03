@@ -1,8 +1,8 @@
 @use '../mixins' as m;
 @use '../variables' as v;
 
-.responsive-toolbar button {
-	margin-left: 16px;
+.mark-all-read {
+	margin: 0 5px 0 16px;
 }
 
 .mat-column-message {
@@ -41,28 +41,6 @@
 
     .notification-message {
       font-weight: 600;
-    }
-  }
-}
-
-@media (max-width: v.$screen-sm) {
-  .responsive-toolbar {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    width: 100%;
-    height: auto;
-    padding: 16px;
-
-    > div {
-      display: flex;
-      flex-direction: column;
-      width: 100%;
-      margin-bottom: 12px;
-
-      span {
-        text-align: center;
-      }
     }
   }
 }

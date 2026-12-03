@@ -5,42 +5,71 @@
   </mat-toolbar>
 }
 <ng-template #meetupDetailContent>
+  @let canEdit = editable === true && (meetupDetail?.isTask || canManage);
+  @let inviteDisabled = dateNow > (meetupDetail?.endDate || meetupDetail?.startDate);
   <div class="space-container">
-    <mat-toolbar class="primary-color font-size-1 action-buttons">
+    <planet-view-actions [menu]="actionsMenu" [edit]="editButton" [actions]="actionButtons" [hasMenu]="canEdit || (!parent && !isDialog)">
       <h3 class="margin-lr-3 ellipsis-title">{{meetupDetail?.title}}</h3>
-      <span class="toolbar-fill"></span>
-      <div class="button-group-right">
-        @if (editable === true) {
-          @if (meetupDetail?.isTask || canManage) {
-            <button mat-stroked-button
-              (click)="meetupDetail.isTask ? editTask() : routeToEdit()" class="planet-icon-button"
-              i18n-aria-label aria-label="Edit" matTooltip="Edit" i18n-matTooltip>
-              <mat-icon>edit</mat-icon>
-            </button>
-            <button mat-stroked-button
-              (click)="meetupDetail.isTask ? deleteTask() : deleteMeetup()" class="planet-icon-button"
-              i18n-aria-label aria-label="Delete" matTooltip="Delete" i18n-matTooltip>
-              <mat-icon>delete</mat-icon>
-            </button>
-          }
+    </planet-view-actions>
+    <mat-menu #actionsMenu="matMenu">
+      @if (canEdit) {
+        @if (isMobile()) {
+          <button mat-menu-item type="button" (click)="meetupDetail.isTask ? editTask() : routeToEdit()">
+            <mat-icon>edit</mat-icon>
+            <span i18n>Edit</span>
+          </button>
         }
-      </div>
-      @if (!parent && !isDialog) {
-        <div>
-          <button mat-stroked-button class="margin-lr-3" [disabled]="this.dateNow > (meetupDetail?.endDate || meetupDetail?.startDate)" (click)="openInviteMemberDialog()">
-            <span i18n>Invite Member</span>
-          </button>
-          <button mat-raised-button color="accent" class="margin-lr-3" [matTooltip]="joinMeetupTooltip()" [disabled]="isMeetupDisabled()" (click)="joinMeetup()">
-            @if (meetupDetail?.participate) {
-              <span i18n>Leave</span>
-            } @else {
-              <span i18n>Join</span>
-            }
-          </button>
-        </div>
+        <button mat-menu-item type="button" (click)="meetupDetail.isTask ? deleteTask() : deleteMeetup()">
+          <mat-icon>delete</mat-icon>
+          <span i18n>Delete</span>
+        </button>
       }
-    </mat-toolbar>
-    <div class="view-container">
+      @if (!parent && !isDialog) {
+        <button mat-menu-item type="button" [disabled]="inviteDisabled" (click)="openInviteMemberDialog()">
+          <mat-icon>person_add</mat-icon>
+          <span i18n>Invite Member</span>
+        </button>
+        <button mat-menu-item type="button" [disabled]="isMeetupDisabled()" (click)="joinMeetup()">
+          <mat-icon>{{ meetupDetail?.participate ? 'clear' : 'group_add' }}</mat-icon>
+          @if (meetupDetail?.participate) {
+            <span i18n>Leave</span>
+          } @else {
+            <span i18n>Join</span>
+          }
+        </button>
+      }
+    </mat-menu>
+    <ng-template #editButton>
+      @if (canEdit) {
+        <button mat-stroked-button
+          (click)="meetupDetail.isTask ? editTask() : routeToEdit()" class="planet-icon-button margin-lr-10"
+          i18n-aria-label aria-label="Edit" matTooltip="Edit" i18n-matTooltip>
+          <mat-icon>edit</mat-icon>
+        </button>
+      }
+    </ng-template>
+    <ng-template #actionButtons>
+      @if (canEdit) {
+        <button mat-stroked-button
+          (click)="meetupDetail.isTask ? deleteTask() : deleteMeetup()" class="planet-icon-button margin-lr-5"
+          i18n-aria-label aria-label="Delete" matTooltip="Delete" i18n-matTooltip>
+          <mat-icon>delete</mat-icon>
+        </button>
+      }
+      @if (!parent && !isDialog) {
+        <button mat-stroked-button class="margin-lr-3" [disabled]="inviteDisabled" (click)="openInviteMemberDialog()">
+          <span i18n>Invite Member</span>
+        </button>
+        <button mat-raised-button color="accent" class="margin-lr-3" [matTooltip]="joinMeetupTooltip()" [disabled]="isMeetupDisabled()" (click)="joinMeetup()">
+          @if (meetupDetail?.participate) {
+            <span i18n>Leave</span>
+          } @else {
+            <span i18n>Join</span>
+          }
+        </button>
+      }
+    </ng-template>
+    <div class="view-container" [class.view-full-height]="!isDialog">
       <div class="meetup-detail" [ngClass]="{'left-tile':!isDialog}">
         @if (meetupDetail?.createdBy) {
           <p>

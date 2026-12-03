@@ -148,7 +148,9 @@ List pages use the two shared toolbars in `shared/tables` instead of their own `
 
 Search fields, in these toolbars or anywhere else, use `planet-search-field` from `shared/search`: the search icon sits inside the field, next to its clear button. Fields inside `planet-list-toolbar` reserve no space for hints, so they stay centred in the row.
 
-The course, resource and team views draw their primary-colour band with `planet-view-actions` in `shared/ui`: project the title and pass `[edit]` and `[actions]` templates plus `[menu]`, the page's own `<mat-menu>`. Above 1000px both templates sit in the band; at 1000px and below the actions move into ⋮, and at 780px and below the edit controls too, so the page's menu lists its edit items only when `isMobile()`.
+The course, resource, team and meetup views and achievements draw their primary-colour band with `planet-view-actions` in `shared/ui`: project the title and pass `[edit]` and `[actions]` templates plus `[menu]`, the page's own `<mat-menu>`. Above 1000px both templates sit in the band; at 1000px and below the actions move into ⋮, and at 780px and below the edit controls too, so the page's menu lists its edit items only when `isMobile()`. Each menu item repeats its band button's condition, and a page whose menu can be empty passes `[hasMenu]` so ⋮ hides.
+
+Give a band's title the `ellipsis-title` class: at 1000px and below it wraps to two lines before it ends in "…", and the band's buttons keep their width.
 
 Other toolbars (forms and the remaining views) keep the older pattern: a white primary toolbar, then secondary toolbars with the `primary-color` class, white icons and text (`mat-icon`, `font-size-1`), and their actions in a ⋮ menu on tablets and phones.
 
