@@ -49,7 +49,6 @@ const columnsByFilterAndMode = {
     survey: [ 'name', 'courseTitle', 'docSource', 'stepNum', 'status', 'lastUpdateTime' ]
   }
 };
-// A survey's results never include course-step submissions, so it has no course columns
 const surveyResultsColumns = [ 'name', 'team', 'docSource', 'status', 'user', 'lastUpdateTime' ];
 
 @Component({
@@ -206,7 +205,6 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
       }
 
       submissions = normalized.map(submission => this.appendCourseInfo(submission, courses));
-      // Sort in descending lastUpdateTime order, so the recent submission can be shown on the top
       submissions.sort((a, b) => b.lastUpdateTime - a.lastUpdateTime);
       this.submissions.data = submissions.map(submission => ({
         ...submission,
@@ -359,7 +357,6 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
       (!teamId || submissionTeamId(submission) === teamId);
   };
 
-  // Responses carry their team's name, which a Nation's teams db lacks for a community's local teams
   private loadTeamNames(submissions: any[]) {
     this.teamNames = new Map(submissions.filter(sub => sub.team?.name).map(sub => [ sub.team._id, sub.team.name ]));
     const unnamed = [ ...new Set(submissions.map(submissionTeamId).filter(id => id && !this.teamNames.has(id))) ];
@@ -409,7 +406,6 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   }
 
   goBack() {
-    // A host that scopes the list to a course owns the route it came from.
     if (this.courseId) {
       this.backClick.emit();
       return;
@@ -482,5 +478,4 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   getTeamTypeLabel(teamType: string): string {
     return teamType === 'enterprise' ? $localize`enterprise` : $localize`team`;
   }
-
 }
