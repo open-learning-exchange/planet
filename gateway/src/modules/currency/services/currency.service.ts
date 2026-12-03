@@ -46,7 +46,7 @@ const isValidDate = (dateString: string, timestamp: number): boolean => {
 const fetchCurrencyRate = async (timestamp: string | number) => {
   const parsedTimestamp = typeof timestamp === 'string' ? parseInt(timestamp, 10) : timestamp;
 
-  const dateObject = timestamp ? new Date(parsedTimestamp) : new Date();
+  const dateObject = timestamp || timestamp === 0 ? new Date(parsedTimestamp) : new Date();
   // Use Chinese locale because that matches closest to YYYY-MM-DD used in the API
   const date = dateObject.toLocaleDateString('zh-CN', {
     'timeZone': 'UTC',
