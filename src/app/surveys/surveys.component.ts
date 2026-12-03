@@ -533,7 +533,9 @@ export class SurveysComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   exportCSV(survey) {
-    this.submissionsService.exportSubmissionsCsv(survey, 'survey', this.teamId || this.routeTeamId || '').subscribe(res => {
+    this.dialogGuard.run('export-survey', () =>
+      this.submissionsService.exportSubmissionsCsv(survey, 'survey', this.teamId || this.routeTeamId || '')
+    ).subscribe(res => {
       if (!res.length) {
         this.planetMessageService.showMessage($localize`There is no survey response`);
       }
