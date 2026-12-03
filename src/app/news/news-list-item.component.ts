@@ -4,7 +4,7 @@ import { Subject } from 'rxjs';
 import { finalize, map, switchMap, takeUntil } from 'rxjs/operators';
 import { MatCard, MatCardHeader, MatCardSubtitle, MatCardContent, MatCardActions } from '@angular/material/card';
 import { MatChipSet, MatChip, MatChipRemove } from '@angular/material/chips';
-import { NgClass, NgTemplateOutlet, SlicePipe } from '@angular/common';
+import { NgClass, SlicePipe } from '@angular/common';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { MatIconButton, MatButton } from '@angular/material/button';
@@ -19,6 +19,7 @@ import { LabelComponent } from '@shared/ui/label.component';
 import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.component';
 import { TimeAgoPipe } from '@shared/text/time-ago.pipe';
 import { FullNamePipe } from '@shared/text/full-name.pipe';
+import { AvatarComponent } from '@shared/ui/avatar.component';
 import { LinkCopyService } from '@shared/ui/link-copy.service';
 import { DialogGuardService } from '@shared/dialogs/dialog-guard.service';
 
@@ -52,11 +53,11 @@ import {
     MatMenuTrigger,
     MatMenu,
     MatMenuContent,
-    NgTemplateOutlet,
     MatMenuItem,
     SlicePipe,
     TimeAgoPipe,
-    FullNamePipe
+    FullNamePipe,
+    AvatarComponent
   ]
 })
 export class NewsListItemComponent implements OnInit, OnChanges, OnDestroy {
@@ -142,14 +143,6 @@ export class NewsListItemComponent implements OnInit, OnChanges, OnDestroy {
   get canEditLabels(): boolean {
     const originPlanet = this.item.doc.createdOn || this.item.doc.messagePlanetCode || this.item.doc.user?.planetCode;
     return this.editable && originPlanet === this.planetCode && this.canModifyNews;
-  }
-
-  get repliesLabel(): string {
-    return this.hasUnreadReplies ? $localize`View replies, including unread` : $localize`View replies`;
-  }
-
-  get actionsLabel(): string {
-    return this.hasUnreadReplies ? $localize`More actions, unread replies` : $localize`More actions`;
   }
 
   get canModifyNews(): boolean {

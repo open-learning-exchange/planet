@@ -27,7 +27,7 @@ import { LinkCopyService } from '@shared/ui/link-copy.service';
 import { UsersAchievementsService } from './users-achievements.service';
 import { CoursesService } from '../../courses/courses.service';
 import { environment } from '../../../environments/environment';
-import { userDocPath } from '../users.utils';
+import { avatarMayExist, userDocPath } from '../users.utils';
 
 interface AchievementsRoute {
   achievementsId: string | null;
@@ -122,7 +122,6 @@ export class UsersAchievementsComponent implements OnInit, OnDestroy {
     this.onDestroy$.complete();
   }
 
-  // The configuration is fetched asynchronously and route activation does not wait for it, so no ID is built from a missing local code
   private localPlanetCode(): Observable<string> {
     return merge(
       this.stateService.couchStateListener('configurations').pipe(
@@ -155,7 +154,6 @@ export class UsersAchievementsComponent implements OnInit, OnDestroy {
     } else {
       const name = nameParam.split('@')[0];
       achievementsId = 'org.couchdb.user:' + name + '@' + planetCode;
-      // Set synchronously so the name and avatar of the newly routed user show while its document is still loading
       this.userName = name;
       this.userPlanetCode = planetCode;
       this.user = { name, planetCode };
@@ -297,6 +295,10 @@ export class UsersAchievementsComponent implements OnInit, OnDestroy {
   }
 
 
+  get hasAvatarToLoad() {
+    return avatarMayExist(this.user, this.userPlanetCode, this.stateService.configuration);
+  }
+
   get resumeUrl() {
     if (!this.achievements?._attachments?.[this.resumeAttachmentKey] || !this.achievements?._id) {
       return '';
@@ -350,7 +352,7 @@ export class UsersAchievementsComponent implements OnInit, OnDestroy {
     if (this.achievements.purpose) {
       optionals.push(
         { text: $localize`My Purpose`, style: 'subHeader', alignment: 'center' },
-        { text: this.achievements.purpose, alignment: 'left', margin: [ 20, 5 ] },
+        { markdown: this.achievements.purpose, alignment: 'left', margin: [ 20, 5 ] },
         sectionSpacer
       );
     }
@@ -358,7 +360,7 @@ export class UsersAchievementsComponent implements OnInit, OnDestroy {
     if (this.achievements.goals) {
       optionals.push(
         { text: $localize`My Goals`, style: 'subHeader', alignment: 'center' },
-        { text: this.achievements.goals, alignment: 'left', margin: [ 20, 5 ] },
+        { markdown: this.achievements.goals, alignment: 'left', margin: [ 20, 5 ] },
         sectionSpacer
       );
     }
@@ -373,9 +375,12 @@ export class UsersAchievementsComponent implements OnInit, OnDestroy {
       );
     }
 
-    if (this.achievements.achievements && this.achievements.achievements.length > 0) {
+    if (this.achievements.achievementsHeader || this.achievements.achievements.length > 0) {
       optionals.push(
         { text: $localize`My Achievements`, style: 'subHeader', alignment: 'center' },
+        ...(this.achievements.achievementsHeader ?
+          [ { markdown: this.achievements.achievementsHeader, alignment: 'left', margin: [ 20, 5 ] } ] :
+          []),
         ...this.achievements.achievements.map((achievement) => {
           const formattedDate = achievement.date ? formatDate(achievement.date, 'mediumDate', this.localeId) : '';
           return [

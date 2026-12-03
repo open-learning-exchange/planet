@@ -1,4 +1,4 @@
-import { of, throwError } from 'rxjs';
+import { firstValueFrom, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { IMAGE_MAX_FALLBACK_BYTES } from '@shared/utils';
@@ -52,7 +52,6 @@ describe('TeamsService membership writes', () => {
 
   const enrichedFields = {
     name: 'Alex',
-    avatar: '/avatar',
     status: 'active',
     userDoc: { doc: { derived_key: 'secret', salt: 'secret-salt' } },
     attachmentDoc: { _attachments: { img: {} } },
@@ -647,7 +646,6 @@ describe('TeamsService cover image handling', () => {
   const createService = () => {
     const couchService = {
       updateDocument: vi.fn((db, doc) => of({ id: doc._id || 'new-id', rev: '2-rev' })),
-      putAttachment: vi.fn(),
       get: vi.fn()
     };
     const service = new TeamsService(
@@ -704,7 +702,6 @@ describe('TeamsService cover image handling', () => {
       coverFileName: 'cover.png',
       _attachments: { 'cover.png': { content_type: 'image/png', data: btoa('data') } }
     });
-    expect(couchService.putAttachment).not.toHaveBeenCalled();
     expect(couchService.get).not.toHaveBeenCalled();
     expect(savedTeam._id).toBe('new-id');
     expect(savedTeam._attachments).toEqual({ 'cover.png': { content_type: 'image/png', length: 4, stub: true } });
@@ -815,5 +812,22 @@ describe('TeamsService.getTeamResources', () => {
     service.getTeamResources(linkDocs).subscribe(res => (result = res));
 
     expect(result.map(({ resource }) => resource._id)).toEqual([ 'res-2', 'res-1' ]);
+  });
+});
+
+describe('TeamsService.getTeamMembers', () => {
+  it('finds an associated account\'s photo under its home account', async () => {
+    const homeCopy = { _id: 'org.couchdb.user:admin@community', _attachments: { img: { digest: 'md5-home' } } };
+    const rows = [
+      { _id: 'added', docType: 'membership', userId: 'org.couchdb.user:admin@community', userPlanetCode: 'community' },
+      { _id: 'joined', docType: 'membership', userId: 'org.couchdb.user:admin@community', userPlanetCode: 'nation' }
+    ];
+    const couchService = { findAll: vi.fn((db: string) => of(db === 'attachments' ? [ homeCopy ] : db === 'teams' ? rows : [])) };
+    const usersService = { requestUserData: vi.fn(), usersListener: () => of([]) };
+    const service = new TeamsService(couchService as any, {} as any, {} as any, {} as any, usersService as any, {} as any, {} as any);
+
+    const members: any[] = await firstValueFrom(service.getTeamMembers({ _id: 'team-1', teamPlanetCode: 'nation' }));
+
+    expect(members.map(member => member.attachmentDoc)).toEqual([ homeCopy, homeCopy ]);
   });
 });
