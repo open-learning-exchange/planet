@@ -95,6 +95,7 @@ describe('PlanetChartComponent', () => {
     await vi.waitFor(() => expect(FakeChart.instances.length).toBe(1));
 
     expect(FakeChart.instances[0].canvas).toBe(canvas());
+    await vi.waitFor(() => expect(fixture.nativeElement.textContent).not.toContain('Loading chart'));
   });
 
   it('updates the drawn chart in place when its data changes', async () => {

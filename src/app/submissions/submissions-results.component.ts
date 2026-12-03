@@ -4,6 +4,7 @@ import type { ChartDataset, ChartOptions } from 'chart.js';
 import { chartColors } from '@shared/charts/chart.utils';
 import { PlanetChartComponent, PlanetChartType } from '@shared/charts/planet-chart.component';
 import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.component';
+import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
 
 import { SubmissionsService } from './submissions.service';
 
@@ -23,7 +24,7 @@ const chartableTypes = [ 'select', 'selectMultiple', 'ratingScale' ];
   selector: 'planet-submissions-results',
   templateUrl: './submissions-results.component.html',
   styleUrls: [ './submissions-results.component.scss' ],
-  imports: [ PlanetChartComponent, PlanetMarkdownComponent ]
+  imports: [ PlanetChartComponent, PlanetMarkdownComponent, PlanetLoadingSpinnerComponent ]
 })
 export class SubmissionsResultsComponent implements OnChanges {
 
