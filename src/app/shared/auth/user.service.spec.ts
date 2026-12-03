@@ -5,7 +5,6 @@ import { UserService } from './user.service';
 
 describe('UserService.setUserAndShelf', () => {
   const credentials = { derived_key: 'dk', iterations: 10, password_scheme: 'pbkdf2', salt: 'salt' };
-  // What the browser returns for a GET once it has cached the doc read before login
   const publicDoc = { _id: 'org.couchdb.user:ann', _rev: '1-a', name: 'ann', roles: [ 'learner' ] };
 
   const setup = (docs: any[]) => {
