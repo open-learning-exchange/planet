@@ -284,7 +284,6 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
         this.courses.data.forEach((course: any) => course.inCertification = this.isInCertification(course._id));
       });
     }
-    // The desktop tag input echoes each value back, so every change would otherwise arrive twice
     this.tagFilter.valueChanges.pipe(distinctUntilChanged((previous, current) => previous.join() === current.join())).subscribe((tags) => {
       this.setActiveFilters();
       this.titleSearch = this.titleSearch;
@@ -338,7 +337,6 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
     this.tagsService.getTags(this.dbName, this.parent).subscribe(tags => this.setTags(tags));
   }
 
-  // Also takes the tag inputs' lists, which reload when a collection is created, renamed or deleted in their dialogs
   setTags(tags: any[]) {
     this.tags = tags;
     const knownTags = this.tagFilter.value.filter(tagId => tags.some(tag => tag._id === tagId));
@@ -671,7 +669,6 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
   }
 
   addTag(tag: string) {
-    // Certification lists have no toolbar to show or clear the filter
     if (tag.trim() && !this.isForm) {
       this.tagFilter.setValue([ tag ]);
     }
