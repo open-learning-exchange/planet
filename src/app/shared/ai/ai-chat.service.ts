@@ -11,8 +11,8 @@ import {
 @Injectable({
   providedIn: 'root'
 }) export class AiChatService {
-  private baseUrl = `${environment.chatAddress}${environment.production ? '/ml' : ''}`;
-  private conversationsUrl = `${environment.chatAddress}${environment.production ? '/api' : ''}/chat/conversations`;
+  private baseUrl = `${environment.gatewayAddress}/chat`;
+  private conversationsUrl = `${this.baseUrl}/conversations`;
 
   private newChatAdded: Subject<void> = new Subject<void>();
   private newChatSelected: Subject<void> = new Subject<void>();
@@ -38,7 +38,7 @@ import {
   refreshAIProviders() {
     this.providerDiscovery.next({ state: 'loading' });
     this.discoveryRequest?.unsubscribe();
-    this.discoveryRequest = this.httpClient.get<{ providers: AIServiceStatus[] }>(`${this.baseUrl}/checkproviders`).subscribe({
+    this.discoveryRequest = this.httpClient.get<{ providers: AIServiceStatus[] }>(`${this.baseUrl}/providers`).subscribe({
       next: ({ providers }) => this.providerDiscovery.next({ state: 'loaded', providers }),
       error: () => this.providerDiscovery.next({ state: 'failed' })
     });
@@ -51,7 +51,7 @@ import {
   }
 
   getPrompt(data: object, save: boolean): Observable<any> {
-    return this.httpClient.post(`${this.baseUrl}/`, {
+    return this.httpClient.post(this.baseUrl, {
       data,
       save,
     }, { withCredentials: true });
