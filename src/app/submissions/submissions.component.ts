@@ -48,7 +48,6 @@ const columnsByFilterAndMode = {
     survey: [ 'name', 'courseTitle', 'docSource', 'stepNum', 'status', 'lastUpdateTime' ]
   }
 };
-// A survey's results never include course-step submissions, so it has no course columns
 const surveyResultsColumns = [ 'name', 'team', 'docSource', 'status', 'user', 'lastUpdateTime' ];
 
 @Component({
@@ -133,7 +132,8 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   copyCount = 0;
   private surveyRequest: Subscription;
   survey: any;
-  isManagerSurveysRoute = false;
+  isSurveyResultsRoute = false;
+  routeTeamId: string | null = null;
   searchValue = '';
 
   constructor(
@@ -149,7 +149,8 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   ) {
     this.dialogsLoadingService.start();
     this.surveyId = this.route.snapshot.paramMap.get('surveyId');
-    this.isManagerSurveysRoute = !!this.surveyId;
+    this.isSurveyResultsRoute = !!this.surveyId;
+    this.routeTeamId = this.route.snapshot.paramMap.get('teamId');
   }
 
   ngOnInit() {
@@ -174,7 +175,7 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
     ).subscribe(([ submissions, courses ]) => {
       let normalized = submissions.filter(data => data.user && data.type !== 'photo' && data.parent);
 
-      if (!this.isManagerSurveysRoute) {
+      if (!this.isSurveyResultsRoute) {
         const firstIndexMap = new Map<string, number>();
         normalized = normalized.reduce((sList, s1) => {
           const userId = s1.user?._id;
@@ -201,7 +202,6 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
       }
 
       submissions = normalized.map(submission => this.appendCourseInfo(submission, courses));
-      // Sort in descending lastUpdateTime order, so the recent submission can be shown on the top
       submissions.sort((a, b) => b.lastUpdateTime - a.lastUpdateTime);
       this.submissions.data = submissions.map(submission => ({
         ...submission,
@@ -210,7 +210,7 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
       }));
       this.dialogsLoadingService.stop();
       this.applyFilter('');
-      if (this.surveyId) {
+      if (this.surveyId && !this.routeTeamId) {
         this.loadTeamNames(this.submissions.data);
       }
     });
@@ -218,6 +218,8 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
     this.setupTable();
     if (this.surveyId) {
       this.loadSurvey();
+    }
+    if (this.surveyId && !this.routeTeamId) {
       this.couchService.findAll('exams', findDocuments({ sourceSurveyId: this.surveyId }, [ '_id' ])).subscribe(copies => {
         this.copyCount = copies.length;
       });
@@ -258,7 +260,10 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   submissionQuery() {
     if (this.surveyId) {
       this.filter.type = 'survey';
-      return { surveyId: this.surveyId, type: 'survey' as const };
+      // A team sees answers to its own survey only, never another team's copy of it
+      return this.routeTeamId ?
+        { query: findDocuments({ 'parent._id': this.surveyId, type: 'survey', status: 'complete' }) } :
+        { surveyId: this.surveyId, type: 'survey' as const };
     }
     if (this.courseId) {
       const escapedCourseId = this.courseId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -314,7 +319,7 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
     // Force filter to update by setting it to a space if empty
     this.submissions.filter = this.submissions.filter || ' ';
     this.displayedColumns = this.surveyId ?
-      surveyResultsColumns :
+      surveyResultsColumns.filter(column => column !== 'team' || !this.routeTeamId) :
       columnsByFilterAndMode[this.filter.type][this.mode] || this.displayedColumns;
     this.setActiveFilters();
     this.submissions.paginator = undefined;
@@ -350,7 +355,6 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
       (!teamId || submissionTeamId(submission) === teamId);
   };
 
-  // Responses carry their team's name, which a Nation's teams db lacks for a community's local teams
   private loadTeamNames(submissions: any[]) {
     this.teamNames = new Map(submissions.filter(sub => sub.team?.name).map(sub => [ sub.team._id, sub.team.name ]));
     const unnamed = [ ...new Set(submissions.map(submissionTeamId).filter(id => id && !this.teamNames.has(id))) ];
@@ -400,7 +404,6 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   }
 
   goBack() {
-    // A host that scopes the list to a course owns the route it came from.
     if (this.courseId) {
       this.backClick.emit();
       return;
@@ -473,5 +476,4 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   getTeamTypeLabel(teamType: string): string {
     return teamType === 'enterprise' ? $localize`enterprise` : $localize`team`;
   }
-
 }
