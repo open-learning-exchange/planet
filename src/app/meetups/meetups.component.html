@@ -5,16 +5,12 @@
   </button>
   <span i18n>Meetups</span>
   <ng-template #listSearch>
-    <mat-icon class="input-icon">search</mat-icon>
-    <mat-form-field class="font-size-1">
-      <mat-label i18n>Type title to search...</mat-label>
-      <input matInput (keyup)="applyFilter($event.target.value)" [value]="meetups.filter">
-    </mat-form-field>
+    <planet-search-field label="Type title to search..." i18n-label [value]="meetups.filter" (valueChange)="applyFilter($event)"></planet-search-field>
   </ng-template>
 </planet-list-toolbar>
 
 <div class="space-container primary-link-hover">
-  <planet-list-actions [selected]="selection.selected.length" (clearSelection)="selection.clear()">
+  <planet-list-actions [selected]="selection.selected.length" [menu]="actionsMenu" (clearSelection)="selection.clear()">
     @if (!parent && isAuthorized) {
       <button mat-mini-fab routerLink="add">
         <mat-icon>add</mat-icon>
@@ -47,12 +43,37 @@
       }
     </ng-template>
   </planet-list-actions>
+  <mat-menu #actionsMenu="matMenu">
+    @if (!parent && isAuthorized) {
+      <button mat-menu-item [disabled]="selectedNotJoined === 0" (click)="meetupsToggle(selection.selected, 'add')">
+        <mat-icon aria-hidden="true" class="margin-lr-3">library_add</mat-icon><span i18n>Join Selected</span>
+        @if (selectedNotJoined > 0) {
+          <span> ({{selectedNotJoined}})</span>
+        }
+      </button>
+      <button mat-menu-item [disabled]="selectedJoined === 0" (click)="meetupsToggle(selection.selected, 'remove')">
+        <mat-icon aria-hidden="true" class="margin-lr-3">clear</mat-icon><span i18n>Leave Selected</span>
+        @if (selectedJoined > 0) {
+          <span> ({{selectedJoined}})</span>
+        }
+      </button>
+      @if (currentUser.isUserAdmin) {
+        <button mat-menu-item (click)="deleteSelected()" [disabled]="!selection.selected.length">
+          <mat-icon aria-hidden="true" class="margin-lr-3">delete_forever</mat-icon>
+          <span i18n>Delete</span>
+          @if (selection?.selected?.length) {
+            <span> ({{selection?.selected?.length}})</span>
+          }
+        </button>
+      }
+    }
+  </mat-menu>
 
   <div class="view-container view-full-height view-table">
     <mat-table #table class="card-mode" [dataSource]="meetups" matSort [matSortDisableClear]="true">
       <ng-container matColumnDef="select">
         <mat-header-cell *matHeaderCellDef class="card-select">
-          <mat-checkbox (change)="$event ? pageSelection.masterToggle() : null" [checked]="selection.hasValue() && pageSelection.isAllSelected()" [indeterminate]="selection.hasValue() && !pageSelection.isAllSelected()">
+          <mat-checkbox (change)="$event ? pageSelection.masterToggle() : null" [checked]="pageSelection.isAllSelected()" [indeterminate]="pageSelection.isAnySelected() && !pageSelection.isAllSelected()">
           </mat-checkbox>
         </mat-header-cell>
         <mat-cell *matCellDef="let row" class="table-selection-top card-select">
@@ -146,8 +167,7 @@
   </mat-table>
   <mat-paginator #paginator
     [pageSize]="50"
-    [pageSizeOptions]="[5, 10, 20, 50, 100, 200]"
-    (page)="pageSelection.onPageChange()">
+    [pageSizeOptions]="[5, 10, 20, 50, 100, 200]">
   </mat-paginator>
 </div>
 </div>

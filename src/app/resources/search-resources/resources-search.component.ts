@@ -18,8 +18,8 @@ import { resourceFileTypeValue } from '../resources.utils';
 export const resourcesSearchCategories = [
   { label: 'subject', options: constants.subjectList },
   { label: 'language', options: languages },
-  { label: 'medium', options: constants.media },
-  { label: 'fileType', options: constants.fileTypes, docValue: resourceFileTypeValue },
+  { label: 'medium', options: constants.media, chipPrefix: $localize`Medium` },
+  { label: 'fileType', options: constants.fileTypes, docValue: resourceFileTypeValue, chipPrefix: $localize`File Type` },
   { label: 'level', options: constants.levelList }
 ];
 

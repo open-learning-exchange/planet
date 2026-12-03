@@ -80,18 +80,7 @@ body {
   }
 
   .toolbar-search {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0.5rem;
     width: min(100%, 26rem);
-    min-width: 0;
-
-    > .mat-mdc-form-field {
-      align-self: center;
-      min-width: 0;
-      padding-top: 0;
-    }
   }
 
   .font-size-1 {
@@ -439,7 +428,7 @@ body {
     }
   }
 
-  :is(mat-sidenav-content, .mat-mdc-dialog-content) > :has(> .view-full-height, > .space-container > .view-full-height, > .space-container > * > .view-full-height, > * > .space-container > .view-full-height) {
+  :is(mat-sidenav-content, .mat-mdc-dialog-content) > :not([hidden]):has(> .view-full-height, > .space-container > .view-full-height, > .space-container > * > .view-full-height, > * > .space-container > .view-full-height) {
     display: flex;
     flex-direction: column;
     height: 100%;
@@ -469,7 +458,7 @@ body {
     }
   }
 
-  .mat-mdc-dialog-content:has(> * > .view-full-height, > * > .space-container > .view-full-height, > * > .space-container > * > .view-full-height, > planet-resources-viewer :is(iframe, .csv-container)) {
+  .mat-mdc-dialog-content:has(> :not([hidden]) > .view-full-height, > :not([hidden]) > .space-container > .view-full-height, > :not([hidden]) > .space-container > * > .view-full-height, > planet-resources-viewer :is(iframe, .csv-container)) {
     height: 100vh;
   }
 
@@ -973,8 +962,7 @@ body {
 
   mat-toolbar:first-child > mat-form-field,
   mat-toolbar:first-child > planet-courses-progress-planet-selector,
-  .mat-toolbar form .mat-mdc-form-field,
-  .input-icon {
+  .mat-toolbar form .mat-mdc-form-field {
     &.mat-form-field-type-no-underline {
       margin-top: inherit;
     }
@@ -1230,6 +1218,25 @@ body {
     }
   }
 
+  @media (max-width: v.$screen-md) {
+    .mat-toolbar.primary-color,
+    .mat-toolbar-row.primary-color {
+      > .ellipsis-title {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        line-height: 1.25;
+        padding-inline-end: 8px;
+      }
+
+      > .mat-mdc-button-base {
+        flex-shrink: 0;
+      }
+    }
+  }
+
   mat-toolbar.action-buttons {
     margin: 0;
   }
@@ -1318,15 +1325,6 @@ body {
 
   .tags-list-wrap .mat-mdc-chip .mdc-evolution-chip__action--primary {
     cursor: default;
-  }
-
-  .actions-menu .mat-mdc-menu-content {
-    display: flex;
-    flex-flow: column;
-    gap: 1rem;
-    padding: 1rem;
-    text-align: center;
-    align-items: center;
   }
 
   .exam-question-menu.mat-mdc-menu-panel {

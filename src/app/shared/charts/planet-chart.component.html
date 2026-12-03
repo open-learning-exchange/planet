@@ -14,6 +14,9 @@
     }
     @defer (on viewport) {
       <canvas #canvas [id]="chartId" role="img" [attr.aria-label]="ariaLabel"></canvas>
+      @if (!chart) {
+        <planet-loading-spinner class="planet-chart-status" text="Loading chart..." i18n-text></planet-loading-spinner>
+      }
     } @placeholder {
       <div class="planet-chart-placeholder"></div>
     }

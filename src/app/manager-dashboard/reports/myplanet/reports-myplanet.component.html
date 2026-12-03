@@ -18,7 +18,7 @@
 <div class="space-container">
   <mat-toolbar>
     <mat-toolbar-row class="primary-color font-size-1">
-      <span i18n>myPlanet on { planetType, select, center {Nations} other {Communities} }</span>
+      <span class="ellipsis-title" i18n>myPlanet on { planetType, select, center {Nations} other {Communities} }</span>
       <span class="toolbar-fill"></span>
       @if (!isEmpty) {
         <button mat-raised-button color="accent" (click)="exportAll()">
