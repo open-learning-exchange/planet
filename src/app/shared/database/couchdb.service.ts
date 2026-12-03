@@ -1,7 +1,7 @@
-import { Injectable } from '@angular/core';
-import { HttpHeaders, HttpClient, HttpRequest } from '@angular/common/http';
+import { Injectable, signal } from '@angular/core';
+import { HttpHeaders, HttpClient, HttpRequest, HttpEvent, HttpEventType, HttpResponse } from '@angular/common/http';
 import { Observable, of, empty, throwError, forkJoin } from 'rxjs';
-import { catchError, map, expand, toArray, flatMap, switchMap } from 'rxjs/operators';
+import { catchError, map, expand, toArray, flatMap, switchMap, tap, filter, finalize } from 'rxjs/operators';
 
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { normalizedContentType } from '@shared/utils';
@@ -20,6 +20,8 @@ export class CouchService {
   private baseUrl = environment.couchAddress;
   private reqNum = 0;
   datePlaceholder = new DatePlaceholder();
+  private progress = signal<number | null>(null);
+  uploadProgress = this.progress.asReadonly();
 
   constructor(
     private http: HttpClient,
@@ -97,7 +99,17 @@ export class CouchService {
           `--${boundary}--`
         ]);
         const headers = { 'Content-Type': `multipart/related; boundary="${boundary}"` };
-        return this.couchDBReq('put', `${db}/${encodeURIComponent(docWithFiles._id)}`, this.setOpts({ headers }), body);
+        const opts = this.setOpts({ headers, observe: 'events', reportProgress: true });
+        return this.couchDBReq('put', `${db}/${encodeURIComponent(docWithFiles._id)}`, opts, body).pipe(
+          tap((event: HttpEvent<any>) => {
+            if (event.type === HttpEventType.UploadProgress) {
+              this.progress.set(Math.floor(100 * event.loaded / event.total));
+            }
+          }),
+          filter((event: HttpEvent<any>): event is HttpResponse<any> => event.type === HttpEventType.Response),
+          map(response => response.body),
+          finalize(() => this.progress.set(null))
+        );
       })
     );
   }
