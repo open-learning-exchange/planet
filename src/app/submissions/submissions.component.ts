@@ -170,7 +170,6 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
     this.defaultType = this.filter.type;
     this.setActiveFilters();
     if (this.surveyId) {
-      // Browser history can return to this page with another query while Angular keeps the component
       this.route.queryParamMap.pipe(takeUntil(this.onDestroy$)).subscribe(query => {
         this.surveyFilter = { from: parseDate(query.get('from')), to: parseDate(query.get('to')), teamId: query.get('team') ?? '' };
         this.submissions.filter = this.submissions.filter || ' ';

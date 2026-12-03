@@ -97,7 +97,7 @@ describe('SubmissionsComponent', () => {
 
     expect(component.surveyFilter).toEqual({ from: new Date(2026, 10, 10), to: new Date(2026, 10, 20), teamId: 'team-a' });
 
-    query.next(convertToParamMap({ team: 'team-b' }));
+    query.next(convertToParamMap({ from: '2026-1', team: 'team-b' }));
     expect(component.surveyFilter).toEqual({ from: null, to: null, teamId: 'team-b' });
     expect(router.navigate).not.toHaveBeenCalled();
 

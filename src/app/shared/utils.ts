@@ -358,13 +358,14 @@ export const formatStringDate = (date: string) =>
 export const formatDate = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
-// Reads formatDate's output as that day in the viewer's timezone; new Date('yyyy-mm-dd') would be UTC midnight
+// new Date('yyyy-mm-dd') would be UTC midnight
 export const parseDate = (value: string | null) => {
   if (!value) {
     return null;
   }
   const [ year, month, day ] = value.split('-').map(Number);
-  return new Date(year, month - 1, day);
+  const date = new Date(year, month - 1, day);
+  return isNaN(date.getTime()) ? null : date;
 };
 
 export const deepEqual = (item1: any, item2: any) => {
