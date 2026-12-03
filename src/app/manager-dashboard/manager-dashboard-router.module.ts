@@ -36,7 +36,6 @@ const routes: Routes = [
   {
     path: 'requests',
     component: RequestsComponent,
-    // A community has no child planets, and the dashboard hides this link there, so a typed URL goes back to the dashboard
     canActivate: [ () => inject(StateService).configuration.planetType !== 'community' || inject(Router).createUrlTree([ '/manager' ]) ]
   }
 ];
