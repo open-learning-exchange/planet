@@ -18,7 +18,6 @@ import { MatTooltip } from '@angular/material/tooltip';
       </button>
     </mat-form-field>
   `,
-  // Pages size the field through classes on this element, so the field fills it
   styles: [`
     :host {
       display: inline-flex;
