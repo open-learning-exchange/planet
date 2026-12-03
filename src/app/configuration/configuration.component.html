@@ -30,7 +30,6 @@
       <ng-container [ngTemplateOutlet]="planetFields"></ng-container>
       <div>
         <button mat-raised-button type="button" color="primary" matStepperPrevious i18n>Back</button>
-        <!-- Fields from a template miss the step's error display, so Next marks them touched itself -->
         <button mat-raised-button color="primary" matStepperNext (click)="configurationFormGroup.markAllAsTouched()" i18n>Next</button>
       </div>
     </mat-step>
