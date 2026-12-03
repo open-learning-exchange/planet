@@ -162,6 +162,7 @@ class FakeEasyMDE {
   toggleFullScreen = vi.fn();
   isFullscreenActive = vi.fn(() => false);
   isPreviewActive = vi.fn(() => false);
+  drawImage = vi.fn();
   changeHandler: () => void;
   codemirror = {
     on: (_event: string, handler: () => void) => {
@@ -352,6 +353,28 @@ describe('PlanetMarkdownTextboxComponent editor', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.control.pristine).toBe(true);
     expect(textbox.errorState).toBe(false);
+  });
+
+  it('keeps images through typing, and starts a later form write with no images', async () => {
+    stubEditor();
+    TestBed.overrideProvider(MatDialog, {
+      useValue: { open: () => ({ afterClosed: () => of({ _id: 'image-id', filename: 'step one.png' }) }) }
+    });
+    const fixture = TestBed.createComponent(FormControlHostComponent);
+    await settle(fixture);
+    const textbox = fixture.debugElement.query(By.directive(PlanetMarkdownTextboxComponent)).componentInstance;
+    const control = fixture.componentInstance.control;
+    FakeEasyMDE.instance.options.insertTexts = {};
+
+    textbox.addImage();
+    FakeEasyMDE.instance.type('typed after the image');
+    expect(control.value).toEqual({
+      text: 'typed after the image',
+      images: [ { resourceId: 'image-id', filename: 'step one.png', markdown: '![](resources/image-id/step%20one.png)' } ]
+    });
+
+    control.setValue('step two');
+    expect(control.value).toEqual({ text: 'step two', images: [] });
   });
 
   it('keeps text typed before the editor arrives', async () => {
