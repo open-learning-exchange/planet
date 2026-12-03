@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
-import { Subject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
+import { convertToParamMap } from '@angular/router';
 
 import { findDocuments } from '@shared/database/mango-queries';
 
@@ -61,19 +62,23 @@ describe('SubmissionsComponent', () => {
     expect(component.submissions.filteredData.map((s: any) => s._id)).toEqual([ 'last-day' ]);
   });
 
+  const createResultsComponent = (queryParamMap = new BehaviorSubject(convertToParamMap({}))) => new SubmissionsComponent(
+    { navigate: vi.fn() } as any,
+    {
+      snapshot: { paramMap: { get: (key: string) => ({ surveyId: 'survey-1' })[key] ?? null }, data: {} },
+      queryParamMap
+    } as any,
+    { submissionsUpdated$: new Subject(), updateSubmissions: vi.fn() } as any,
+    {} as any,
+    { requestCourses: vi.fn(), coursesListener$: () => new Subject() } as any,
+    { configuration: {} } as any,
+    { start: vi.fn() } as any,
+    { get: () => new Subject(), findAll: () => new Subject() } as any,
+    {} as any
+  );
+
   it('brings every survey response back when the results page clears its filters', () => {
-    const params = { surveyId: 'survey-1' };
-    const component = new SubmissionsComponent(
-      {} as any,
-      { snapshot: { paramMap: { get: (key: string) => params[key] ?? null }, data: {} } } as any,
-      { submissionsUpdated$: new Subject(), updateSubmissions: vi.fn() } as any,
-      {} as any,
-      { requestCourses: vi.fn(), coursesListener$: () => new Subject() } as any,
-      { configuration: {} } as any,
-      { start: vi.fn() } as any,
-      { get: () => new Subject(), findAll: () => new Subject() } as any,
-      {} as any
-    );
+    const component = createResultsComponent();
     component.ngOnInit();
     component.submissions.data = [
       { _id: 'early', type: 'survey', status: 'complete', parent: { name: 'Survey' }, lastUpdateTime: new Date(2026, 10, 1).getTime() },
@@ -88,7 +93,29 @@ describe('SubmissionsComponent', () => {
     expect(component.activeFilters).toEqual([]);
   });
 
-  it('shows a team only its own survey\'s answers, with no team column or picker', () => {
+  it('follows the results filter in the url and writes changes back in place', () => {
+    const query = new BehaviorSubject(convertToParamMap({ from: '2026-11-10', to: '2026-11-20', team: 'team-a' }));
+    const component = createResultsComponent(query);
+    const router = (component as any).router;
+    component.ngOnInit();
+
+    expect(component.surveyFilter).toEqual({ from: new Date(2026, 10, 10), to: new Date(2026, 10, 20), teamId: 'team-a' });
+
+    query.next(convertToParamMap({ from: '2026-1', team: 'team-b' }));
+    expect(component.surveyFilter).toEqual({ from: null, to: null, teamId: 'team-b' });
+    expect(router.navigate).not.toHaveBeenCalled();
+
+    component.setSurveyFilter({ from: new Date(2026, 10, 10), teamId: '' });
+    expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
+      queryParams: { from: '2026-11-10', to: null, team: null },
+      replaceUrl: true
+    }));
+
+    component.submissionAction({ _id: 'response-1', type: 'survey', status: 'complete' });
+    expect(router.navigate).toHaveBeenLastCalledWith(expect.any(Array), expect.objectContaining({ queryParamsHandling: 'preserve' }));
+  });
+
+  it('shows a team only its own survey\'s answers, with no team column, picker or url team filter', () => {
     const params = { surveyId: 'copy-1', teamId: 'team-a' };
     const submissionsUpdated$ = new Subject<any[]>();
     const courses$ = new Subject<any[]>();
@@ -96,7 +123,10 @@ describe('SubmissionsComponent', () => {
     const findAll = vi.fn(() => new Subject());
     const component = new SubmissionsComponent(
       {} as any,
-      { snapshot: { paramMap: { get: (key: string) => params[key] ?? null }, data: {} } } as any,
+      {
+        snapshot: { paramMap: { get: (key: string) => params[key] ?? null }, data: {} },
+        queryParamMap: new BehaviorSubject(convertToParamMap({ team: 'team-b' }))
+      } as any,
       { submissionsUpdated$, updateSubmissions, submissionName: () => 'Collector' } as any,
       {} as any,
       { requestCourses: vi.fn(), coursesListener$: () => courses$ } as any,
@@ -118,5 +148,6 @@ describe('SubmissionsComponent', () => {
     expect(findAll).not.toHaveBeenCalled();
     expect(component.displayedColumns).not.toContain('team');
     expect(component.teamNames.size).toBe(0);
+    expect(component.surveyFilter.teamId).toBe('');
   });
 });
