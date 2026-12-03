@@ -35,7 +35,6 @@ export const searchSelectionFilters = (
   templateUrl: './list-toolbar.component.html',
   styleUrls: [ './list-toolbar.component.scss' ],
   encapsulation: ViewEncapsulation.None,
-  // Reaches the fields pages declare inside the toolbar: without hint space they stay centred in the row
   providers: [ { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { subscriptSizing: 'dynamic' } } ],
   imports: [
     NgTemplateOutlet, MatBadge, MatButton, MatIconButton, MatChip, MatChipRemove, MatChipSet, MatIcon, MatToolbar, MatToolbarRow
