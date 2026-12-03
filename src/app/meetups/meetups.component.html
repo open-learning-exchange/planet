@@ -47,7 +47,6 @@
       }
     </ng-template>
   </planet-list-actions>
-  <!-- The selection bar's ⋮ on tablets and phones. Menu items rather than the buttons above, so the arrow keys reach them -->
   <mat-menu #actionsMenu="matMenu">
     @if (!parent && isAuthorized) {
       <button mat-menu-item [disabled]="selectedNotJoined === 0" (click)="meetupsToggle(selection.selected, 'add')">
