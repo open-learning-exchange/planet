@@ -148,7 +148,7 @@
                 </button>
               </div>
             }
-            @if (!teamId && !routeTeamId) {
+            @if (!teamId) {
               <div [matTooltip]="getActionTooltip(element, 'submissions')">
                 <button mat-raised-button color="primary" (click)="viewSurveySubmissions(element)" [disabled]="!element.questions?.length || !element.taken">
                   <mat-icon>insert_drive_file</mat-icon>

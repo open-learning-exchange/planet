@@ -1,6 +1,8 @@
 import { vi } from 'vitest';
 import { Subject } from 'rxjs';
 
+import { findDocuments } from '@shared/database/mango-queries';
+
 import { SubmissionsComponent } from './submissions.component';
 
 describe('SubmissionsComponent', () => {
@@ -82,5 +84,37 @@ describe('SubmissionsComponent', () => {
     component.resetFilter();
     expect(component.submissions.filteredData.map((s: any) => s._id)).toEqual([ 'early', 'late' ]);
     expect(component.activeFilters).toEqual([]);
+  });
+
+  it('shows a team only its own survey\'s answers, with no team column or picker', () => {
+    const params = { surveyId: 'copy-1', teamId: 'team-a' };
+    const submissionsUpdated$ = new Subject<any[]>();
+    const courses$ = new Subject<any[]>();
+    const updateSubmissions = vi.fn();
+    const findAll = vi.fn(() => new Subject());
+    const component = new SubmissionsComponent(
+      {} as any,
+      { snapshot: { paramMap: { get: (key: string) => params[key] ?? null }, data: {} } } as any,
+      { submissionsUpdated$, updateSubmissions, submissionName: () => 'Collector' } as any,
+      {} as any,
+      { requestCourses: vi.fn(), coursesListener$: () => courses$ } as any,
+      { configuration: {} } as any,
+      { start: vi.fn(), stop: vi.fn() } as any,
+      { get: () => new Subject(), findAll } as any,
+      {} as any
+    );
+    component.ngOnInit();
+    submissionsUpdated$.next([
+      { _id: 'answer', type: 'survey', status: 'complete', user: { name: 'collector' }, parent: { _id: 'copy-1', name: 'Survey' },
+        team: { _id: 'team-a', name: 'Team A' }, lastUpdateTime: 1 }
+    ]);
+    courses$.next([]);
+
+    expect(updateSubmissions).toHaveBeenCalledWith(
+      { query: findDocuments({ 'parent._id': 'copy-1', type: 'survey', status: 'complete' }) }
+    );
+    expect(findAll).not.toHaveBeenCalled();
+    expect(component.displayedColumns).not.toContain('team');
+    expect(component.teamNames.size).toBe(0);
   });
 });

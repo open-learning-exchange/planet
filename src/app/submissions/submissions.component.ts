@@ -136,7 +136,8 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   copyCount = 0;
   private surveyRequest: Subscription;
   survey: any;
-  isManagerSurveysRoute = false;
+  isSurveyResultsRoute = false;
+  routeTeamId: string | null = null;
   searchValue = '';
 
   constructor(
@@ -152,7 +153,8 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   ) {
     this.dialogsLoadingService.start();
     this.surveyId = this.route.snapshot.paramMap.get('surveyId');
-    this.isManagerSurveysRoute = !!this.surveyId;
+    this.isSurveyResultsRoute = !!this.surveyId;
+    this.routeTeamId = this.route.snapshot.paramMap.get('teamId');
   }
 
   ngOnInit() {
@@ -177,7 +179,7 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
     ).subscribe(([ submissions, courses ]) => {
       let normalized = submissions.filter(data => data.user && data.type !== 'photo' && data.parent);
 
-      if (!this.isManagerSurveysRoute) {
+      if (!this.isSurveyResultsRoute) {
         const firstIndexMap = new Map<string, number>();
         normalized = normalized.reduce((sList, s1) => {
           const userId = s1.user?._id;
@@ -213,7 +215,7 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
       }));
       this.dialogsLoadingService.stop();
       this.applyFilter('');
-      if (this.surveyId) {
+      if (this.surveyId && !this.routeTeamId) {
         this.loadTeamNames(this.submissions.data);
       }
     });
@@ -221,6 +223,8 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
     this.setupTable();
     if (this.surveyId) {
       this.loadSurvey();
+    }
+    if (this.surveyId && !this.routeTeamId) {
       this.couchService.findAll('exams', findDocuments({ sourceSurveyId: this.surveyId }, [ '_id' ])).subscribe(copies => {
         this.copyCount = copies.length;
       });
@@ -261,7 +265,10 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   submissionQuery() {
     if (this.surveyId) {
       this.filter.type = 'survey';
-      return { surveyId: this.surveyId, type: 'survey' as const };
+      // A team sees answers to its own survey only, never another team's copy of it
+      return this.routeTeamId ?
+        { query: findDocuments({ 'parent._id': this.surveyId, type: 'survey', status: 'complete' }) } :
+        { surveyId: this.surveyId, type: 'survey' as const };
     }
     if (this.courseId) {
       const escapedCourseId = this.courseId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -317,7 +324,7 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
     // Force filter to update by setting it to a space if empty
     this.submissions.filter = this.submissions.filter || ' ';
     this.displayedColumns = this.surveyId ?
-      surveyResultsColumns :
+      surveyResultsColumns.filter(column => column !== 'team' || !this.routeTeamId) :
       columnsByFilterAndMode[this.filter.type][this.mode] || this.displayedColumns;
     this.setActiveFilters();
     this.submissions.paginator = undefined;
