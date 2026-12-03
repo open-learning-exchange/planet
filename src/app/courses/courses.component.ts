@@ -10,15 +10,14 @@ import {
 } from '@angular/material/table';
 import { SelectionModel } from '@angular/cdk/collections';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
-import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Subject, defer, of } from 'rxjs';
-import { map, switchMap, takeUntil, catchError, finalize } from 'rxjs/operators';
+import { map, switchMap, takeUntil, catchError, finalize, distinctUntilChanged, filter } from 'rxjs/operators';
 import { NgTemplateOutlet, NgClass, DatePipe } from '@angular/common';
 import { MatToolbarRow } from '@angular/material/toolbar';
 import { MatIconButton, MatButton, MatMiniFabButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { MatFormField, MatLabel, MatSuffix } from '@angular/material/form-field';
-import { MatInput } from '@angular/material/input';
+import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatSelect } from '@angular/material/select';
 import { MatOption } from '@angular/material/core';
 import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
@@ -44,7 +43,7 @@ import { dedupeShelfReduce, findByIdInArray } from '@shared/utils';
 import { StateService } from '@shared/state.service';
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { DialogGuardService } from '@shared/dialogs/dialog-guard.service';
-import { TagsService } from '@shared/forms/tags/tags.service';
+import { TagsService, rerouteCollections, routeCollections } from '@shared/forms/tags/tags.service';
 import { PlanetTagInputComponent } from '@shared/forms/tags/planet-tag-input.component';
 import { SearchService } from '@shared/search/search.service';
 import { DeviceInfoService } from '@shared/ui/device-info.service';
@@ -59,6 +58,7 @@ import { PlanetRatingDialogDirective } from '@shared/ratings/planet-rating-dialo
 import { LanguageLabelComponent } from '@shared/language/language-label.component';
 import { PlanetRatingComponent } from '@shared/ratings/planet-rating.component';
 import { TruncateTextPipe } from '@shared/text/truncate-text.pipe';
+import { SearchFieldComponent } from '@shared/search/search-field.component';
 
 import * as constants from './courses.constants';
 import { CoursesService } from './courses.service';
@@ -84,15 +84,12 @@ import { stepProgress } from './courses.utils';
     MatIconButton,
     MatIcon,
     MatFormField,
-    MatSuffix,
     PlanetTagInputComponent,
-    FormsModule,
     ReactiveFormsModule,
     NgTemplateOutlet,
     CoursesSearchComponent,
     MatButton,
     MatLabel,
-    MatInput,
     NgClass,
     MatMiniFabButton,
     RouterLink,
@@ -128,12 +125,14 @@ import { stepProgress } from './courses.utils';
     MatNoDataRow,
     MatPaginator,
     DatePipe,
-    TruncateTextPipe
+    TruncateTextPipe,
+    SearchFieldComponent
   ]
 })
 
 export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDestroy {
   isLoading = true;
+  loadFailed = false;
   selection = new SelectionModel(true, []);
   pageSelection = new PaginatedSelection(this.selection);
   selectedNotEnrolled = 0;
@@ -178,7 +177,6 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
     this.courses.filter = value ? value : this.dropdownsFill();
     this.#titleSearch = value;
     this.recordSearch();
-    this.pageSelection.removeFiltered();
   }
   user = this.userService.get();
   userShelf: any = [];
@@ -186,7 +184,7 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
   planetType = this.planetConfiguration.planetType;
   isAuthorized = false;
   tagFilter = new FormControl<string[]>([], { nonNullable: true });
-  tagFilterValue: string[] = [];
+  tags: any[] = [];
   searchSelection: any = { isEmpty: true };
   filterPredicate = composeFilterFunctions([
     filterAdvancedSearch(this.searchSelection),
@@ -205,9 +203,6 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
   activeFilters: ActiveFilter[] = [];
   expandedElement: any = null;
   certifications: any[] = [];
-
-  @ViewChild(PlanetTagInputComponent)
-  private tagInputComponent: PlanetTagInputComponent;
 
   constructor(
     private couchService: CouchService,
@@ -236,12 +231,18 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
   }
 
   ngOnInit() {
+    if (!this.isDialog && !this.isForm) {
+      this.tagFilter.setValue(routeCollections(this.route));
+    }
     this.titleSearch = '';
     this.getCourses();
+    if (!this.isForm) {
+      this.getTags();
+    }
     this.userShelf = this.userService.shelf;
     this.courses.filterPredicate = this.filterPredicate;
     this.courses.sortingDataAccessor = commonSortingDataAccessor;
-    this.pageSelection.connect(this.courses, this.onDestroy$);
+    this.pageSelection.connect(this.courses, this.onDestroy$, { keepFilteredOut: this.isDialog });
     this.coursesService.coursesListener$(this.parent).pipe(
       takeUntil(this.onDestroy$),
       switchMap((courses: any) => this.parent && courses !== undefined ?
@@ -259,6 +260,15 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
         .filter((course: any) => !this.requireSteps || course.doc.steps?.length > 0);
       this.stopLoading();
     }, () => this.stopLoading());
+    this.stateService.couchStateListener(this.dbName).pipe(
+      filter(({ planetField }) => planetField === (this.parent ? 'parent' : 'local')),
+      takeUntil(this.onDestroy$)
+    ).subscribe(({ failed }) => {
+      if (failed === true && !this.loadFailed) {
+        this.planetMessageService.showAlert($localize`There was a problem getting courses.`);
+      }
+      this.loadFailed = failed === true;
+    });
     this.selection.changed.subscribe(({ source }) => {
       this.countSelectNotEnrolled(source.selected);
     });
@@ -272,10 +282,12 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
         this.courses.data.forEach((course: any) => course.inCertification = this.isInCertification(course._id));
       });
     }
-    this.tagFilter.valueChanges.subscribe((tags) => {
-      this.tagFilterValue = tags;
+    this.tagFilter.valueChanges.pipe(distinctUntilChanged((previous, current) => previous.join() === current.join())).subscribe((tags) => {
       this.setActiveFilters();
       this.titleSearch = this.titleSearch;
+      if (!this.isDialog && !this.isForm) {
+        rerouteCollections(this.router, tags);
+      }
     });
   }
 
@@ -319,12 +331,23 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
     this.coursesService.requestCourses(this.parent);
   }
 
+  getTags() {
+    this.tagsService.getTags(this.dbName, this.parent).subscribe(tags => this.setTags(tags));
+  }
+
+  setTags(tags: any[]) {
+    this.tags = tags;
+    const knownTags = this.tagFilter.value.filter(tagId => tags.some(tag => tag._id === tagId));
+    if (knownTags.length < this.tagFilter.value.length) {
+      this.tagFilter.setValue(knownTags);
+    } else {
+      this.setActiveFilters();
+    }
+  }
+
   ngAfterViewInit() {
     this.courses.sort = this.sort;
     this.courses.paginator = this.paginator;
-    if (this.tagInputComponent) {
-      this.tagInputComponent.addTags(this.route.snapshot.paramMap.get('collections'));
-    }
   }
 
   searchFilter(filterValue: string) {
@@ -490,7 +513,7 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
   private setActiveFilters() {
     this.activeFilters = [
       ...this.tagFilter.value.map(tagId => ({
-        label: this.tagInputComponent.tagName(tagId),
+        label: this.tagsService.findTag(tagId, this.tags).name,
         clear: () => this.tagFilter.setValue(this.tagFilter.value.filter(id => id !== tagId))
       })),
       ...searchSelectionFilters(coursesSearchCategories, this.searchSelection, event => this.onSearchChange(event))
@@ -503,7 +526,6 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
 
   resetFilter() {
     this.tagFilter.setValue([]);
-    this.tagFilterValue = [];
     Object.keys(this.searchSelection).forEach(key => this.searchSelection[key] = []);
     if (this.searchComponent) {
       this.searchComponent.reset();
@@ -638,15 +660,15 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
     this.tagsService.updateManyTags(
       this.courses.data, this.dbName, { selectedIds: this.selection.selected, tagIds: selected, indeterminateIds: indeterminate }
     ).subscribe(() => {
-      this.tagInputComponent?.initTags();
+      this.getTags();
       this.getCourses();
       this.planetMessageService.showMessage($localize`Collections updated`);
     });
   }
 
   addTag(tag: string) {
-    if (tag.trim()) {
-      this.tagInputComponent.writeValue([ tag ]);
+    if (tag.trim() && !this.isForm) {
+      this.tagFilter.setValue([ tag ]);
     }
   }
 
