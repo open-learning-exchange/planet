@@ -21,7 +21,6 @@ export const CSV_PREVIEW_MAX_ROWS = 5000;
 const formulaPrefix = /^[=+\-@\t\r]/;
 const neutralizeFormula = (value: any) =>
   typeof value === 'string' && formulaPrefix.test(value) && isNaN(Number(value)) ? `'${value}` : value;
-// export-to-csv writes the title and headers as is, so they have to arrive as quoted cells
 const quotedCell = (text: string) => `"${neutralizeFormula(text).replace(/"/g, '""')}"`;
 
 export interface CsvPreview {
@@ -64,7 +63,6 @@ export class CsvService {
       });
   }
 
-  // export-to-csv takes its header from the first row, which a sort can swap for one with other fields
   private download(data: any[], columns: string[], csvOptions) {
     const title = csvOptions.title?.split(/\r?\n/).map(quotedCell).join('\r\n');
     const rows = data.map(row => Object.fromEntries(
@@ -227,7 +225,6 @@ export class CsvService {
   }
 
   loadCsvAttachment(docId: string, attachmentId: string, domain?: string): Observable<CsvPreview> {
-    // papaparse is only needed when previewing a CSV resource, so load it in its own chunk on demand
     return forkJoin([
       this.couchService.get(
         `resources/${couchAttachmentPath(docId, attachmentId)}`,
