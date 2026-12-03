@@ -57,7 +57,6 @@ import {
     }, { withCredentials: true });
   }
 
-  // One socket per turn, so no idle socket is left for a proxy timeout or a gateway restart to close
   streamPrompt(data: object): Observable<ChatStreamMessage> {
     return new Observable<ChatStreamMessage>((subscriber) => {
       const socket = new WebSocket(this.baseUrl.replace(/^http/, 'ws'));
