@@ -5,7 +5,7 @@ import { map } from 'rxjs/operators';
 
 import { environment } from '../../../environments/environment';
 import {
-  AIServiceStatus, AIProvider, ChatStreamMessage, Conversation, ConversationChange, ProviderDiscovery, ProviderName
+  AIServiceStatus, AIProvider, ChatShare, ChatStreamMessage, Conversation, ConversationChange, ProviderDiscovery, ProviderName, SharedChat
 } from '../../chat/chat.model';
 
 @Injectable({
@@ -87,6 +87,24 @@ import {
 
   updateConversation(id: string, change: ConversationChange): Observable<Conversation> {
     return this.httpClient.patch<Conversation>(`${this.conversationsUrl}/${id}`, change, { withCredentials: true });
+  }
+
+  shareConversation(id: string, share: { audience: 'community' } | { audience: 'team', teamId: string }, live: boolean) {
+    return this.httpClient.post<ChatShare>(`${this.conversationsUrl}/${id}/shares`, { ...share, live }, { withCredentials: true });
+  }
+
+  stopSharing(shareId: string) {
+    return this.httpClient.delete<void>(`${this.baseUrl}/shares/${encodeURIComponent(shareId)}`, { withCredentials: true });
+  }
+
+  getSharedChat(shareId: string): Observable<SharedChat> {
+    return this.httpClient.get<SharedChat>(`${this.baseUrl}/shares/${encodeURIComponent(shareId)}`, { withCredentials: true });
+  }
+
+  sharePreviews(shareIds: string[]): Observable<Record<string, SharedChat>> {
+    return this.httpClient.get<Record<string, SharedChat>>(
+      `${this.baseUrl}/shares`, { params: { ids: shareIds.join(',') }, withCredentials: true }
+    );
   }
 
   sendNewChatAddedSignal() {
