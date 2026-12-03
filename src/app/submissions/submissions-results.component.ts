@@ -14,6 +14,7 @@ interface QuestionChart {
   labels: string[];
   datasets: ChartDataset[];
   options: ChartOptions;
+  answered: number;
   isMultiSelect: boolean;
 }
 
@@ -42,7 +43,7 @@ export class SubmissionsResultsComponent implements OnChanges {
 
   private questionChart(question): QuestionChart {
     const isMultiSelect = question.type === 'selectMultiple';
-    const { labels, data, chartType } = this.submissionsService.aggregateQuestionResponses(
+    const { labels, data, chartType, totalResponses } = this.submissionsService.aggregateQuestionResponses(
       question, this.submissions, isMultiSelect ? 'percent' : 'count'
     );
     const isBar = chartType === 'bar';
@@ -53,6 +54,7 @@ export class SubmissionsResultsComponent implements OnChanges {
       labels,
       datasets: [ { data, backgroundColor: chartColors(labels.length) } ],
       options: isBar ? this.barOptions(question.type === 'ratingScale', isMultiSelect) : {},
+      answered: totalResponses,
       isMultiSelect
     };
   }

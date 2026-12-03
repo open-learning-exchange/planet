@@ -17,6 +17,7 @@
           [datasets]="questionChart.datasets"
           [options]="questionChart.options">
         </planet-chart>
+        <p class="submissions-results-note" i18n>Answered by {{questionChart.answered}} of {{submissions.length}}</p>
         @if (questionChart.isMultiSelect) {
           <p class="submissions-results-note" i18n>Respondents could pick more than one option, so the percentages can add up to more than 100%.</p>
         }
