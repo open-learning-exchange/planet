@@ -48,7 +48,6 @@ const read = async (): Promise<Configuration> => {
   }
 };
 
-// Read until the planet's configuration is found, then keep it until the gateway restarts or a reload replaces it
 export const getConfiguration = async (): Promise<Configuration> => {
   if (snapshot) {
     return snapshot;
