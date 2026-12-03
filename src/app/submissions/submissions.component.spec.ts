@@ -2,6 +2,8 @@ import { vi } from 'vitest';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { convertToParamMap } from '@angular/router';
 
+import { findDocuments } from '@shared/database/mango-queries';
+
 import { SubmissionsComponent } from './submissions.component';
 
 describe('SubmissionsComponent', () => {
@@ -29,12 +31,14 @@ describe('SubmissionsComponent', () => {
   it('shows no chip for the default status, and clearing restores the defaults', () => {
     const component = createComponent();
     component.onFilterChange('survey', 'type');
+    component.applyFilter('learner name');
 
     component.resetFilter();
 
     expect(component.filter.type).toBe('exam');
     expect(component.filter.status).toBe('requires grading');
     expect(component.activeFilters).toEqual([]);
+    expect(component.searchValue).toBe('');
   });
 
   it('narrows survey responses to the submitted dates, end day included, and to one team', () => {
@@ -109,5 +113,41 @@ describe('SubmissionsComponent', () => {
 
     component.submissionAction({ _id: 'response-1', type: 'survey', status: 'complete' });
     expect(router.navigate).toHaveBeenLastCalledWith(expect.any(Array), expect.objectContaining({ queryParamsHandling: 'preserve' }));
+  });
+
+  it('shows a team only its own survey\'s answers, with no team column, picker or url team filter', () => {
+    const params = { surveyId: 'copy-1', teamId: 'team-a' };
+    const submissionsUpdated$ = new Subject<any[]>();
+    const courses$ = new Subject<any[]>();
+    const updateSubmissions = vi.fn();
+    const findAll = vi.fn(() => new Subject());
+    const component = new SubmissionsComponent(
+      {} as any,
+      {
+        snapshot: { paramMap: { get: (key: string) => params[key] ?? null }, data: {} },
+        queryParamMap: new BehaviorSubject(convertToParamMap({ team: 'team-b' }))
+      } as any,
+      { submissionsUpdated$, updateSubmissions, submissionName: () => 'Collector' } as any,
+      {} as any,
+      { requestCourses: vi.fn(), coursesListener$: () => courses$ } as any,
+      { configuration: {} } as any,
+      { start: vi.fn(), stop: vi.fn() } as any,
+      { get: () => new Subject(), findAll } as any,
+      {} as any
+    );
+    component.ngOnInit();
+    submissionsUpdated$.next([
+      { _id: 'answer', type: 'survey', status: 'complete', user: { name: 'collector' }, parent: { _id: 'copy-1', name: 'Survey' },
+        team: { _id: 'team-a', name: 'Team A' }, lastUpdateTime: 1 }
+    ]);
+    courses$.next([]);
+
+    expect(updateSubmissions).toHaveBeenCalledWith(
+      { query: findDocuments({ 'parent._id': 'copy-1', type: 'survey', status: 'complete' }) }
+    );
+    expect(findAll).not.toHaveBeenCalled();
+    expect(component.displayedColumns).not.toContain('team');
+    expect(component.teamNames.size).toBe(0);
+    expect(component.surveyFilter.teamId).toBe('');
   });
 });
