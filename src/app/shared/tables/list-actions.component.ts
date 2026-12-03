@@ -16,8 +16,6 @@ import { DeviceInfoService } from '@shared/ui/device-info.service';
 export class ListActionsComponent {
 
   readonly selected = input(0);
-  // Without a menu, the actions stay in the bar while rows are selected. The page declares the menu so it can
-  // register its own mat-menu-items, which is what gives the menu its keyboard navigation
   readonly menu = input<MatMenuPanel>();
   readonly clearSelection = output<void>();
   @ContentChild('listActions') actionsTemplate: TemplateRef<unknown>;
