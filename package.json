@@ -1,9 +1,9 @@
 {
   "name": "planet",
   "license": "AGPL-3.0",
-  "version": "0.26.37",
+  "version": "0.26.44",
   "myplanet": {
-    "latest": "v0.80.0",
+    "latest": "v0.80.25",
     "min": "v0.79.0"
   },
   "scripts": {
@@ -52,7 +52,7 @@
     "easymde": "2.21.0",
     "events": "^3.3.0",
     "export-to-csv": "^0.2.1",
-    "html-to-pdfmake": "^1.2.0",
+    "html-to-pdfmake": "^2.6.0",
     "jszip": "^3.2.2",
     "markdown-it": "14.3.3",
     "markdown-it-emoji": "3.1.0",
