@@ -65,14 +65,14 @@
             <mat-card-content>
               <h3 class="mat-subtitle-1" i18n>Balance over time</h3>
               <planet-chart chartId="finance-balance" type="line" ariaLabel="Balance over time" i18n-ariaLabel
-                [labels]="balanceChart.labels" [datasets]="balanceChart.datasets"></planet-chart>
+                [labels]="balanceChart.labels" [datasets]="balanceChart.datasets" [options]="chartOptions"></planet-chart>
             </mat-card-content>
           </mat-card>
           <mat-card>
             <mat-card-content>
               <h3 class="mat-subtitle-1" i18n>Credit and debit by month</h3>
               <planet-chart chartId="finance-monthly" ariaLabel="Credit and debit by month" i18n-ariaLabel
-                [labels]="monthlyChart.labels" [datasets]="monthlyChart.datasets"></planet-chart>
+                [labels]="monthlyChart.labels" [datasets]="monthlyChart.datasets" [options]="chartOptions"></planet-chart>
             </mat-card-content>
           </mat-card>
         </div>
