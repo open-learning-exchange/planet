@@ -93,7 +93,6 @@
         }
       </ng-template>
     </planet-list-actions>
-    <!-- Desktop opens this from Manager Actions. Tablets and phones open it from the selection bar's ⋮, so it starts with the toolbar's actions there -->
     <mat-menu #actionsMenu="matMenu" class="list-actions-menu">
       @if (isAuthorized && !parent) {
         @if (isTabletOrSmaller()) {
