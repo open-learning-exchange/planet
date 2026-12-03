@@ -6,7 +6,7 @@
     @if (statusFailed) {
       <p class="hint" i18n>The keys could not be loaded, so they can't be changed right now.</p>
     } @else if (!status) {
-      <p class="hint" i18n>Loading keys...</p>
+      <planet-loading-spinner text="Loading keys..." i18n-text></planet-loading-spinner>
     } @else {
       <mat-list>
         @for (name of names; track name) {
