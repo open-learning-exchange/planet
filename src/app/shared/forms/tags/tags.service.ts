@@ -14,7 +14,6 @@ const collectionsDelimiter = '_,_';
 export const routeCollections = (route: ActivatedRoute): string[] =>
   route.snapshot.paramMap.get('collections')?.split(collectionsDelimiter) ?? [];
 
-// Keeps the picked collections in the list's URL, so they are still picked after leaving the list and coming back
 export const rerouteCollections = (router: Router, tags: string[]) => {
   const collections = tags.join(collectionsDelimiter);
   const [ url, ...params ] = router.url.split(';');
