@@ -7,6 +7,7 @@ import { NgClass, NgTemplateOutlet, TitleCasePipe, DatePipe } from '@angular/com
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconAnchor, MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
+import { MatMenu, MatMenuItem } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 
@@ -21,6 +22,8 @@ import { filterSpecificFields } from '@shared/tables/table.helpers';
 import { findDocuments } from '@shared/database/mango-queries';
 import { StateService } from '@shared/state.service';
 import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.component';
+import { DeviceInfoService } from '@shared/ui/device-info.service';
+import { ViewActionsComponent } from '@shared/ui/view-actions.component';
 
 import { MeetupAuthorizationContext, MeetupService } from '../meetups.service';
 import { UsersProfileDialogService } from '../../users/users-profile/users-profile-dialog.service';
@@ -45,7 +48,10 @@ import { assigneeKey, assigneeName as assigneeNameImport, effectiveAssignees as 
     MatDialogActions,
     MatDialogClose,
     TitleCasePipe,
-    DatePipe
+    DatePipe,
+    MatMenu,
+    MatMenuItem,
+    ViewActionsComponent
   ]
 })
 
@@ -73,6 +79,7 @@ export class MeetupsViewComponent implements OnInit, OnDestroy {
   dateNow: any;
   effectiveAssignees = effectiveAssigneesImport;
   assigneeName = assigneeNameImport;
+  readonly isMobile = this.deviceInfoService.isMobile;
 
   constructor(
     public dialog: MatDialog,
@@ -88,7 +95,8 @@ export class MeetupsViewComponent implements OnInit, OnDestroy {
     private dialogsListService: DialogsListService,
     private stateService: StateService,
     private dialogGuard: DialogGuardService,
-    private dialogsLoadingService: DialogsLoadingService
+    private dialogsLoadingService: DialogsLoadingService,
+    private deviceInfoService: DeviceInfoService
   ) {
     this.couchService.currentTime().subscribe((date) => this.dateNow = date);
   }
@@ -213,6 +221,8 @@ export class MeetupsViewComponent implements OnInit, OnDestroy {
   routeToEdit() {
     if (this.isDialog) {
       this.switchView.emit('add');
+    } else {
+      this.router.navigate([ '/meetups/update', this.meetupDetail._id ]);
     }
   }
 
