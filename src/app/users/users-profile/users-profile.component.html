@@ -9,7 +9,7 @@
 
 <div class="space-container">
   <mat-toolbar class="font-size-1" [class.primary-color]="!isDialog" [class.dialog-toolbar]="isDialog">
-    <span>{{(userDetail.name || urlName) | truncateText:40}}</span>
+    <span class="ellipsis-title">{{(userDetail.name || urlName) | truncateText:40}}</span>
     @if (profileGenderIcon) {
       <mat-icon class="margin-lr-5" [svgIcon]="profileGenderIcon"></mat-icon>
     }
