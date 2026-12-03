@@ -1,5 +1,5 @@
 @if (!survey) {
-  <p class="submissions-results-note" i18n>Loading charts...</p>
+  <planet-loading-spinner text="Loading charts..." i18n-text></planet-loading-spinner>
 } @else if (questionCharts.length === 0) {
   <p class="submissions-results-note" i18n>This survey has no choice or rating scale questions to chart.</p>
 } @else {
