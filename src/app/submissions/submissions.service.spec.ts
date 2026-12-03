@@ -379,4 +379,20 @@ describe('SubmissionsService survey exports', () => {
     expect(byResponses).toMatchObject({ responseCounts: [ 1, 2 ], totalResponses: 2, data: [ 50, 100 ] });
     expect(bySelections).toMatchObject({ totalSelections: 3, data: [ 33.3, 66.7 ] });
   });
+
+  it('gives percentages of the responses that answered the question', () => {
+    const question = { index: 1, type: 'selectMultiple', choices: [ { id: 'a', text: 'Red' }, { id: 'b', text: 'Blue' } ] };
+    const submissions = [
+      { answers: [ { value: 'x' }, { value: [ { id: 'a', text: 'Red' } ] } ] },
+      { answers: [ { value: 'x' }, { value: [ { id: 'a', text: 'Red' } ] } ] },
+      { answers: [ { value: 'x' }, { value: [] } ] },
+      { answers: [ { value: 'x' } ] },
+      { answers: [ { value: 'x' }, { value: [ { id: 'other', text: 'Pink', isOther: true } ] } ] }
+    ];
+
+    const { totalResponses, data } = service.aggregateQuestionResponses(question, submissions, 'percent');
+
+    expect(totalResponses).toBe(3);
+    expect(data).toEqual([ 66.7, 0 ]);
+  });
 });
