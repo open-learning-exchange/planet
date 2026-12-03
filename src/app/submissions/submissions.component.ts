@@ -8,7 +8,7 @@ import {
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntil } from 'rxjs/operators';
 import { Subject, Subscription, zip } from 'rxjs';
-import { NgTemplateOutlet, NgClass, DatePipe, KeyValuePipe } from '@angular/common';
+import { NgClass, DatePipe, KeyValuePipe } from '@angular/common';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconButton, MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -16,10 +16,8 @@ import { MatFormField, MatLabel, MatSuffix } from '@angular/material/form-field'
 import { MatSelect } from '@angular/material/select';
 import { MatOption } from '@angular/material/autocomplete';
 import { MatButtonToggleGroup, MatButtonToggle } from '@angular/material/button-toggle';
-import { MatInput } from '@angular/material/input';
 import { MatChipSet, MatChip } from '@angular/material/chips';
 import { FormsModule } from '@angular/forms';
-import { MatTooltip } from '@angular/material/tooltip';
 import { MatDateRangeInput, MatStartDate, MatEndDate, MatDatepickerToggle, MatDateRangePicker } from '@angular/material/datepicker';
 
 import { composeFilterFunctions, filterDropdowns, dropdownsFill, filterSpecificFieldsHybrid } from '@shared/tables/table.helpers';
@@ -33,6 +31,7 @@ import { ListToolbarComponent, ActiveFilter } from '@shared/tables/list-toolbar.
 import { ListActionsComponent } from '@shared/tables/list-actions.component';
 import { PlanetFilteredAmountComponent } from '@shared/tables/planet-filtered-amount.component';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
+import { SearchFieldComponent } from '@shared/search/search-field.component';
 
 import { SubmissionsService, submissionTeamId } from './submissions.service';
 import { SubmissionsResultsComponent } from './submissions-results.component';
@@ -63,7 +62,6 @@ const surveyResultsColumns = [ 'name', 'team', 'docSource', 'status', 'user', 'l
     MatIconButton,
     MatButton,
     MatIcon,
-    NgTemplateOutlet,
     MatFormField,
     MatLabel,
     MatSuffix,
@@ -71,9 +69,6 @@ const surveyResultsColumns = [ 'name', 'team', 'docSource', 'status', 'user', 'l
     MatOption,
     MatButtonToggleGroup,
     MatButtonToggle,
-    MatInput,
-    FormsModule,
-    MatTooltip,
     NgClass,
     MatTable,
     MatSort,
@@ -94,12 +89,14 @@ const surveyResultsColumns = [ 'name', 'team', 'docSource', 'status', 'user', 'l
     MatPaginator,
     DatePipe,
     KeyValuePipe,
+    FormsModule,
     MatDateRangeInput,
     MatStartDate,
     MatEndDate,
     MatDatepickerToggle,
     MatDateRangePicker,
-    SubmissionsResultsComponent
+    SubmissionsResultsComponent,
+    SearchFieldComponent
   ]
 })
 export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy {
@@ -331,6 +328,7 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
 
   resetFilter() {
     this.surveyFilter = { from: null, to: null, teamId: '' };
+    this.applyFilter('');
     this.onFilterChange(this.defaultType, 'type');
   }
 

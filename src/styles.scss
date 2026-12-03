@@ -80,18 +80,7 @@ body {
   }
 
   .toolbar-search {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0.5rem;
     width: min(100%, 26rem);
-    min-width: 0;
-
-    > .mat-mdc-form-field {
-      align-self: center;
-      min-width: 0;
-      padding-top: 0;
-    }
   }
 
   .font-size-1 {
@@ -946,8 +935,7 @@ body {
 
   mat-toolbar:first-child > mat-form-field,
   mat-toolbar:first-child > planet-courses-progress-planet-selector,
-  .mat-toolbar form .mat-mdc-form-field,
-  .input-icon {
+  .mat-toolbar form .mat-mdc-form-field {
     &.mat-form-field-type-no-underline {
       margin-top: inherit;
     }
@@ -1200,6 +1188,25 @@ body {
     text-overflow: ellipsis;
     & + button{
       min-width: auto;
+    }
+  }
+
+  @media (max-width: v.$screen-md) {
+    .mat-toolbar.primary-color,
+    .mat-toolbar-row.primary-color {
+      > .ellipsis-title {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        line-height: 1.25;
+        padding-inline-end: 8px;
+      }
+
+      > .mat-mdc-button-base {
+        flex-shrink: 0;
+      }
     }
   }
 

@@ -30,12 +30,14 @@ describe('SubmissionsComponent', () => {
   it('shows no chip for the default status, and clearing restores the defaults', () => {
     const component = createComponent();
     component.onFilterChange('survey', 'type');
+    component.applyFilter('learner name');
 
     component.resetFilter();
 
     expect(component.filter.type).toBe('exam');
     expect(component.filter.status).toBe('requires grading');
     expect(component.activeFilters).toEqual([]);
+    expect(component.searchValue).toBe('');
   });
 
   it('narrows survey responses to the submitted dates, end day included, and to one team', () => {

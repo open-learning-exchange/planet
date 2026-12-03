@@ -10,6 +10,7 @@ import { MatList, MatListItem, MatListItemTitle } from '@angular/material/list';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 
+import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { DialogsPromptComponent } from '@shared/dialogs/dialogs-prompt.component';
 
@@ -21,7 +22,7 @@ import { ConfigurationService, KeyService } from '../../configuration/configurat
   styleUrls: [ './manager-settings.shared.scss' ],
   imports: [
     ReactiveFormsModule, MatButton, MatCard, MatCardHeader, MatCardTitle, MatCardContent,
-    MatList, MatListItem, MatListItemTitle, MatFormField, MatLabel, MatInput
+    MatList, MatListItem, MatListItemTitle, MatFormField, MatLabel, MatInput, PlanetLoadingSpinnerComponent
   ]
 })
 export class ManagerKeysComponent implements OnInit {

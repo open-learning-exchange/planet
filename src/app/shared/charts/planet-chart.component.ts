@@ -4,6 +4,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import type { Chart, ChartConfiguration, ChartDataset, ChartOptions } from 'chart.js';
 
+import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { formatDate, styleVariables } from '@shared/utils';
 import { loadChart, RegisterableKey } from './chart.utils';
@@ -20,7 +21,7 @@ const registerablesByType: Record<PlanetChartType, RegisterableKey[]> = {
   selector: 'planet-chart',
   templateUrl: './planet-chart.component.html',
   styleUrls: [ './planet-chart.component.scss' ],
-  imports: [ MatIconButton, MatIcon, MatTooltip ]
+  imports: [ MatIconButton, MatIcon, MatTooltip, PlanetLoadingSpinnerComponent ]
 })
 export class PlanetChartComponent implements OnChanges, OnDestroy {
 
