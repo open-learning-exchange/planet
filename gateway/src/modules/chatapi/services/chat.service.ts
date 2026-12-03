@@ -5,7 +5,7 @@ import { SessionInfo } from '../../../middleware/auth';
 import { HttpError } from '../../../middleware/errors';
 import { getConfiguration } from '../../../services/config.service';
 import { isPlainDocId, isUserConversationOwner } from '../utils/db.utils';
-import { aiChat } from '../utils/chat.utils';
+import { aiChat } from '../utils/chat-helpers.utils';
 import { AIProvider, ChatItem, ChatMessage } from '../models/chat.model';
 import { DbDoc } from '../models/db-doc.model';
 import { ProviderClient, providerClient } from '../providers/clients';
@@ -22,7 +22,7 @@ async function checkTurn(content: unknown, aiProvider?: AIProvider): Promise<Pro
   if (!content || typeof content !== 'string') {
     throw new HttpError(400, '"data.content" must be a non-empty string');
   }
-  return providerClient(aiProvider || { 'name': 'openai' });
+  return providerClient(aiProvider);
 }
 
 async function openConversation(id: string, session: SessionInfo): Promise<DbDoc> {
@@ -86,7 +86,7 @@ export async function chat(data: any, session: SessionInfo, stream?: boolean, ca
   const context = data.context ?? stored?.context;
   const messages: ChatMessage[] = [ ...historyMessages(stored?.conversations || []), { 'role': 'user', content } ];
 
-  const completionText = await aiChat(messages, provider, promptProfiles.general_chat, context, stream, callback);
+  const completionText = await aiChat(messages, provider, promptProfiles.general_chat, context, stream ? callback : undefined);
 
   const turn: ChatItem = { 'id': Date.now().toString(), 'query': content, 'response': completionText };
   const change = { 'aiProvider': provider.name, 'context': data.context };
