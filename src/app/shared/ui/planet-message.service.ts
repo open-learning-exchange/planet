@@ -24,4 +24,9 @@ export class PlanetMessageService {
     });
   }
 
+  showReload() {
+    this.snackBar.open($localize`Part of Planet could not be downloaded`, $localize`Reload`)
+      .onAction().subscribe(() => location.reload());
+  }
+
 }

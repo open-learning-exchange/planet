@@ -75,7 +75,7 @@ export class CoursesStepViewComponent implements OnInit, OnDestroy {
   parent = false;
   canManage = false;
   countActivity = true;
-  isGridView = true;
+  isGridView = !this.deviceInfoService.isMobile();
   showChat = false;
   hasAIProvider = false;
   isLoading = true;
@@ -310,6 +310,7 @@ export class CoursesStepViewComponent implements OnInit, OnDestroy {
 
   openReviewDialog() {
     this.dialog.open(CoursesStepAttemptsDialogComponent, {
+      width: '600px',
       minWidth: '500px',
       maxWidth: '90vw',
       maxHeight: '90vh',

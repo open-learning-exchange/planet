@@ -1,4 +1,4 @@
-import { Express } from 'express';
+import { Router } from 'express';
 import WebSocket from 'ws';
 
 import { requireManager, SessionInfo } from '../../middleware/auth';
@@ -23,8 +23,8 @@ const shareAudience = ({ audience, teamId }: any = {}): ShareAudience | undefine
   return audience === 'team' && isPlainDocId(teamId) ? { 'type': 'team', teamId } : undefined;
 };
 
-export function registerChatApiRoutes(app: Express) {
-  app.post('/', async (req: any, res: any, next: any) => {
+export function registerChatApiRoutes(app: Router) {
+  app.post('/chat', async (req: any, res: any, next: any) => {
     const { data, save } = req.body;
 
     if (!isValidData(data)) {
@@ -50,7 +50,7 @@ export function registerChatApiRoutes(app: Express) {
     }
   });
 
-  app.get('/checkproviders', (req: any, res: any, next: any) => {
+  app.get('/chat/providers', (req: any, res: any, next: any) => {
     void req;
     listProviders().then((providers) => res.status(200).json({ providers })).catch(next);
   });

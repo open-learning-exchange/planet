@@ -1,0 +1,12 @@
+<h1 mat-dialog-title>{{ data.title }}</h1>
+<mat-dialog-content>
+  <span i18n>
+    {data.rows.length, plural, =1 {1 row} other {{{ data.rows.length }} rows}} ×
+    {data.columns.length, plural, =1 {1 column} other {{{ data.columns.length }} columns}}
+  </span>
+  <planet-csv-table [columns]="data.columns" [rows]="data.rows" [sortable]="data.sortable"></planet-csv-table>
+</mat-dialog-content>
+<mat-dialog-actions>
+  <button mat-button mat-dialog-close i18n>Cancel</button>
+  <button mat-raised-button color="primary" cdkFocusInitial (click)="download()" i18n>Download</button>
+</mat-dialog-actions>

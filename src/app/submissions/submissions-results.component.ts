@@ -4,6 +4,7 @@ import type { ChartDataset, ChartOptions } from 'chart.js';
 import { chartColors } from '@shared/charts/chart.utils';
 import { PlanetChartComponent, PlanetChartType } from '@shared/charts/planet-chart.component';
 import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.component';
+import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
 
 import { SubmissionsService } from './submissions.service';
 
@@ -14,6 +15,7 @@ interface QuestionChart {
   labels: string[];
   datasets: ChartDataset[];
   options: ChartOptions;
+  answered: number;
   isMultiSelect: boolean;
 }
 
@@ -23,7 +25,7 @@ const chartableTypes = [ 'select', 'selectMultiple', 'ratingScale' ];
   selector: 'planet-submissions-results',
   templateUrl: './submissions-results.component.html',
   styleUrls: [ './submissions-results.component.scss' ],
-  imports: [ PlanetChartComponent, PlanetMarkdownComponent ]
+  imports: [ PlanetChartComponent, PlanetMarkdownComponent, PlanetLoadingSpinnerComponent ]
 })
 export class SubmissionsResultsComponent implements OnChanges {
 
@@ -42,7 +44,7 @@ export class SubmissionsResultsComponent implements OnChanges {
 
   private questionChart(question): QuestionChart {
     const isMultiSelect = question.type === 'selectMultiple';
-    const { labels, data, chartType } = this.submissionsService.aggregateQuestionResponses(
+    const { labels, data, chartType, totalResponses } = this.submissionsService.aggregateQuestionResponses(
       question, this.submissions, isMultiSelect ? 'percent' : 'count'
     );
     const isBar = chartType === 'bar';
@@ -53,6 +55,7 @@ export class SubmissionsResultsComponent implements OnChanges {
       labels,
       datasets: [ { data, backgroundColor: chartColors(labels.length) } ],
       options: isBar ? this.barOptions(question.type === 'ratingScale', isMultiSelect) : {},
+      answered: totalResponses,
       isMultiSelect
     };
   }
@@ -66,7 +69,7 @@ export class SubmissionsResultsComponent implements OnChanges {
           beginAtZero: true,
           max: isPercent ? 100 : undefined,
           ticks: { precision: 0 },
-          title: { display: true, text: isRatingScale ? $localize`Number of responses` : $localize`% of responders` }
+          title: { display: true, text: isRatingScale ? $localize`Number of responses` : $localize`% of responses` }
         }
       }
     };

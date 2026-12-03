@@ -4,6 +4,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import type { Chart, ChartConfiguration, ChartDataset, ChartOptions } from 'chart.js';
 
+import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { formatDate, styleVariables } from '@shared/utils';
 import { loadChart, RegisterableKey } from './chart.utils';
@@ -20,7 +21,7 @@ const registerablesByType: Record<PlanetChartType, RegisterableKey[]> = {
   selector: 'planet-chart',
   templateUrl: './planet-chart.component.html',
   styleUrls: [ './planet-chart.component.scss' ],
-  imports: [ MatIconButton, MatIcon, MatTooltip ]
+  imports: [ MatIconButton, MatIcon, MatTooltip, PlanetLoadingSpinnerComponent ]
 })
 export class PlanetChartComponent implements OnChanges, OnDestroy {
 
@@ -84,11 +85,16 @@ export class PlanetChartComponent implements OnChanges, OnDestroy {
       return;
     }
     const types = new Set([ this.type, ...this.datasets.map(dataset => dataset.type as PlanetChartType).filter(type => type) ]);
-    const { Chart: ChartJs } = await loadChart([ 'Legend', 'Tooltip', ...[ ...types ].flatMap(type => registerablesByType[type]) ]);
+    const chartJs = await loadChart([ 'Legend', 'Tooltip', ...[ ...types ].flatMap(type => registerablesByType[type]) ])
+      .catch(error => {
+        console.error(error);
+        this.planetMessageService.showReload();
+      });
     // The canvas can be replaced while Chart.js loads, and the render for the new one draws it
-    if (canvas !== this.canvasElement) {
+    if (!chartJs || canvas !== this.canvasElement) {
       return;
     }
+    const { Chart: ChartJs } = chartJs;
     const data = { labels: this.labels, datasets: this.datasets };
     if (this.chart?.canvas === canvas && (this.chart.config as ChartConfiguration).type === this.type) {
       this.chart.data = data;

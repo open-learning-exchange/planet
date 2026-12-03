@@ -37,8 +37,7 @@ planet-list-toolbar {
   }
 
   .list-toolbar-search {
-    .toolbar-search,
-    .mat-mdc-form-field {
+    planet-search-field {
       flex: 1 1 auto;
       width: auto;
       min-width: 0;
@@ -72,6 +71,12 @@ planet-list-toolbar {
 
 .mat-mdc-option.list-filters-sub-option {
   padding-inline-start: 2.5rem;
+}
+
+// A long collection name stays on one line with its count visible, as in the Collections dialog
+.list-filters-collections .mat-mdc-option .mdc-list-item__primary-text {
+  display: flex;
+  min-width: 0;
 }
 
 .list-filters-sheet .mat-bottom-sheet-container {

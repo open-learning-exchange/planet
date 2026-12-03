@@ -5,6 +5,7 @@ import { BehaviorSubject, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AiChatService } from '@shared/ai/ai-chat.service';
+import { baseContextPrompt } from '@shared/ai/ai-prompts.constants';
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { StateService } from '@shared/state.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
@@ -18,13 +19,14 @@ describe('ManagerAIServicesComponent', () => {
     { name: 'openai', label: 'OpenAI', configured: true },
     { name: 'deepseek', label: 'DeepSeek', configured: false }
   ];
-  const configurationService = { getKeyStatus: vi.fn(), patchLocalConfiguration: vi.fn() };
+  const configurationService = { getKeyStatus: vi.fn(), patchLocalConfiguration: vi.fn(), reloadGatewayConfiguration: vi.fn() };
   const aiChatService = { providerDiscovery$: new BehaviorSubject<ProviderDiscovery>({ state: 'loading' }), refreshAIProviders: vi.fn() };
   let fixture: ComponentFixture<ManagerAIServicesComponent>;
 
   const createComponent = (configuration: object) => {
     configurationService.getKeyStatus.mockReturnValue(of({ ai: { openai: true, deepseek: false } }));
     configurationService.patchLocalConfiguration.mockReturnValue(of({}));
+    configurationService.reloadGatewayConfiguration.mockReturnValue(of(null));
     aiChatService.providerDiscovery$.next({ state: 'loaded', providers });
     TestBed.configureTestingModule({
       imports: [ ManagerAIServicesComponent ],
@@ -70,6 +72,40 @@ describe('ManagerAIServicesComponent', () => {
       models: { openai: 'gpt-4o', retired: 'old-model', deepseek: 'deepseek-chat' }
     }));
     expect(configuration.models).toEqual({ openai: 'gpt-4o', retired: 'old-model' });
+  });
+
+  it('refreshes the providers once the gateway has reloaded the saved configuration', () => {
+    const component = createComponent({ _id: 'configuration' });
+
+    component.saveConfig();
+
+    expect(configurationService.reloadGatewayConfiguration).toHaveBeenCalledTimes(1);
+    expect(aiChatService.refreshAIProviders).toHaveBeenCalledTimes(2);
+    expect(TestBed.inject(PlanetMessageService).showMessage).toHaveBeenCalled();
+  });
+
+  it('keeps a save the gateway could not reload, and says it applies at the next restart', () => {
+    const component = createComponent({ _id: 'configuration' });
+    configurationService.reloadGatewayConfiguration.mockReturnValue(throwError(() => new Error('Unauthorized')));
+
+    component.saveConfig();
+
+    expect(aiChatService.refreshAIProviders).toHaveBeenCalledTimes(1);
+    expect(TestBed.inject(PlanetMessageService).showAlert).toHaveBeenCalledWith(expect.stringContaining('next restart'));
+    expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith([ '/manager' ]);
+  });
+
+  it('saves the chat prompt trimmed, and a blank one as the default prompt', () => {
+    const component = createComponent({ _id: 'configuration', promptProfiles: { general_chat: 'Old prompt' } });
+    const savedPrompt = () => configurationService.patchLocalConfiguration.mock.lastCall[0].promptProfiles.general_chat;
+
+    component.configForm.controls.generalChatPrompt.setValue('  Our prompt \n');
+    component.saveConfig();
+    expect(savedPrompt()).toEqual('Our prompt');
+
+    component.configForm.controls.generalChatPrompt.setValue('   ');
+    component.saveConfig();
+    expect(savedPrompt()).toEqual(baseContextPrompt.trim());
   });
 
   it('shows a failed list, and Try again reloads the providers and the failed keys', () => {

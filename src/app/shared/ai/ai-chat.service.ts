@@ -5,19 +5,15 @@ import { map } from 'rxjs/operators';
 
 import { environment } from '../../../environments/environment';
 import {
-  AIServiceStatus, AIProvider, ChatShare, Conversation, ConversationChange, ProviderDiscovery, ProviderName, SharedChat
+  AIServiceStatus, AIProvider, ChatShare, ChatStreamMessage, Conversation, ConversationChange, ProviderDiscovery, ProviderName, SharedChat
 } from '../../chat/chat.model';
 
 @Injectable({
   providedIn: 'root'
 }) export class AiChatService {
-  private baseUrl = `${environment.chatAddress}${environment.production ? '/ml' : ''}`;
-  private chatUrl = `${environment.chatAddress}${environment.production ? '/api' : ''}/chat`;
-  private conversationsUrl = `${this.chatUrl}/conversations`;
-  private socket: WebSocket;
+  private baseUrl = `${environment.gatewayAddress}/chat`;
+  private conversationsUrl = `${this.baseUrl}/conversations`;
 
-  private chatStreamSubject: Subject<string> = new Subject<string>();
-  private errorSubject: Subject<string> = new Subject<string>();
   private newChatAdded: Subject<void> = new Subject<void>();
   private newChatSelected: Subject<void> = new Subject<void>();
   private toggleAIService = new ReplaySubject<ProviderName>(1);
@@ -39,31 +35,10 @@ import {
     this.refreshAIProviders();
   }
 
-  initializeWebSocket() {
-    if (!this.socket || this.socket.readyState === WebSocket.CLOSED) {
-      this.socket = new WebSocket(this.baseUrl.replace(/^http/, 'ws'));
-      this.socket.onerror = (error) => {
-        this.errorSubject.next('WebSocket connection error');
-      };
-      this.socket.addEventListener('message', (event) => {
-        try {
-          const message = JSON.parse(event.data);
-          if (message.type === 'error') {
-            this.errorSubject.next(message.error);
-          } else {
-            this.chatStreamSubject.next(event.data);
-          }
-        } catch (error) {
-          this.errorSubject.next('Invalid message format');
-        }
-      });
-    }
-  }
-
   refreshAIProviders() {
     this.providerDiscovery.next({ state: 'loading' });
     this.discoveryRequest?.unsubscribe();
-    this.discoveryRequest = this.httpClient.get<{ providers: AIServiceStatus[] }>(`${this.baseUrl}/checkproviders`).subscribe({
+    this.discoveryRequest = this.httpClient.get<{ providers: AIServiceStatus[] }>(`${this.baseUrl}/providers`).subscribe({
       next: ({ providers }) => this.providerDiscovery.next({ state: 'loaded', providers }),
       error: () => this.providerDiscovery.next({ state: 'failed' })
     });
@@ -76,33 +51,30 @@ import {
   }
 
   getPrompt(data: object, save: boolean): Observable<any> {
-    return this.httpClient.post(`${this.baseUrl}/`, {
+    return this.httpClient.post(this.baseUrl, {
       data,
       save,
     }, { withCredentials: true });
   }
 
-  // Subscribe to stream updates
-  getChatStream(): Observable<string> {
-    return this.chatStreamSubject.asObservable();
-  }
-
-  getErrorStream(): Observable<string> {
-    return this.errorSubject.asObservable();
-  }
-
-  // Method to send user input via WebSocket
-  sendUserInput(data: any): void {
-    if (this.socket.readyState === WebSocket.OPEN) {
-      this.socket.send(JSON.stringify(data));
-    }
-  }
-
-  // Function to close ws connection
-  closeWebSocket(): void {
-    if (this.socket && this.socket.readyState === WebSocket.OPEN) {
-      this.socket.close();
-    }
+  streamPrompt(data: object): Observable<ChatStreamMessage> {
+    return new Observable<ChatStreamMessage>((subscriber) => {
+      const socket = new WebSocket(this.baseUrl.replace(/^http/, 'ws'));
+      socket.onopen = () => socket.send(JSON.stringify(data));
+      socket.onmessage = (event) => {
+        const message: ChatStreamMessage | { type: 'error', error: string } = JSON.parse(event.data);
+        if (message.type === 'error') {
+          subscriber.error(new Error(message.error));
+          return;
+        }
+        subscriber.next(message);
+        if (message.type === 'final') {
+          subscriber.complete();
+        }
+      };
+      socket.onclose = () => subscriber.error(new Error('WebSocket connection error'));
+      return () => socket.close();
+    });
   }
 
   listConversations(): Observable<Conversation[]> {
@@ -122,16 +94,16 @@ import {
   }
 
   stopSharing(shareId: string) {
-    return this.httpClient.delete<void>(`${this.chatUrl}/shares/${encodeURIComponent(shareId)}`, { withCredentials: true });
+    return this.httpClient.delete<void>(`${this.baseUrl}/shares/${encodeURIComponent(shareId)}`, { withCredentials: true });
   }
 
   getSharedChat(shareId: string): Observable<SharedChat> {
-    return this.httpClient.get<SharedChat>(`${this.chatUrl}/shares/${encodeURIComponent(shareId)}`, { withCredentials: true });
+    return this.httpClient.get<SharedChat>(`${this.baseUrl}/shares/${encodeURIComponent(shareId)}`, { withCredentials: true });
   }
 
   sharePreviews(shareIds: string[]): Observable<Record<string, SharedChat>> {
     return this.httpClient.get<Record<string, SharedChat>>(
-      `${this.chatUrl}/shares`, { params: { ids: shareIds.join(',') }, withCredentials: true }
+      `${this.baseUrl}/shares`, { params: { ids: shareIds.join(',') }, withCredentials: true }
     );
   }
 

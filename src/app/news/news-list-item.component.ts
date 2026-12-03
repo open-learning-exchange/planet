@@ -4,7 +4,7 @@ import { Subject } from 'rxjs';
 import { finalize, map, switchMap, takeUntil } from 'rxjs/operators';
 import { MatCard, MatCardHeader, MatCardSubtitle, MatCardContent, MatCardActions } from '@angular/material/card';
 import { MatChipSet, MatChip, MatChipRemove } from '@angular/material/chips';
-import { NgClass, NgTemplateOutlet } from '@angular/common';
+import { NgClass } from '@angular/common';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { MatIconButton, MatButton, MatAnchor } from '@angular/material/button';
@@ -56,7 +56,6 @@ import {
     MatMenuTrigger,
     MatMenu,
     MatMenuContent,
-    NgTemplateOutlet,
     MatMenuItem,
     TimeAgoPipe,
     FullNamePipe,
@@ -151,14 +150,6 @@ export class NewsListItemComponent implements OnInit, OnChanges, OnDestroy {
   get canEditLabels(): boolean {
     const originPlanet = this.item.doc.createdOn || this.item.doc.messagePlanetCode || this.item.doc.user?.planetCode;
     return this.editable && originPlanet === this.planetCode && this.canModifyNews;
-  }
-
-  get repliesLabel(): string {
-    return this.hasUnreadReplies ? $localize`View replies, including unread` : $localize`View replies`;
-  }
-
-  get actionsLabel(): string {
-    return this.hasUnreadReplies ? $localize`More actions, unread replies` : $localize`More actions`;
   }
 
   get canModifyNews(): boolean {

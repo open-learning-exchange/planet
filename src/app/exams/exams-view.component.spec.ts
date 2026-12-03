@@ -177,8 +177,17 @@ describe('ExamsViewComponent', () => {
     expect(location.replaceState).toHaveBeenCalledWith(q1Url, '', history.state);
     expect(router.navigate).toHaveBeenCalledWith([
       expect.objectContaining({ questionNum: 2, submissionId: 'response-1', status: 'pending' })
-    ], { relativeTo: route });
+    ], { relativeTo: route, queryParamsHandling: 'preserve' });
     expect(location.replaceState.mock.invocationCallOrder[0]).toBeLessThan(router.navigate.mock.invocationCallOrder[0]);
+  });
+
+  it('returns to the survey results with their filter query', () => {
+    component = createComponent({ submissionId: 'response-1', status: 'complete', mode: 'view', questionNum: '2' });
+    component.mode = 'view';
+
+    component.goBack();
+
+    expect(router.navigate).toHaveBeenCalledWith([ '../', { type: 'survey' } ], { relativeTo: route, queryParamsHandling: 'preserve' });
   });
 
   it('opens the saved response when Q1 is reloaded with its submission ID', () => {

@@ -7,20 +7,11 @@
     enterprise {Enterprises}
   }</span>
   <ng-template #listSearch>
-    <div class="toolbar-search">
-      <mat-icon>search</mat-icon>
-      <mat-form-field subscriptSizing="dynamic" class="font-size-1">
-        <mat-label i18n>Type name to search...</mat-label>
-        <input matInput (keyup)="applyFilter($event.target.value)" [(ngModel)]="filter">
-        <button type="button" mat-icon-button matSuffix (click)="filter = ''; resetSearch()" [style.visibility]="filter ? 'visible' : 'hidden'" matTooltip="Clear search" i18n-matTooltip i18n-aria-label aria-label="Clear search">
-          <mat-icon>close</mat-icon>
-        </button>
-      </mat-form-field>
-    </div>
+    <planet-search-field class="toolbar-search" label="Type name to search..." i18n-label [(value)]="filter" (valueChange)="applyFilter($event)"></planet-search-field>
   </ng-template>
 </planet-list-toolbar>
 
-<div [ngClass]="{'space-container':!isDialog}">
+<div class="space-container">
   @if (!isDialog) {
     <mat-toolbar class="primary-color font-size-1">
       @if (isAuthorized) {
@@ -41,8 +32,8 @@
   </div>
   }
 
-  <div class="primary-link-hover" [ngClass]="{'view-container view-table view-full-height':!isDialog}">
-    <mat-table #table class="responsive-table card-mode" [class.min-width-table]="!isDialog" [dataSource]="teams" matSort [matSortDisableClear]="true">
+  <div class="primary-link-hover view-container view-table view-full-height">
+    <mat-table #table class="card-mode" [class.min-width-table]="!isDialog" [dataSource]="teams" matSort [matSortDisableClear]="true">
       <ng-container matColumnDef="doc.name">
         <mat-header-cell *matHeaderCellDef mat-sort-header="doc.name" i18n>Name</mat-header-cell>
         <mat-cell *matCellDef="let element" class="card-title">
