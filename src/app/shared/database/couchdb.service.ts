@@ -74,10 +74,6 @@ export class CouchService {
     return this.formatHttpReq(this.http.get(url, { ...httpOpts, responseType: 'blob' as const })) as Observable<Blob>;
   }
 
-  putAttachment(db: string, file: File | FormData, opts?: any) {
-    return this.couchDBReq('put', db, this.setOpts(opts), file);
-  }
-
   putDocumentWithFiles(db: string, doc: any, files: { [name: string]: File }) {
     const boundary = this.randomId();
     return this.currentTime().pipe(
@@ -102,7 +98,7 @@ export class CouchService {
     );
   }
 
-  private randomId() {
+  randomId() {
     return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
   }
 
