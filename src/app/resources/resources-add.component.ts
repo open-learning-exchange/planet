@@ -1,5 +1,7 @@
 import { Component, OnInit, Input, Output, EventEmitter, HostListener, ViewChild } from '@angular/core';
-import { FormControl, FormGroup, NonNullableFormBuilder, Validators, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import {
+  FormControl, FormGroup, FormGroupDirective, NonNullableFormBuilder, Validators, FormsModule, ReactiveFormsModule
+} from '@angular/forms';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { Observable, of, forkJoin, combineLatest, race, interval, from } from 'rxjs';
 import { switchMap, first, debounce, map, startWith } from 'rxjs/operators';
@@ -23,8 +25,6 @@ import { CouchService } from '@shared/database/couchdb.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { StateService } from '@shared/state.service';
 import { languages } from '@shared/language/languages';
-import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
-import { showFormErrors } from '@shared/tables/table.helpers';
 import { deepEqual, normalizedContentType, safeAttachmentName } from '@shared/utils';
 import { CanComponentDeactivate } from '@shared/unsaved-changes/unsaved-changes.guard';
 import { warningMsg } from '@shared/unsaved-changes/unsaved-changes-prompt.component';
@@ -129,12 +129,16 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
   @Input() isDialog = false;
   @Input() privateFor: any;
   @Output() afterSubmit = new EventEmitter<any>();
+  @Output() submitFailed = new EventEmitter<void>();
   attachmentMarkedForDeletion = false;
   hasUnsavedChanges = false;
   submitAttempted = false;
   sectionsExpanded = { details: true, file: false, classification: false, attribution: false };
   private initialState = '';
   @ViewChild('fileUpload') fileUpload!: FileUploadComponent;
+  @ViewChild(FormGroupDirective) formDirective!: FormGroupDirective;
+  @ViewChild(SubmitDirective) submitDirective?: SubmitDirective;
+  private readonly newResourceId = this.couchService.randomId();
 
   get detailsInvalid(): boolean {
     return this.resourceForm.controls.title.invalid ||
@@ -160,7 +164,6 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
     private route: ActivatedRoute,
     private stateService: StateService,
     private resourcesService: ResourcesService,
-    private dialogsLoadingService: DialogsLoadingService,
   ) {
     // Adds the dropdown lists to this component
     Object.assign(this, constants);
@@ -205,7 +208,7 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
         validators: CustomValidators.required,
         asyncValidators: [
           // an arrow function is for lexically binding 'this' otherwise 'this' would be undefined
-          (ac) => this.validatorService.checkUniqueResourceTitle$(ac, this.existingResource._id, this.privateFor)
+          (ac) => this.validatorService.checkUniqueResourceTitle$(ac, this.existingResource._id || this.newResourceId, this.privateFor)
         ]
       }),
       author: this.fb.control(''),
@@ -299,7 +302,7 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
       delete this.existingResource.doc._attachments;
     }
     if (!this.resourceForm.valid) {
-      this.dialogsLoadingService.stop();
+      this.submitFailed.emit();
       this.submitAttempted = true;
       if (this.detailsInvalid) {
         this.sectionsExpanded.details = true;
@@ -310,7 +313,6 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
       if (this.classificationInvalid) {
         this.sectionsExpanded.classification = true;
       }
-      showFormErrors(this.resourceForm.controls);
       return;
     }
     const fileObs: Observable<any> = this.createFileObs();
@@ -318,19 +320,25 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
       const { _id, _rev } = this.existingResource;
       // If we are removing the attachment, only keep id and rev from existing resource.  Otherwise use all props
       const existingData = this.attachmentMarkedForDeletion ? { _id, _rev } : this.existingResource.doc;
-      // Start with empty object so this.resourceForm.value does not change
-      const newResource = Object.assign({}, existingData, this.resourceForm.value, resource);
+      // Start with a new object so this.resourceForm.value does not change
+      const newResource = Object.assign({ _id: this.newResourceId }, existingData, this.resourceForm.value, resource);
       const message = (this.pageType === 'Edit' ? $localize`Edited resource: ` : $localize`Added resource: `) + newResource.title;
       const currentTags = (this.existingResource.tags || []).map(tag => tag._id);
       if (JSON.stringify(existingData) !== JSON.stringify(newResource) || !deepEqual(currentTags, this.tags.value)) {
         this.updateResource(newResource, files).subscribe(
           (resourceRes) => this.afterResourceUpdate(message, resourceRes),
-          (err) => this.planetMessageService.showAlert($localize`There was an error with this resource`)
+          () => this.saveFailed()
         );
       } else {
         this.afterResourceUpdate(message);
       }
-    });
+    }, () => this.saveFailed());
+  }
+
+  private saveFailed() {
+    this.submitDirective?.closeSpinner();
+    this.submitFailed.emit();
+    this.planetMessageService.showAlert($localize`There was an error with this resource`);
   }
 
   createFileObs() {
