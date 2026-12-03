@@ -5,7 +5,11 @@ import { MatPaginator } from '@angular/material/paginator';
 import { MatTableDataSource, MatTable, MatColumnDef, MatCellDef, MatCell, MatRowDef, MatRow, MatNoDataRow } from '@angular/material/table';
 import { MatDialog } from '@angular/material/dialog';
 import { MatToolbar } from '@angular/material/toolbar';
-import { MatButton } from '@angular/material/button';
+import { MatButton, MatIconButton } from '@angular/material/button';
+import { MatIcon } from '@angular/material/icon';
+import { MatBadge } from '@angular/material/badge';
+import { MatTooltip } from '@angular/material/tooltip';
+import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatSelect } from '@angular/material/select';
 import { DatePipe } from '@angular/common';
@@ -19,6 +23,7 @@ import { filterDropdowns } from '@shared/tables/table.helpers';
 import { ChallengesService } from '@shared/challenges/challenges.service';
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
+import { DeviceInfoService } from '@shared/ui/device-info.service';
 
 import { NotificationsService, notificationUserFilter } from './notifications.service';
 
@@ -28,6 +33,13 @@ import { NotificationsService, notificationUserFilter } from './notifications.se
   imports: [
     MatToolbar,
     MatButton,
+    MatIconButton,
+    MatIcon,
+    MatBadge,
+    MatTooltip,
+    MatMenu,
+    MatMenuItem,
+    MatMenuTrigger,
     MatFormField,
     MatLabel,
     MatSelect,
@@ -54,8 +66,9 @@ export class NotificationsComponent implements OnInit, AfterViewInit, OnDestroy 
     { value: 'read', label: $localize`Read` },
     { value: 'unread', label: $localize`Unread` }
   ];
-  filter = { status: '' };
+  filter = { status: 'all' };
   anyUnread = true;
+  readonly isMobile = this.deviceInfoService.isMobile;
 
   constructor(
     private dialog: MatDialog,
@@ -64,7 +77,8 @@ export class NotificationsComponent implements OnInit, AfterViewInit, OnDestroy 
     private userService: UserService,
     private challengesService: ChallengesService,
     private dialogsLoadingService: DialogsLoadingService,
-    private planetMessageService: PlanetMessageService
+    private planetMessageService: PlanetMessageService,
+    private deviceInfoService: DeviceInfoService
   ) {
     this.userService.notificationStateChange$.pipe(takeUntil(this.onDestroy$)).subscribe(() => {
       this.getNotifications();

@@ -21,8 +21,7 @@ export type KeyStatus = Record<string, Record<string, boolean>>;
 })
 export class ConfigurationService {
 
-  private readonly gatewayUrl = `${environment.chatAddress}${environment.production ? '/api' : ''}`;
-  private readonly keysUrl = `${this.gatewayUrl}/keys`;
+  private readonly keysUrl = `${environment.gatewayAddress}/keys`;
 
   constructor(
     private httpClient: HttpClient,
@@ -232,7 +231,7 @@ export class ConfigurationService {
   }
 
   reloadGatewayConfiguration() {
-    return this.httpClient.post(`${this.gatewayUrl}/configuration/reload`, null, { withCredentials: true });
+    return this.httpClient.post(`${environment.gatewayAddress}/configuration/reload`, null, { withCredentials: true });
   }
 
   createUser(name, details, opts?) {
