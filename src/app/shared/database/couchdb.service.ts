@@ -63,7 +63,7 @@ export class CouchService {
   }
 
   gatewayPost(url: string, data: any) {
-    return this.formatHttpReq(this.http.post(`${this.gatewayUrl}${url}`, data));
+    return this.formatHttpReq(this.http.post(`${this.gatewayUrl}${url}`, data, this.defaultOpts));
   }
 
   get(db: string, opts?: any): Observable<any> {
