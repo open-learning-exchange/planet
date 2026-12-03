@@ -70,7 +70,6 @@ export class ListToolbarComponent {
       }
     });
     destroyRef.onDestroy(() => this.closeFilters());
-    // The search row only exists after the next render, so its field gets focus from there
     afterRenderEffect(() => this.searchRow()?.nativeElement.querySelector('input')?.focus());
   }
 
