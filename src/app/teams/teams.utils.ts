@@ -39,7 +39,6 @@ export const financeChartOptions = (localeId: string, currency: { code?: string,
   return {
     scales: { y: { ticks: { callback: value => format(+value, '1.0-2') } } },
     plugins: { tooltip: { callbacks: {
-      // Chart.js joins a two-line label with a comma in the tooltip title, so the title takes the label's lines as they are
       title: ([ item ]) => item.chart.data.labels[item.dataIndex] as string | string[],
       label: ({ dataset, parsed }) => `${dataset.label}: ${format(parsed.y, digitsInfo)}`
     } } }
