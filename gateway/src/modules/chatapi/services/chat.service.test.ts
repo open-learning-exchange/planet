@@ -12,7 +12,9 @@ vi.mock('../../../config/couch.config', () => ({
   'couchBaseUrl': 'http://couchdb:5984',
   'resourceDB': {}
 }));
-vi.mock('../utils/chat-helpers.utils', () => ({ 'aiChat': mocks.aiChat }));
+vi.mock('../utils/chat-helpers.utils', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../utils/chat-helpers.utils')>(), 'aiChat': mocks.aiChat
+}));
 vi.mock('../../../services/config.service', () => ({
   'getConfiguration': async () => ({ 'promptProfiles': { 'general_chat': '' } })
 }));
