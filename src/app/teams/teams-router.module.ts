@@ -10,6 +10,10 @@ const routes: Routes = [
     path: 'view/:teamId/surveys',
     loadChildren: () => import('../surveys/surveys.module').then(m => m.SurveysModule)
   },
+  {
+    path: 'view/:teamId/surveys/:surveyId',
+    loadChildren: () => import('../submissions/submissions.module').then(m => m.SubmissionsModule)
+  },
   { path: 'users', loadChildren: () => import('../users/users.module').then(m => m.UsersModule) },
 ];
 @NgModule({

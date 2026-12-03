@@ -112,7 +112,7 @@
               </mat-panel-description>
               <planet-course-icon
                 #statusIcon
-                [icon]="isUserEnrolled && isStepLocked(stepNum) ? courseIcons.lock : (step.progress?.passed ? courseIcons.done : (step.progress ? courseIcons.rotateRight : ''))">
+                [icon]="isUserEnrolled && isStepLocked(stepNum) ? courseIcons.lock : (step.progress?.passed ? courseIcons.done : (step.requiresGrading ? courseIcons.assignmentLate : (step.progress ? courseIcons.rotateRight : '')))">
               </planet-course-icon>
             </mat-expansion-panel-header>
             <planet-markdown [imageSource]="parent ? 'parent' : 'local'" [content]="step.description" class="img-resize"></planet-markdown>

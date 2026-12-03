@@ -146,7 +146,11 @@ List pages use the two shared toolbars in `shared/tables` instead of their own `
 - Main toolbar, `planet-list-toolbar`: project the back button and title, and pass the filters and search as `#listFilters` and `#listSearch` templates. Above 1000px they sit in one row; at 1000px and below the search opens on its own row and the filters in a bottom sheet. Pass `[activeFilters]`, one chip for each filter that isn't at its default, with a `clear` that restores that default, and bind `(clearFilters)` to the page's reset.
 - Action toolbar, `planet-list-actions`: pass the actions as a `#listActions` template. It has the primary colour background. At 1000px and below it shows "N selected" once rows are ticked, with the actions in a ⋮ menu when the page passes one as `[menu]` and inline otherwise. Declare that `mat-menu` in the page with `mat-menu-item` buttons: a menu gets arrow-key navigation only for items declared inside it, so the `#listActions` buttons can't be reused there.
 
-The course, resource and team views draw their primary-colour band with `planet-view-actions` in `shared/ui`: project the title and pass `[edit]` and `[actions]` templates plus `[menu]`, the page's own `<mat-menu>`. Above 1000px both templates sit in the band; at 1000px and below the actions move into ⋮, and at 780px and below the edit controls too, so the page's menu lists its edit items only when `isMobile()`.
+Search fields, in these toolbars or anywhere else, use `planet-search-field` from `shared/search`: the search icon sits inside the field, next to its clear button. Fields inside `planet-list-toolbar` reserve no space for hints, so they stay centred in the row.
+
+The course, resource, team and meetup views and achievements draw their primary-colour band with `planet-view-actions` in `shared/ui`: project the title and pass `[edit]` and `[actions]` templates plus `[menu]`, the page's own `<mat-menu>`. Above 1000px both templates sit in the band; at 1000px and below the actions move into ⋮, and at 780px and below the edit controls too, so the page's menu lists its edit items only when `isMobile()`. Each menu item repeats its band button's condition, and a page whose menu can be empty passes `[hasMenu]` so ⋮ hides.
+
+Give a band's title the `ellipsis-title` class: at 1000px and below it wraps to two lines before it ends in "…", and the band's buttons keep their width.
 
 Other toolbars (forms and the remaining views) keep the older pattern: a white primary toolbar, then secondary toolbars with the `primary-color` class, white icons and text (`mat-icon`, `font-size-1`), and their actions in a ⋮ menu on tablets and phones.
 
@@ -167,9 +171,9 @@ Up to `$screen-md`, a `mat-table` with the `card-mode` class shows each row as a
 For consistent loading states across the application, follow these standards:
 
 - For page-level or component-level loading:
-  - Use simple text indicators with "Loading [resource]..." format
-  - Example: `<span i18n>Loading courses...</span>`
-  - Always include an `*ngIf="isLoading"` condition with an `else` template for loaded content
+  - Use `<planet-loading-spinner>` with a "Loading [resource]..." text
+  - Example: `<planet-loading-spinner text="Loading courses..." i18n-text></planet-loading-spinner>`
+  - Show it under `@if (isLoading)`, with an `@else` block for the loaded content
 
 - For action-based loading (form submissions, data operations):
   - Use `DialogsLoadingService` to show a loading wheel
@@ -210,6 +214,9 @@ When creating dialog boxes, follow these button placement rules:
 - Labels:
   - Use "Cancel" and "Submit" for form dialogs
   - Use "Close" and "OK" for confirmation dialogs
+
+### Text Size
+Keep text at 12px (`0.75rem`) or larger, small uppercase labels and chips included: smaller text is hard to read on a phone.
 
 ### Text Capitalization
 For consistency in our UI text, follow these capitalization and punctuation rules:

@@ -1,3 +1,5 @@
+import { CurrencyPipe } from '@angular/common';
+import type { ChartOptions } from 'chart.js';
 import { isAssociatedAccount } from '@shared/ui/avatar.component';
 
 const memberNameCompare = (member1, member2) => {
@@ -29,4 +31,16 @@ export const memberSort = (member1, member2, leader) => memberCompare(member1, l
 export const convertUtcDate = (date) => {
   const dateObj = new Date(date);
   return date ? new Date(dateObj.getUTCFullYear(), dateObj.getUTCMonth(), dateObj.getUTCDate()) : undefined;
+};
+
+export const financeChartOptions = (localeId: string, currency: { code?: string, symbol?: string }, digitsInfo?: string): ChartOptions => {
+  const pipe = new CurrencyPipe(localeId);
+  const format = (value: number, digits: string) => pipe.transform(value, currency.code, currency.symbol, digits);
+  return {
+    scales: { y: { ticks: { callback: value => format(+value, '1.0-2') } } },
+    plugins: { tooltip: { callbacks: {
+      title: ([ item ]) => item.chart.data.labels[item.dataIndex] as string | string[],
+      label: ({ dataset, parsed }) => `${dataset.label}: ${format(parsed.y, digitsInfo)}`
+    } } }
+  };
 };

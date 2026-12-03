@@ -396,19 +396,15 @@ export class PlanetMarkdownTextboxComponent implements ControlValueAccessor, Aft
     this.fullscreenState = undefined;
   }
 
-  writeValue(val: string) {
-    this.showValue(this.withText(val));
-    if (this.echoesWrites && this._value !== val) {
+  writeValue(text: string) {
+    this.showValue(this.imageGroup ? { text: text || '', images: [] } : text);
+    if (this.echoesWrites && this._value !== text) {
       this.echoToForm();
     }
   }
 
   editText(text: string) {
-    this.value = this.withText(text);
-  }
-
-  private withText(text: string) {
-    return typeof this._value === 'string' || this.imageGroup === undefined ? text : { ...this._value, text: text || '' };
+    this.value = typeof this._value === 'string' || this.imageGroup === undefined ? text : { ...this._value, text: text || '' };
   }
 
   private showValue(newValue: ValueWithImages | string) {
