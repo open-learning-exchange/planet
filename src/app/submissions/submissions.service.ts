@@ -25,6 +25,8 @@ import { ManagerService } from '../manager-dashboard/manager.service';
 import { attachNamesToPlanets, codeToPlanetName, fullLabel } from '../manager-dashboard/reports/reports.utils';
 import { environment } from '../../environments/environment';
 
+export const submissionTeamId = (submission): string | null => submission.team?._id ?? submission.parent?.teamId ?? null;
+
 @Injectable({
   providedIn: 'root'
 })
@@ -327,9 +329,7 @@ export class SubmissionsService {
   }
 
   private filterSurveySubmissionsByTeam(submissions: any[], teamId?: string) {
-    return teamId ? submissions.filter(submission =>
-      (submission.team?._id ?? submission.parent?.teamId ?? null) === teamId
-    ) : submissions;
+    return teamId ? submissions.filter(submission => submissionTeamId(submission) === teamId) : submissions;
   }
 
   exportSubmissionsCsv(exam, type: 'exam' | 'survey', team?: string) {
@@ -859,8 +859,7 @@ export class SubmissionsService {
       const payloadString = JSON.stringify(payload, null, 2);
       response = await this.chatService.getPrompt(
         {
-          content: surveyAnalysisPrompt(exam.type, exam.name, exam.description, payloadString),
-          aiProvider: { name: 'openai' }
+          content: surveyAnalysisPrompt(exam.type, exam.name, exam.description, payloadString)
         },
         false
       ).toPromise();
