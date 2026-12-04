@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconButton } from '@angular/material/button';
@@ -7,6 +7,8 @@ import { MatFormField } from '@angular/material/form-field';
 import { MatSelect } from '@angular/material/select';
 import { FormsModule } from '@angular/forms';
 import { MatOption } from '@angular/material/autocomplete';
+import { Subject } from 'rxjs';
+import { takeUntil } from 'rxjs/operators';
 
 import { AiChatService } from '@shared/ai/ai-chat.service';
 
@@ -19,10 +21,11 @@ import { ChatSidebarComponent } from './chat-sidebar/chat-sidebar.component';
   styleUrls: ['./chat.scss'],
   imports: [MatToolbar, MatIconButton, MatIcon, MatFormField, MatSelect, FormsModule, MatOption, ChatSidebarComponent]
 })
-export class ChatComponent implements OnInit {
+export class ChatComponent implements OnInit, OnDestroy {
   activeService?: ProviderName;
   aiServices: AIProvider[] = [];
   displayToggle: boolean;
+  private onDestroy$ = new Subject<void>();
 
   constructor(
     private chatService: AiChatService,
@@ -31,21 +34,30 @@ export class ChatComponent implements OnInit {
   ) {}
 
   ngOnInit() {
-    this.chatService.listAIProviders().subscribe((providers) => {
-      this.aiServices = providers;
-      this.activeService = this.aiServices[0]?.name;
-      this.displayToggle = this.aiServices.length > 0;
-      if (this.activeService) {
-        this.chatService.toggleAIServiceSignal(this.activeService);
-      }
+    this.chatService.toggleAIService$.pipe(takeUntil(this.onDestroy$)).subscribe((aiService) => {
+      this.activeService = aiService;
     });
     this.subscribeToAIService();
+    this.chatService.listAIProviders().pipe(takeUntil(this.onDestroy$)).subscribe((providers) => {
+      this.aiServices = providers;
+      this.displayToggle = providers.length > 0;
+      if (providers.length > 0 && !providers.some(({ name }) => name === this.activeService)) {
+        this.activeService = providers[0].name;
+        this.toggleAIService();
+      }
+    });
+  }
+
+  ngOnDestroy() {
+    this.onDestroy$.next();
+    this.onDestroy$.complete();
   }
 
   subscribeToAIService() {
     this.chatService.currentChatAIProvider$
+      .pipe(takeUntil(this.onDestroy$))
       .subscribe((aiService => {
-        if (aiService) {
+        if (this.aiServices.some(({ name }) => name === aiService?.name)) {
           this.activeService = aiService.name;
           this.toggleAIService();
         }
