@@ -51,6 +51,11 @@
     box-sizing: border-box;
   }
 
+  .resource-chips {
+    display: block;
+    margin-bottom: 0.5rem;
+  }
+
   .full-width-toggle {
     flex: 1;
     text-align: center;
@@ -72,11 +77,28 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
+  }
 
-    .step-nav-action {
-      display: inline-flex;
-      align-items: center;
-    }
+  .step-nav-action {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .step-band {
+    --mat-toolbar-standard-height: #{v.$toolbar-row-short};
+    --mat-toolbar-mobile-height: #{v.$toolbar-row-short};
+  }
+
+  .step-status-row {
+    border-top: 1px solid rgba(v.$white, 0.6);
+    font-size: 0.875rem;
+  }
+
+  .step-status {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: normal;
+    line-height: 1.25;
   }
 
 }
