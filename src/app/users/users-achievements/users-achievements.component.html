@@ -7,11 +7,39 @@
 }
 
 <div class="space-container">
-  <mat-toolbar class="primary-color font-size-1 responsive-toolbar">
-    <div>
-      <span>{{ ((user | fullName) || user?.name) | truncateText:40 }}</span>
-    </div>
-    <span class="toolbar-fill"></span>
+  <planet-view-actions [menu]="actionsMenu" [edit]="noEdit" [actions]="actionButtons">
+    <span class="ellipsis-title">{{ ((user | fullName) || user?.name) | truncateText:40 }}</span>
+  </planet-view-actions>
+  <mat-menu #actionsMenu="matMenu">
+    @if (resumeUrl) {
+      <a mat-menu-item [href]="resumeUrl" target="_blank" rel="noopener noreferrer">
+        <mat-icon>description</mat-icon>
+        <span i18n>View CV/Resume</span>
+      </a>
+    }
+    @if (ownAchievements && achievements && !isLoading) {
+      <button mat-menu-item type="button" (click)="generatePDF()">
+        <mat-icon>print</mat-icon>
+        <span i18n>Print Achievements</span>
+      </button>
+    }
+    @if (ownAchievements) {
+      <a mat-menu-item routerLink="update">
+        <mat-icon>edit</mat-icon>
+        @if (achievementNotFound) {
+          <span i18n>Add Achievements</span>
+        } @else {
+          <span i18n>Edit Achievements</span>
+        }
+      </a>
+    }
+    <button mat-menu-item type="button" (click)="copyLink()">
+      <mat-icon>link</mat-icon>
+      <span i18n>Copy Achievements Link</span>
+    </button>
+  </mat-menu>
+  <ng-template #noEdit></ng-template>
+  <ng-template #actionButtons>
     <div class="auto-adjust-buttons">
       @if (resumeUrl) {
         <a mat-stroked-button class="margin-r-1" [href]="resumeUrl" target="_blank" rel="noopener noreferrer" i18n>
@@ -37,7 +65,7 @@
         <mat-icon>link</mat-icon>
       </button>
     </div>
-  </mat-toolbar>
+  </ng-template>
   <div class="view-container">
     @if (isLoading) {
       <planet-loading-spinner text="Loading achievements..." i18n-text></planet-loading-spinner>

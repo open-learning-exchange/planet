@@ -18,7 +18,7 @@
 <div class="space-container">
   <mat-toolbar>
     <mat-toolbar-row class="primary-color font-size-1">
-      <span i18n>myPlanet on { planetType, select, center {Nations} other {Communities} }</span>
+      <span class="ellipsis-title" i18n>myPlanet on { planetType, select, center {Nations} other {Communities} }</span>
       <span class="toolbar-fill"></span>
       @if (!isEmpty) {
         <button mat-raised-button color="accent" (click)="exportAll()">
@@ -35,9 +35,7 @@
             <mat-expansion-panel-header>
               <mat-panel-title>{{planet.nameDoc?.name || planet.doc?.name}} ({{planet.children.length}})</mat-panel-title>
             </mat-expansion-panel-header>
-            <div class="responsive-table">
-              <planet-myplanet-table [data]="planet.children"></planet-myplanet-table>
-            </div>
+            <planet-myplanet-table [data]="planet.children"></planet-myplanet-table>
             @if (!isEmpty) {
               <button mat-raised-button color="accent" (click)="exportSingle(planet)" style="margin-right: 2rem;">
                 <span i18n>Export</span>

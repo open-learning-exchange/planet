@@ -5,16 +5,7 @@
     </button>
     <span i18n>Surveys</span>
     <ng-template #listSearch>
-      <div class="toolbar-search">
-        <mat-icon>search</mat-icon>
-        <mat-form-field subscriptSizing="dynamic" class="font-size-1">
-          <mat-label i18n>Type title to search...</mat-label>
-          <input matInput [ngModel]="searchValue" (ngModelChange)="applyFilter($event)">
-          <button type="button" mat-icon-button matSuffix (click)="applyFilter('')" [style.visibility]="searchValue ? 'visible' : 'hidden'" matTooltip="Clear search" i18n-matTooltip i18n-aria-label aria-label="Clear search">
-            <mat-icon>close</mat-icon>
-          </button>
-        </mat-form-field>
-      </div>
+      <planet-search-field class="toolbar-search" label="Type title to search..." i18n-label [value]="searchValue" (valueChange)="applyFilter($event)"></planet-search-field>
     </ng-template>
   </planet-list-toolbar>
 }
@@ -50,7 +41,7 @@
     @if (isLoading && !useDialogLoading) {
       <planet-loading-spinner text="Loading surveys..." i18n-text></planet-loading-spinner>
     }
-    <mat-table #table class="responsive-table min-width-table card-mode" [dataSource]="surveys" matSort matSortActive="createdDate" matSortDirection="desc" [matSortDisableClear]="true" [class.hidden]="isLoading && !useDialogLoading">
+    <mat-table #table class="min-width-table card-mode" [dataSource]="surveys" matSort matSortActive="createdDate" matSortDirection="desc" [matSortDisableClear]="true" [class.hidden]="isLoading && !useDialogLoading">
       <ng-container matColumnDef="select">
         <mat-header-cell *matHeaderCellDef class="card-select">
           <mat-checkbox (change)="$event ? pageSelection.masterToggle() : null"
@@ -148,7 +139,7 @@
                 </button>
               </div>
             }
-            @if (!teamId && !routeTeamId) {
+            @if (!teamId) {
               <div [matTooltip]="getActionTooltip(element, 'submissions')">
                 <button mat-raised-button color="primary" (click)="viewSurveySubmissions(element)" [disabled]="!element.questions?.length || !element.taken">
                   <mat-icon>insert_drive_file</mat-icon>

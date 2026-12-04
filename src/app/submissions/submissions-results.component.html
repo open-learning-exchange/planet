@@ -1,5 +1,5 @@
 @if (!survey) {
-  <p class="submissions-results-note" i18n>Loading charts...</p>
+  <planet-loading-spinner text="Loading charts..." i18n-text></planet-loading-spinner>
 } @else if (questionCharts.length === 0) {
   <p class="submissions-results-note" i18n>This survey has no choice or rating scale questions to chart.</p>
 } @else {
@@ -17,6 +17,7 @@
           [datasets]="questionChart.datasets"
           [options]="questionChart.options">
         </planet-chart>
+        <p class="submissions-results-note" i18n>Answered by {{questionChart.answered}} of {{submissions.length}}</p>
         @if (questionChart.isMultiSelect) {
           <p class="submissions-results-note" i18n>Respondents could pick more than one option, so the percentages can add up to more than 100%.</p>
         }

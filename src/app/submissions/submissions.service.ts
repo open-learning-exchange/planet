@@ -440,7 +440,7 @@ export class SubmissionsService {
           stack: [
             { image: barImg, width: 250, alignment: 'center', margin: [ 0, 10, 0, 10 ] },
             { text: $localize`Selection Breakdown`, style: 'chartTitle', margin: [ 0, 15, 0, 5 ] },
-            { text: $localize`Total respondents: ${updatedSubmissions.length}` },
+            { text: $localize`Answered by ${barAgg.totalResponses} of ${updatedSubmissions.length}` },
             { text: $localize`Total selections: ${selectionAgg.totalSelections}`, margin: [ 0, 5, 0, 10 ] },
             {
               table: {
@@ -458,11 +458,12 @@ export class SubmissionsService {
       } else if (question.type === 'ratingScale') {
         const ratingScaleAgg = this.aggregateQuestionResponses(question, updatedSubmissions, 'count');
         const ratingScaleImg = await this.generateChartImage(ratingScaleAgg);
-        const averageRating = this.calculateAverageRating(question, updatedSubmissions);
+        const ratingSum = ratingScaleAgg.responseCounts.reduce((sum, count, index) => sum + (index + 1) * count, 0);
+        const averageRating = ratingScaleAgg.totalResponses ? parseFloat((ratingSum / ratingScaleAgg.totalResponses).toFixed(1)) : 0;
         docContent.push({
           stack: [
             { image: ratingScaleImg, width: 300, alignment: 'center', margin: [ 0, 10, 0, 10 ] },
-            { text: $localize`Total respondents: ${updatedSubmissions.length}`, alignment: 'center' },
+            { text: $localize`Answered by ${ratingScaleAgg.totalResponses} of ${updatedSubmissions.length}`, alignment: 'center' },
             { text: $localize`The Score: ${averageRating}`, alignment: 'center', margin: [ 0, 5, 0, 0 ] }
           ],
           alignment: 'center'
@@ -718,19 +719,10 @@ export class SubmissionsService {
     }
   }
 
-  calculateAverageRating(question, submissions): number {
-    const scaleMax = question.scaleMax ?? 9;
-    const validRatings = submissions.map(
-      sub => parseInt(sub.answers[question.index]?.value, 10)).filter(rating => !isNaN(rating) && rating >= 1 && rating <= scaleMax
-    );
-    const sum = validRatings.reduce((total, rating) => total + rating, 0);
-    return validRatings.length ? parseFloat((sum / validRatings.length).toFixed(1)) : 0;
-  }
-
   aggregateQuestionResponses(
     question, submissions, mode: 'percent' | 'count' = 'percent', calculationMode: 'responses' | 'selections' = 'responses'
   ) {
-    const totalResponses = submissions.length;
+    let totalResponses = 0;
     const counts: Record<string, number> = Object.create(null);
     const choiceTexts: Record<string, string> = Object.create(null);
     const scaleMax = question.scaleMax ?? 9;
@@ -761,6 +753,7 @@ export class SubmissionsService {
         const value = ans.value?.toString();
         if (value in counts) {
           counts[value]++;
+          totalResponses++;
         }
       } else {
         const selections = question.type === 'selectMultiple' ? ans.value ?? [] : ans.value ? [ ans.value ] : [];
@@ -776,6 +769,9 @@ export class SubmissionsService {
             counts[label]++;
           }
         });
+        if (picked.size) {
+          totalResponses++;
+        }
       }
     });
 
@@ -870,7 +866,7 @@ export class SubmissionsService {
       if (error && error.status === 0) {
         message = $localize`Error analyzing responses: Chat API is not available.`;
       } else {
-        message = $localize`Error analyzing responses: ${error.message || error}`;
+        message = $localize`Error analyzing responses: ${error.error?.message || error.message || error}`;
       }
       this.planetMessageService.showAlert(message);
       response = { chat: message };

@@ -65,20 +65,20 @@
             <mat-card-content>
               <h3 class="mat-subtitle-1" i18n>Balance over time</h3>
               <planet-chart chartId="finance-balance" type="line" ariaLabel="Balance over time" i18n-ariaLabel
-                [labels]="balanceChart.labels" [datasets]="balanceChart.datasets"></planet-chart>
+                [labels]="balanceChart.labels" [datasets]="balanceChart.datasets" [options]="chartOptions"></planet-chart>
             </mat-card-content>
           </mat-card>
           <mat-card>
             <mat-card-content>
               <h3 class="mat-subtitle-1" i18n>Credit and debit by month</h3>
               <planet-chart chartId="finance-monthly" ariaLabel="Credit and debit by month" i18n-ariaLabel
-                [labels]="monthlyChart.labels" [datasets]="monthlyChart.datasets"></planet-chart>
+                [labels]="monthlyChart.labels" [datasets]="monthlyChart.datasets" [options]="chartOptions"></planet-chart>
             </mat-card-content>
           </mat-card>
         </div>
       }
       <mat-card class="finance-table-card">
-        <mat-table class="finance-table responsive-table card-mode" [dataSource]="table">
+        <mat-table class="finance-table card-mode" [dataSource]="table">
           <ng-container matColumnDef="date">
             <mat-header-cell *matHeaderCellDef mat-sort-header="date" i18n>Date</mat-header-cell>
             <mat-cell *matCellDef="let element">{{ element.date | date }}</mat-cell>
