@@ -24,7 +24,7 @@ const couchWithDoc = (start: object) => {
 
 const loadService = async () => {
   vi.resetModules();
-  return await import('./keys.service');
+  return await import('./keys.service.js');
 };
 
 describe('keys service', () => {

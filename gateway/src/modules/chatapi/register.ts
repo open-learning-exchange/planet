@@ -16,7 +16,7 @@ const respondWithConversation = (res: any, next: any, conversation?: DbDoc) => c
 
 export function registerChatApiRoutes(app: Router) {
   app.post('/chat', async (req: any, res: any, next: any) => {
-    const { data, save } = req.body;
+    const { data, save } = req.body ?? {};
 
     if (!isValidData(data)) {
       return next(new HttpError(400, 'The "data" field must be a non-empty object'));
