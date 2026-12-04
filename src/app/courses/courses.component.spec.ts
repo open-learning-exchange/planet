@@ -21,6 +21,7 @@ import { DeviceInfoService } from '@shared/ui/device-info.service';
 import { DialogsFormService } from '@shared/dialogs/dialogs-form.service';
 import { CertificationsService } from '@shared/certifications/certifications.service';
 
+import { environment } from '../../environments/environment';
 import { CoursesComponent } from './courses.component';
 import { CoursesService } from './courses.service';
 
@@ -183,6 +184,15 @@ describe('CoursesComponent', () => {
     component.enrollLeaveToggle([ '1' ], 'add');
 
     expect(coursesServiceMock.courseAdmissionMany).toHaveBeenCalledWith([ '1' ], 'add', true);
+  });
+
+  it('loads a parent course cover from the parent', () => {
+    const course = { _id: 'c1', coverFileName: 'cover.webp' };
+
+    component.parent = false;
+    expect(component.coverImageUrl(course)).toBe(`${environment.couchAddress}/courses/c1/cover.webp`);
+    component.parent = true;
+    expect(component.coverImageUrl(course)).toBe(`${environment.parentProtocol}://parent.domain/courses/c1/cover.webp`);
   });
 
   it('reassigns the course table when the shelf changes', () => {
