@@ -4,13 +4,15 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
 import { Subject, combineLatest } from 'rxjs';
 import { map, switchMap, takeUntil } from 'rxjs/operators';
-import { MatToolbar } from '@angular/material/toolbar';
+import { MatToolbar, MatToolbarRow } from '@angular/material/toolbar';
 import { MatButton, MatIconButton, MatAnchor } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { MatButtonToggleGroup, MatButtonToggle } from '@angular/material/button-toggle';
 import { FormsModule } from '@angular/forms';
 import { MatTooltip } from '@angular/material/tooltip';
+import { MatTabGroup, MatTab } from '@angular/material/tabs';
+import { MatChipListbox, MatChipOption } from '@angular/material/chips';
 
 import { UserService } from '@shared/auth/user.service';
 import { StateService } from '@shared/state.service';
@@ -34,6 +36,7 @@ import { ResourcesIconComponent } from '../../resources/resources-icon.component
   styleUrls: ['./courses-step-view.scss'],
   imports: [
     MatToolbar,
+    MatToolbarRow,
     MatIcon,
     MatButton,
     MatIconButton,
@@ -52,7 +55,11 @@ import { ResourcesIconComponent } from '../../resources/resources-icon.component
     MatTooltip,
     ResourcesViewerComponent,
     PlanetLoadingSpinnerComponent,
-    ResourcesIconComponent
+    ResourcesIconComponent,
+    MatTabGroup,
+    MatTab,
+    MatChipListbox,
+    MatChipOption
   ]
 })
 
@@ -77,9 +84,11 @@ export class CoursesStepViewComponent implements OnInit, OnDestroy {
   countActivity = true;
   isGridView = !this.deviceInfoService.isMobile();
   showChat = false;
+  stepTab = 0;
   hasAIProvider = false;
   isLoading = true;
   readonly isMobile = this.deviceInfoService.isMobile;
+  readonly isTabletOrSmaller = this.deviceInfoService.isTabletOrSmaller;
   @ViewChild('previewTrigger') previewButton: MatMenuTrigger;
 
   constructor(
@@ -130,6 +139,7 @@ export class CoursesStepViewComponent implements OnInit, OnDestroy {
       this.stepNum = +params.get('stepNum'); // Leading + forces string to number
       this.courseId = params.get('id');
       this.attempts = 0;
+      this.stepTab = 0;
       this.coursesService.requestCourse({ courseId: this.courseId, parent: this.parent });
     });
     this.chatService.listAIProviders().subscribe((providers) => {
