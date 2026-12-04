@@ -159,6 +159,13 @@ body {
     min-height: $list-title-height;
   }
 
+  .list-cover {
+    @include m.cover-thumbnail(36px);
+    flex-shrink: 0;
+    vertical-align: middle;
+    margin-inline-end: 8px;
+  }
+
   .list-content-menu {
     display: grid;
     grid-template-areas:
