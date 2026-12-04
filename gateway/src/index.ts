@@ -1,5 +1,4 @@
 import express, { NextFunction, Request, Response } from 'express';
-import dotenv from 'dotenv';
 import http from 'http';
 import WebSocket from 'ws';
 
@@ -12,8 +11,6 @@ import { registerCurrencyRoutes } from './modules/currency/register';
 import { registerKeyRoutes } from './modules/keys/register';
 import { getConfiguration, reloadConfiguration } from './services/config.service';
 import { getKeys } from './services/keys.service';
-
-dotenv.config();
 
 const app = express();
 const server = http.createServer(app);

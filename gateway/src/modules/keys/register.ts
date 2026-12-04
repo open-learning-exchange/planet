@@ -11,7 +11,9 @@ const KEY_NAMES = new Map<KeyService, readonly string[]>([
   [ 'currency', [ CURRENCY_PROVIDER ] ]
 ]);
 
-const requireKnownKey = (req: Request, res: Response, next: NextFunction) =>
+type KeyParams = { service: string; name: string };
+
+const requireKnownKey = (req: Request<KeyParams>, res: Response, next: NextFunction) =>
   KEY_NAMES.get(req.params.service as KeyService)?.includes(req.params.name) ?
     next() :
     res.status(404).json({ 'error': 'Not Found', 'message': 'Unknown key' });
@@ -40,7 +42,7 @@ export function registerKeyRoutes(app: Router) {
     keyStatus().then((status) => res.status(200).json(status)).catch(next);
   });
 
-  app.put('/keys/:service/:name', requireKnownKey, (req: Request, res: Response) => {
+  app.put('/keys/:service/:name', requireKnownKey, (req: Request<KeyParams>, res: Response) => {
     const key = typeof req.body?.key === 'string' ? req.body.key.trim() : '';
     if (!key) {
       return res.status(400).json({ 'error': 'Bad Request', 'message': 'The "key" field must be a non-empty string' });
@@ -48,6 +50,6 @@ export function registerKeyRoutes(app: Router) {
     return respondToWrite(res, setKey(req.params.service as KeyService, req.params.name, key));
   });
 
-  app.delete('/keys/:service/:name', requireKnownKey, (req: Request, res: Response) =>
+  app.delete('/keys/:service/:name', requireKnownKey, (req: Request<KeyParams>, res: Response) =>
     respondToWrite(res, removeKey(req.params.service as KeyService, req.params.name)));
 }
