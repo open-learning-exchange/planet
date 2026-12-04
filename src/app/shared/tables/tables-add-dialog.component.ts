@@ -55,6 +55,10 @@ export class TablesAddDialogComponent implements AfterViewInit {
     private dialogsLoadingService: DialogsLoadingService
   ) {
     this.mode = this.data.mode;
+    if (this.data.teamsOnly) {
+      this.links = this.links.slice(0, 1);
+      this.selectedLink = this.links[0];
+    }
   }
 
   ngAfterViewInit() {

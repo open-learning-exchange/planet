@@ -1,0 +1,368 @@
+<mat-toolbar>
+  <button mat-icon-button routerLink="/manager/challenges">
+    <mat-icon>arrow_back</mat-icon>
+  </button>
+  <span i18n>Challenges</span>
+</mat-toolbar>
+
+<div class="space-container">
+  <mat-toolbar class="primary-color font-size-1">
+    @if (saved) {
+      <span class="ellipsis-title">{{ saved.title }}</span>
+      <span class="chip" [ngClass]="status()" i18n>
+        {status(), select, running {Running} upcoming {Upcoming} ended {Ended} other {Disabled}}
+      </span>
+    } @else {
+      <span class="ellipsis-title"><span i18n>New challenge</span>@if (recipe) { · {{ recipe.title }} }</span>
+    }
+  </mat-toolbar>
+  <div class="view-container view-full-height editor" #scroller>
+    @if (isLoading) {
+      <planet-loading-spinner></planet-loading-spinner>
+    } @else {
+      <ol class="stepper" aria-label="Steps" i18n-aria-label>
+        @for (label of stepLabels; track $index) {
+          <li [class.current]="step === $index + 1" [class.done]="step > $index + 1">
+            <button type="button" class="row step-link" [disabled]="!canGoTo($index + 1)" (click)="goTo($index + 1)"
+              [attr.aria-current]="step === $index + 1 ? 'step' : null">
+              <span class="step-dot">
+                @if (step > $index + 1) { <mat-icon>check</mat-icon> } @else { {{ $index + 1 }} }
+              </span>
+              {{ label }}
+            </button>
+          </li>
+        }
+      </ol>
+
+      <div class="step-body">
+        <div [hidden]="step !== 1">
+          <h2 class="step-title" i18n>What kind of challenge?</h2>
+          <p class="grey-text-color" i18n>A recipe fills in the tasks and rewards. You pick its courses, tests and teams next, and can change any reward before saving.</p>
+          <div class="recipes">
+            @for (item of recipes; track item.title) {
+              <button type="button" class="card recipe" [class.selected]="item === recipe" (click)="pickRecipe(item)">
+                <span class="row">
+                  <span class="icon-circle"><mat-icon>{{ item.icon }}</mat-icon></span>
+                  <span class="grow column">
+                    <b>{{ item.title }}</b>
+                    <small class="grey-text-color">{{ item.purpose }}</small>
+                  </span>
+                  @if (item === recipe) {
+                    <mat-icon class="primary-text-color">check_circle</mat-icon>
+                  }
+                </span>
+                @for (task of item.tasks; track $index) {
+                  <span class="row">
+                    <mat-icon class="primary-text-color">{{ taskInfo[task.type].icon }}</mat-icon>
+                    <span class="grow">{{ taskInfo[task.type].label }}</span>
+                    <small>{{ rewardRule(task) }}</small>
+                  </span>
+                } @empty {
+                  <span class="row">
+                    <mat-icon class="primary-text-color">add</mat-icon>
+                    <span i18n>Choose from 11 task types</span>
+                  </span>
+                }
+              </button>
+            }
+          </div>
+        </div>
+
+        <div [hidden]="step !== 2">
+          <h2 class="step-title" i18n>Pick what each task points to</h2>
+          <p class="grey-text-color" i18n>Chosen from what's on this planet. Once saved, a task's target can't change, only be replaced.</p>
+          @for (task of tasks.controls; track task.value.id) {
+            <div class="card">
+              <div class="row">
+                <span class="icon-circle"><mat-icon>{{ taskInfo[task.value.type].icon }}</mat-icon></span>
+                <span class="grow column">
+                  <b>{{ taskInfo[task.value.type].label }}</b>
+                  @if (task.value.courseId) {
+                    <small class="grey-text-color"><span i18n>Course:</span> {{ courseTitle(task.value.courseId) }}</small>
+                  }
+                </span>
+                @if (!needsTarget(task)) {
+                  <span class="grey-text-color" i18n>No target needed</span>
+                } @else if (task.value.targetId || task.value.type === 'resource_open') {
+                  <span class="chip picked"><mat-icon>check</mat-icon>{{ targetTitle(task) }}</span>
+                }
+                @if (isLocked(task)) {
+                  <mat-icon class="grey-text-color" matTooltip="Saved tasks keep their type and target" i18n-matTooltip>lock</mat-icon>
+                } @else if (task.value.type === 'resource_open' && !task.value.targetId) {
+                  <button mat-stroked-button color="primary" type="button" (click)="pickTarget(task)" i18n>Or pick one resource</button>
+                } @else if (needsTarget(task)) {
+                  <button mat-stroked-button color="primary" type="button" (click)="pickTarget(task)" i18n>
+                    {task.value.type, select, team_join {Pick a team} resource_open {Pick a resource} other {Pick a course}}
+                  </button>
+                }
+                <button mat-icon-button color="warn" type="button" (click)="removeTask($index)" aria-label="Remove task" i18n-aria-label>
+                  <mat-icon>delete</mat-icon>
+                </button>
+              </div>
+              @if ((task.value.type === 'exam_pass' || task.value.type === 'survey_complete') && task.value.courseId && !isLocked(task)) {
+                <mat-form-field class="step-select">
+                  <mat-label i18n>{task.value.type, select, exam_pass {Test} other {Survey}}</mat-label>
+                  <mat-select [formControl]="task.controls.targetId">
+                    @for (option of stepOptions(task); track option.id) {
+                      <mat-option [value]="option.id">{{ option.title }}</mat-option>
+                    }
+                  </mat-select>
+                  <mat-hint i18n>Only steps of this course that have one are listed.</mat-hint>
+                </mat-form-field>
+              }
+            </div>
+          }
+          <div class="row">
+            <button mat-stroked-button color="primary" type="button" [matMenuTriggerFor]="addMenu">
+              <mat-icon>add</mat-icon><span i18n>Add task</span><mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
+            </button>
+            <small class="grey-text-color" i18n>On a running challenge, removing a task takes its earnings out of learners' totals; their records stay.</small>
+          </div>
+          <mat-menu #addMenu="matMenu">
+            @for (type of taskTypes; track type) {
+              <button mat-menu-item type="button" (click)="addTask(type)">
+                <mat-icon>{{ taskInfo[type].icon }}</mat-icon>{{ taskInfo[type].label }}
+              </button>
+            }
+          </mat-menu>
+        </div>
+
+        <div [hidden]="step !== 3">
+          <div class="rewards">
+            <form id="challenge-form" class="rewards-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+              <h2 class="step-title" i18n>When it runs and what it pays</h2>
+              <section class="card">
+                <h3 i18n>Name and dates</h3>
+                <div class="fields">
+                  <mat-form-field>
+                    <mat-label i18n>Title</mat-label>
+                    <input matInput formControlName="title" required>
+                    <mat-error><planet-form-error-messages [control]="form.controls.title"></planet-form-error-messages></mat-error>
+                  </mat-form-field>
+                  <mat-form-field>
+                    <mat-label i18n>Community goal ({{ currency }})</mat-label>
+                    <input matInput type="number" formControlName="goal" min="1" required>
+                    <mat-error><planet-form-error-messages [control]="form.controls.goal"></planet-form-error-messages></mat-error>
+                  </mat-form-field>
+                  <mat-form-field>
+                    <mat-label i18n>Starts</mat-label>
+                    <input matInput [matDatepicker]="startPicker" formControlName="startDate" required>
+                    <mat-datepicker-toggle matIconSuffix [for]="startPicker"></mat-datepicker-toggle>
+                    <mat-datepicker #startPicker></mat-datepicker>
+                    <mat-error><planet-form-error-messages [control]="form.controls.startDate"></planet-form-error-messages></mat-error>
+                  </mat-form-field>
+                  <mat-form-field>
+                    <mat-label i18n>Ends</mat-label>
+                    <input matInput [matDatepicker]="endPicker" formControlName="endDate" required>
+                    <mat-datepicker-toggle matIconSuffix [for]="endPicker"></mat-datepicker-toggle>
+                    <mat-datepicker #endPicker></mat-datepicker>
+                    <mat-error><planet-form-error-messages [control]="form.controls.endDate"></planet-form-error-messages></mat-error>
+                  </mat-form-field>
+                </div>
+                <small class="grey-text-color" i18n>Learners earn for what they do between these dates. Moving the dates keeps what they already earned.</small>
+              </section>
+
+              <section class="card">
+                <div class="row">
+                  <h3 class="grow" i18n>Rewards</h3>
+                  <button mat-button color="primary" type="button" (click)="goTo(2)" i18n>Add or remove tasks</button>
+                </div>
+                <small class="grey-text-color" i18n>Success needs every task that isn't a bonus · up to {{ currency }}{{ maxEarnable }} per learner</small>
+                @if (!hasRequiredTask()) {
+                  <div class="banner error">
+                    <mat-icon>error</mat-icon>
+                    <span i18n>At least one task must be required, or the challenge can never be finished.</span>
+                  </div>
+                }
+                <div class="table-scroll">
+                  <table class="rewards-table" formArrayName="tasks">
+                    <thead>
+                      <tr>
+                        <th i18n>Task</th>
+                        <th i18n>Reward ({{ currency }})</th>
+                        <th i18n>Count</th>
+                        <th i18n>To finish</th>
+                        <th i18n>Paid up to</th>
+                        <th i18n>Bonus</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (task of tasks.controls; track task.value.id) {
+                        <tr [formGroupName]="$index">
+                          <td>
+                            <span class="row">
+                              <mat-icon class="primary-text-color">{{ taskInfo[task.value.type].icon }}</mat-icon>
+                              <span class="column">
+                                <b>{{ taskInfo[task.value.type].label }}</b>
+                                <small class="grey-text-color">{{ targetTitle(task) }}</small>
+                              </span>
+                            </span>
+                          </td>
+                          <td>
+                            <mat-form-field class="number-field">
+                              <input matInput type="number" formControlName="reward" min="0" required aria-label="Reward" i18n-aria-label>
+                              <mat-error><planet-form-error-messages [control]="task.controls.reward"></planet-form-error-messages></mat-error>
+                            </mat-form-field>
+                          </td>
+                          @if (isRepeatable(task)) {
+                            @if (task.value.type === 'login') {
+                              <td class="grey-text-color" i18n>Per day</td>
+                            } @else {
+                              <td>
+                                <mat-form-field class="number-field">
+                                  <mat-select formControlName="countBy" aria-label="Count" i18n-aria-label>
+                                    <mat-option value="each" i18n>Each</mat-option>
+                                    <mat-option value="day" i18n>Per day</mat-option>
+                                  </mat-select>
+                                </mat-form-field>
+                              </td>
+                            }
+                            <td>
+                              <mat-form-field class="number-field">
+                                <input matInput type="number" formControlName="requiredCount" min="1" [max]="stepCount(task)" placeholder="1" aria-label="To finish" i18n-aria-label>
+                                <mat-error><planet-form-error-messages [control]="task.controls.requiredCount"></planet-form-error-messages></mat-error>
+                              </mat-form-field>
+                            </td>
+                            <td>
+                              <mat-form-field class="number-field">
+                                <input matInput type="number" formControlName="maxCount" min="1" placeholder="{{ paidUpTo(task) }}" aria-label="Paid up to" i18n-aria-label>
+                                <mat-error><planet-form-error-messages [control]="task.controls.maxCount"></planet-form-error-messages></mat-error>
+                              </mat-form-field>
+                            </td>
+                          } @else {
+                            <td class="grey-text-color" i18n>Once</td>
+                            <td class="grey-text-color">–</td>
+                            <td class="grey-text-color">–</td>
+                          }
+                          <td><mat-checkbox formControlName="optional" aria-label="Bonus" i18n-aria-label></mat-checkbox></td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+
+              <mat-expansion-panel class="card extras">
+                <mat-expansion-panel-header>
+                  <mat-panel-title i18n>Cover and messages</mat-panel-title>
+                  <mat-panel-description i18n>Optional</mat-panel-description>
+                </mat-expansion-panel-header>
+                <planet-file-upload
+                  accept="image/*"
+                  [imagePreview]="true"
+                  [maxFiles]="1"
+                  [maxSizeMb]="10"
+                  [typePills]="['IMG']"
+                  [existingAttachments]="existingCover"
+                  (stateChange)="coverChange($event)"
+                  hint="A wide JPEG or PNG under 10 MB. It's kept on this planet, so it shows offline." i18n-hint>
+                </planet-file-upload>
+                <mat-form-field class="full-width">
+                  <mat-label i18n>Reminder notification</mat-label>
+                  <textarea matInput formControlName="notificationMessage"></textarea>
+                </mat-form-field>
+                <mat-form-field class="full-width">
+                  <mat-label i18n>Success message</mat-label>
+                  <textarea matInput formControlName="successMessage"></textarea>
+                </mat-form-field>
+              </mat-expansion-panel>
+            </form>
+            <aside class="preview">
+              <small class="grey-text-color row preview-label"><mat-icon>visibility</mat-icon><span i18n>What learners see · updates as you edit</span></small>
+              <!-- inert: the preview's buttons would leave the page -->
+              <div class="preview-card" inert>
+                <planet-challenges-announcement [challenge]="preview" [progress]="previewProgress" [groupEarned]="totals?.earned ?? 0" [preview]="true"
+                  [coverPreviewUrl]="coverPreviewUrl()"></planet-challenges-announcement>
+              </div>
+            </aside>
+          </div>
+        </div>
+
+        <div [hidden]="step !== 4">
+          @if (saved) {
+            <div class="stats">
+              <div class="card">
+                <small class="grey-text-color" i18n>Community total</small>
+                <span class="stat-value">@if (totals) { {{ currency }}{{ totals.earned | number }} } @else { – } <small class="grey-text-color" i18n>of {{ currency }}{{ saved.goal | number }}</small></span>
+                <span class="meter"><span [style.width.%]="(totals?.earned ?? 0) / saved.goal * 100"></span></span>
+              </div>
+              <div class="card">
+                <small class="grey-text-color" i18n>Learners taking part</small>
+                <span class="stat-value">{{ totals?.learners ?? '–' }}</span>
+              </div>
+            </div>
+            <div class="banner info">
+              <mat-icon>info</mat-icon>
+              <span i18n>Any step can still be edited. Reward and count changes apply to every learner's total. Locked parts can only be replaced: remove the task in Targets and add a new one.</span>
+            </div>
+          } @else {
+            <h2 class="step-title" i18n>Check it before saving</h2>
+          }
+          <section class="card">
+            <div class="row">
+              <h3 class="grow" i18n>Tasks</h3>
+              <button mat-button color="primary" type="button" (click)="goTo(2)" i18n>Edit targets</button>
+              <button mat-button color="primary" type="button" (click)="goTo(3)" i18n>Edit rewards</button>
+            </div>
+            @for (task of tasks.controls; track task.value.id) {
+              <div class="row review-task">
+                <mat-icon class="primary-text-color">{{ taskInfo[task.value.type].icon }}</mat-icon>
+                <span class="grow column">
+                  {{ taskInfo[task.value.type].label }}
+                  @if (targetTitle(task)) {
+                    <small class="grey-text-color">{{ targetTitle(task) }}</small>
+                  }
+                </span>
+                @if (task.value.optional) {
+                  <span class="chip bonus" i18n>Bonus</span>
+                }
+                <span>{{ rewardRule(task.value) }}</span>
+                @if (isLocked(task)) {
+                  <mat-icon class="grey-text-color" matTooltip="Type and target are locked" i18n-matTooltip>lock</mat-icon>
+                }
+              </div>
+            }
+          </section>
+          <section class="card">
+            <div class="row">
+              <h3 class="grow" i18n>Dates and messages</h3>
+              <button mat-button color="primary" type="button" (click)="goTo(3)" i18n>Edit</button>
+            </div>
+            <dl class="details">
+              <dt i18n>Title</dt><dd>{{ preview.title }}</dd>
+              <dt i18n>Dates</dt><dd>{{ preview.startsAt }} – {{ preview.endsAt }}</dd>
+              <dt i18n>Goal</dt><dd>{{ currency }}{{ preview.goal | number }}</dd>
+              <dt i18n>Reminder</dt><dd>{{ preview.notificationMessage || preview.title }}</dd>
+              <dt i18n>Success message</dt><dd>{{ preview.successMessage }}</dd>
+            </dl>
+          </section>
+        </div>
+      </div>
+
+      <div class="row editor-footer">
+        @if (saved && step === 4) {
+          <button mat-stroked-button type="button" class="toggle" (click)="setEnabled(!saved.enabled)">
+            <mat-icon>{{ saved.enabled ? 'pause_circle_outline' : 'play_circle_outline' }}</mat-icon>
+            <span i18n>{saved.enabled, select, true {Disable challenge} other {Enable challenge}}</span>
+          </button>
+        }
+        @if (step === 1 || (saved && step === 4)) {
+          <a mat-button color="primary" routerLink="/manager/challenges" i18n>Cancel</a>
+        } @else {
+          <button mat-button color="primary" type="button" [disabled]="!canGoTo(previousStep())" (click)="goTo(previousStep())" i18n>Back</button>
+        }
+        @if (step < 3) {
+          <button mat-raised-button color="primary" type="button" [disabled]="!canGoTo(step + 1)" (click)="goTo(step + 1)">
+            <span i18n>Next: {step, select, 1 {targets} other {dates and rewards}}</span><mat-icon iconPositionEnd>arrow_forward</mat-icon>
+          </button>
+        } @else if (step === 3) {
+          <button mat-raised-button color="primary" type="submit" form="challenge-form">
+            <span i18n>Next: review</span><mat-icon iconPositionEnd>arrow_forward</mat-icon>
+          </button>
+        } @else {
+          <button mat-raised-button color="primary" type="submit" form="challenge-form" [disabled]="form.invalid || !hasRequiredTask()" i18n>Save</button>
+        }
+      </div>
+    }
+  </div>
+</div>

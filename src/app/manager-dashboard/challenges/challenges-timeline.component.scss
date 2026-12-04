@@ -1,0 +1,130 @@
+@use '../../variables' as v;
+@use '../../mixins' as m;
+
+.timeline-page {
+  padding: 1.25rem 1rem;
+  background: v.$light-grey;
+}
+
+.running {
+  background: v.$planet-green-dark;
+}
+
+.upcoming {
+  background: v.$primary;
+}
+
+.ended {
+  background: v.$dark-grey;
+}
+
+.card {
+  margin-bottom: 1rem;
+  padding: 0 1rem 1rem;
+  background: v.$white;
+  border: 1px solid v.$medium-grey;
+  border-radius: 8px;
+}
+
+.timeline-card {
+  overflow-x: auto;
+}
+
+.timeline-row {
+  display: flex;
+  min-height: 72px;
+  border-bottom: 1px solid v.$light-grey;
+
+  &.header {
+    min-height: 0;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: v.$grey-text;
+    border-bottom-color: v.$medium-grey;
+  }
+
+  &.today-row {
+    min-height: 1.25rem;
+    border: 0;
+  }
+}
+
+.timeline-label {
+  display: flex;
+  flex: 0 0 16rem;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.5rem 0.75rem 0.5rem 0;
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  @media (max-width: v.$screen-sm) {
+    flex-basis: 10rem;
+  }
+}
+
+.timeline-track {
+  position: relative;
+  display: flex;
+  flex: 1;
+}
+
+.month {
+  padding: 0.75rem 0.5rem;
+  border-left: 1px solid v.$light-grey;
+  box-sizing: border-box;
+}
+
+.bar {
+  position: absolute;
+  top: 18px;
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 0.6rem;
+  overflow: hidden;
+  box-sizing: border-box;
+  border-radius: 6px;
+  color: v.$white;
+  font-size: 0.8rem;
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.today {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 2px solid v.$warn;
+}
+
+.today-label {
+  position: absolute;
+  transform: translateX(-50%);
+  color: v.$warn;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+h3 {
+  margin: 1rem 0 0.5rem;
+}
+
+.other {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid v.$light-grey;
+}
+
+.chip {
+  @include m.label-chip;
+  font-size: 0.75rem;
+}

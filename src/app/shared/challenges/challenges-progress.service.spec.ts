@@ -66,7 +66,8 @@ describe('ChallengesProgressService', () => {
     userService = { get: vi.fn().mockReturnValue(user), doesUserHaveRole: vi.fn().mockReturnValue(false), userChange$: EMPTY };
     dialog = { open: vi.fn() };
     const stateService = { configuration: { code: 'guatemala', parentCode: 'earth' } } as any;
-    challengesService = new ChallengesService(couchService, new DialogGuardService({ start: vi.fn(), stop: vi.fn() } as any), userService);
+    const dialogGuard = new DialogGuardService({ start: vi.fn(), stop: vi.fn() } as any);
+    challengesService = new ChallengesService(couchService, dialogGuard, userService, stateService);
     service = new ChallengesProgressService(couchService, stateService, userService, challengesService, dialog);
   });
 
@@ -273,15 +274,15 @@ describe('ChallengesProgressService', () => {
     progressDocs.k = progress('k', { user: 'juan' });
     progressDocs.i = progress('i', { taskId: 'join' });
     progressDocs.j = progress('j', { taskId: 'join' });
-    let earned: number;
+    let totals: { earned: number, learners: number };
 
-    service.groupEarned(normalized([ voiceTask, joinTask ])).subscribe(result => earned = result);
-    expect(earned).toBe((5 + 1) * 2 + 1);
+    service.groupTotals(normalized([ voiceTask, joinTask ])).subscribe(result => totals = result);
+    expect(totals).toEqual({ earned: (5 + 1) * 2 + 1, learners: 2 });
 
-    service.groupEarned(normalized([ { id: 'voice', type: 'voice_post', reward: 2 }, joinTask ])).subscribe(result => earned = result);
-    expect(earned).toBe((1 + 1) * 2 + 1);
+    service.groupTotals(normalized([ { id: 'voice', type: 'voice_post', reward: 2 }, joinTask ])).subscribe(result => totals = result);
+    expect(totals.earned).toBe((1 + 1) * 2 + 1);
 
-    service.groupEarned({ ...normalized([ voiceTask, joinTask ]), goal: 4 }).subscribe(result => earned = result);
-    expect(earned).toBe(4);
+    service.groupTotals({ ...normalized([ voiceTask, joinTask ]), goal: 4 }).subscribe(result => totals = result);
+    expect(totals.earned).toBe(4);
   });
 });
