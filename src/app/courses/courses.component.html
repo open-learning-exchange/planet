@@ -162,12 +162,12 @@
       <ng-container matColumnDef="courseTitle">
         <mat-header-cell *matHeaderCellDef mat-sort-header="courseTitle" i18n> Title </mat-header-cell>
         <mat-cell *matCellDef="let element" class="list-content-menu card-title">
+          @if (element.doc.coverFileName) {
+            <img class="list-cover" [src]="coverImageUrl(element.doc)" alt="" loading="lazy" decoding="async" />
+          }
           <h3 class="header">
             <ng-container *ngTemplateOutlet="headerText"></ng-container>
             <ng-template #headerText>
-              @if (element.doc.coverFileName) {
-                <img class="list-cover" [src]="coverImageUrl(element.doc)" alt="" loading="lazy" decoding="async" />
-              }
               <a class="break-word" [ngClass]="{ 'cursor-pointer': !isDialog && !isForm }" [routerLink]="!isDialog && !isForm ? ['view', element._id] : ['/courses/view', element._id]" [target]="isDialog || isForm ? '_blank' : null">
                 {{element.doc.courseTitle | truncateText:180}}
               </a>
