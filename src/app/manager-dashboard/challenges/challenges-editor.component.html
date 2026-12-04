@@ -140,7 +140,7 @@
                     <mat-error><planet-form-error-messages [control]="form.controls.title"></planet-form-error-messages></mat-error>
                   </mat-form-field>
                   <mat-form-field>
-                    <mat-label i18n>Community goal ($)</mat-label>
+                    <mat-label i18n>Community goal ({{ currency }})</mat-label>
                     <input matInput type="number" formControlName="goal" min="1" required>
                     <mat-error><planet-form-error-messages [control]="form.controls.goal"></planet-form-error-messages></mat-error>
                   </mat-form-field>
@@ -167,7 +167,7 @@
                   <h3 class="grow" i18n>Rewards</h3>
                   <button mat-button color="primary" type="button" (click)="goTo(2)" i18n>Add or remove tasks</button>
                 </div>
-                <small class="grey-text-color" i18n>Success needs every task that isn't a bonus · up to ${{ maxEarnable }} per learner</small>
+                <small class="grey-text-color" i18n>Success needs every task that isn't a bonus · up to {{ currency }}{{ maxEarnable }} per learner</small>
                 @if (!hasRequiredTask()) {
                   <div class="banner error">
                     <mat-icon>error</mat-icon>
@@ -179,7 +179,7 @@
                     <thead>
                       <tr>
                         <th i18n>Task</th>
-                        <th i18n>Reward ($)</th>
+                        <th i18n>Reward ({{ currency }})</th>
                         <th i18n>Count</th>
                         <th i18n>To finish</th>
                         <th i18n>Paid up to</th>
@@ -283,7 +283,7 @@
             <div class="stats">
               <div class="card">
                 <small class="grey-text-color" i18n>Community total</small>
-                <span class="stat-value">@if (totals) { ${{ totals.earned | number }} } @else { – } <small class="grey-text-color" i18n>of ${{ saved.goal | number }}</small></span>
+                <span class="stat-value">@if (totals) { {{ currency }}{{ totals.earned | number }} } @else { – } <small class="grey-text-color" i18n>of {{ currency }}{{ saved.goal | number }}</small></span>
                 <span class="meter"><span [style.width.%]="(totals?.earned ?? 0) / saved.goal * 100"></span></span>
               </div>
               <div class="card">
@@ -331,7 +331,7 @@
             <dl class="details">
               <dt i18n>Title</dt><dd>{{ preview.title }}</dd>
               <dt i18n>Dates</dt><dd>{{ preview.startsAt }} – {{ preview.endsAt }}</dd>
-              <dt i18n>Goal</dt><dd>${{ preview.goal | number }}</dd>
+              <dt i18n>Goal</dt><dd>{{ currency }}{{ preview.goal | number }}</dd>
               <dt i18n>Reminder</dt><dd>{{ preview.notificationMessage || preview.title }}</dd>
               <dt i18n>Success message</dt><dd>{{ preview.successMessage }}</dd>
             </dl>

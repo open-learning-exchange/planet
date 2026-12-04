@@ -40,6 +40,10 @@ export class ChallengesTimelineComponent implements OnInit {
     private planetMessageService: PlanetMessageService
   ) {}
 
+  get currency() {
+    return this.challengesService.currencySymbol;
+  }
+
   ngOnInit() {
     this.load();
   }

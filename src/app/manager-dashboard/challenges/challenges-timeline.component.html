@@ -33,9 +33,9 @@
                   <small class="grey-text-color">
                     <span i18n>{row.status, select, running {Running} upcoming {Upcoming} other {Ended}}</span>
                     @if (totals[row.challenge._id]; as total) {
-                      · ${{ total.earned | number }} / ${{ row.challenge.goal | number }} · <span i18n>{total.learners, plural, =1 {1 learner} other {{{ total.learners }} learners}}</span>
+                      · {{ currency }}{{ total.earned | number }} / {{ currency }}{{ row.challenge.goal | number }} · <span i18n>{total.learners, plural, =1 {1 learner} other {{{ total.learners }} learners}}</span>
                     } @else {
-                      · <span i18n>goal ${{ row.challenge.goal | number }}</span>
+                      · <span i18n>goal {{ currency }}{{ row.challenge.goal | number }}</span>
                     }
                   </small>
                 </span>

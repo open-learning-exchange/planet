@@ -315,13 +315,18 @@ export class ChallengesEditorComponent implements OnInit, CanComponentDeactivate
     this.scroller.nativeElement.scrollTop = 0;
   }
 
+  get currency() {
+    return this.challengesService.currencySymbol;
+  }
+
   // Read through the engine's normalizer, so an empty cap shows the one learners are paid up to
   rewardRule(task: Partial<ChallengeTask>) {
     const { reward, countBy, maxCount } = this.challengesService.normalizeTask(task);
+    const amount = `${this.currency}${reward}`;
     if (!this.repeats(task)) {
-      return $localize`$${reward}:reward: once`;
+      return $localize`${amount}:reward: once`;
     }
-    const each = countBy === 'day' ? $localize`$${reward}:reward: per day` : $localize`$${reward}:reward: each`;
+    const each = countBy === 'day' ? $localize`${amount}:reward: per day` : $localize`${amount}:reward: each`;
     return $localize`${each}:reward: · up to ${maxCount}:count:`;
   }
 

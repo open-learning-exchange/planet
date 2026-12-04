@@ -40,6 +40,10 @@ export class ChallengesAnnouncementComponent implements OnInit {
     this.coursesService.requestCourses();
   }
 
+  get currency() {
+    return this.challengesService.currencySymbol;
+  }
+
   coverImageUrl(): string {
     return this.coverPreviewUrl || this.challengesService.coverImageUrl(this.challenge);
   }
@@ -57,16 +61,17 @@ export class ChallengesAnnouncementComponent implements OnInit {
   }
 
   rewardLabel(task: ChallengeTask): string {
+    const amount = `${this.currency}${task.reward}`;
     if (this.isRepeatable(task) && (task.countBy === 'day' || task.type === 'login')) {
-      return $localize`$${task.reward}:reward: per day`;
+      return $localize`${amount}:reward: per day`;
     }
     switch (task.type) {
-      case 'voice_post': return $localize`$${task.reward}:reward: per voice`;
-      case 'voice_reply': return $localize`$${task.reward}:reward: per reply`;
-      case 'resource_open': return $localize`$${task.reward}:reward: per resource`;
-      case 'rating': return $localize`$${task.reward}:reward: per rating`;
-      case 'course_step': return $localize`$${task.reward}:reward: per step`;
-      default: return `$${task.reward}`;
+      case 'voice_post': return $localize`${amount}:reward: per voice`;
+      case 'voice_reply': return $localize`${amount}:reward: per reply`;
+      case 'resource_open': return $localize`${amount}:reward: per resource`;
+      case 'rating': return $localize`${amount}:reward: per rating`;
+      case 'course_step': return $localize`${amount}:reward: per step`;
+      default: return amount;
     }
   }
 

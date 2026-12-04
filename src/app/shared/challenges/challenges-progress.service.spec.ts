@@ -66,7 +66,8 @@ describe('ChallengesProgressService', () => {
     userService = { get: vi.fn().mockReturnValue(user), doesUserHaveRole: vi.fn().mockReturnValue(false), userChange$: EMPTY };
     dialog = { open: vi.fn() };
     const stateService = { configuration: { code: 'guatemala', parentCode: 'earth' } } as any;
-    challengesService = new ChallengesService(couchService, new DialogGuardService({ start: vi.fn(), stop: vi.fn() } as any), userService);
+    const dialogGuard = new DialogGuardService({ start: vi.fn(), stop: vi.fn() } as any);
+    challengesService = new ChallengesService(couchService, dialogGuard, userService, stateService);
     service = new ChallengesProgressService(couchService, stateService, userService, challengesService, dialog);
   });
 

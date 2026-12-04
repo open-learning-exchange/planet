@@ -12,7 +12,9 @@ describe('ChallengesAnnouncementDialogComponent', () => {
 
   const createComponent = () => {
     const userService = { userChange$: EMPTY };
-    const challengesService = new ChallengesService({} as any, new DialogGuardService({} as any), userService as any);
+    const challengesService = new ChallengesService(
+      {} as any, new DialogGuardService({} as any), userService as any, { configuration: {} } as any
+    );
     const component = new ChallengesAnnouncementDialogComponent({} as any, challengesService, progressService, challenge as any);
     component.ngOnInit();
     return component;

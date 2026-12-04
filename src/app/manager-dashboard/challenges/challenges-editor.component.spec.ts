@@ -13,7 +13,10 @@ describe('ChallengesEditorComponent', () => {
   let managerService: any;
 
   const createComponent = (id?: string) => {
-    const challengesService = new ChallengesService({} as any, new DialogGuardService({} as any), { userChange$: EMPTY } as any);
+    const stateService = { configuration: { currency: { code: 'GTQ', symbol: 'Q' } } };
+    const challengesService = new ChallengesService(
+      {} as any, new DialogGuardService({} as any), { userChange$: EMPTY } as any, stateService as any
+    );
     const progressService = {
       userProgress: vi.fn().mockReturnValue({ tasks: [], earned: 0, complete: false, succeeded: false }),
       maxEarnable: vi.fn().mockReturnValue(0),
@@ -65,8 +68,8 @@ describe('ChallengesEditorComponent', () => {
     component.addTask('resource_open');
     component.tasks.at(1).patchValue({ targetId: 'resource-1', requiredCount: 3 });
 
-    expect(component.rewardRule(component.tasks.at(0).value)).toBe('$1 each · up to 1');
-    expect(component.rewardRule(component.tasks.at(1).value)).toBe('$1 once');
+    expect(component.rewardRule(component.tasks.at(0).value)).toBe('Q1 each · up to 1');
+    expect(component.rewardRule(component.tasks.at(1).value)).toBe('Q1 once');
 
     component.form.patchValue({ title: 'Reto', goal: 100, startDate: new Date(2026, 11, 1), endDate: new Date(2026, 11, 31) });
     component.save();

@@ -7,6 +7,7 @@ import { CouchService } from '@shared/database/couchdb.service';
 import { findDocuments } from '@shared/database/mango-queries';
 import { DialogGuardService } from '@shared/dialogs/dialog-guard.service';
 import { UserService } from '@shared/auth/user.service';
+import { StateService } from '@shared/state.service';
 import { couchAttachmentUrl } from '@shared/utils';
 
 import { environment } from '../../../environments/environment';
@@ -62,9 +63,14 @@ export class ChallengesService {
   constructor(
     private couchService: CouchService,
     private dialogGuard: DialogGuardService,
-    private userService: UserService
+    private userService: UserService,
+    private stateService: StateService
   ) {
     this.userService.userChange$.pipe(filter(user => !user?.name)).subscribe(() => this.announced.clear());
+  }
+
+  get currencySymbol(): string {
+    return this.stateService.configuration.currency?.symbol || '$';
   }
 
   getChallenges(): Observable<PlanetChallenge[]> {
