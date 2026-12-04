@@ -132,7 +132,7 @@ export class CoursesStepViewComponent implements OnInit, OnDestroy {
       this.attempts = 0;
       this.coursesService.requestCourse({ courseId: this.courseId, parent: this.parent });
     });
-    this.chatService.listAIProviders().subscribe((providers) => {
+    this.chatService.listAIProviders().pipe(takeUntil(this.onDestroy$)).subscribe((providers) => {
       this.hasAIProvider = providers.length > 0;
     });
   }
