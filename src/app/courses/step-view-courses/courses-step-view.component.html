@@ -242,10 +242,9 @@
       @if (resource?._attachments) {
         <div>
           @if (stepDetail.resources.length > 1 && isMobile()) {
-            <mat-chip-listbox class="resource-chips" aria-label="Resources" i18n-aria-label hideSingleSelectionIndicator (change)="onResourceChange($event.value)">
+            <mat-chip-listbox class="resource-chips" aria-label="Resources" i18n-aria-label hideSingleSelectionIndicator (change)="onResourceChipChange($event)">
               @for (option of stepDetail.resources; track option) {
-                <!-- The chosen chip isn't selectable, or a second tap would deselect it and leave no resource -->
-                <mat-chip-option [value]="option" [selected]="option === resource" [selectable]="option !== resource">
+                <mat-chip-option [value]="option" [selected]="option === resource">
                   <planet-resource-icon [resource]="option" [showTooltip]="false"></planet-resource-icon>{{option.title}}
                 </mat-chip-option>
               }

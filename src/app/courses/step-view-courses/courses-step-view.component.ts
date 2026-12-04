@@ -12,7 +12,7 @@ import { MatButtonToggleGroup, MatButtonToggle } from '@angular/material/button-
 import { FormsModule } from '@angular/forms';
 import { MatTooltip } from '@angular/material/tooltip';
 import { MatTabGroup, MatTab } from '@angular/material/tabs';
-import { MatChipListbox, MatChipOption } from '@angular/material/chips';
+import { MatChipListbox, MatChipListboxChange, MatChipOption } from '@angular/material/chips';
 
 import { UserService } from '@shared/auth/user.service';
 import { StateService } from '@shared/state.service';
@@ -298,6 +298,15 @@ export class CoursesStepViewComponent implements OnInit, OnDestroy {
   }
 
   onResourceChange(value) {
+    this.resource = value;
+  }
+
+  onResourceChipChange({ source, value }: MatChipListboxChange) {
+    // A second tap on the open chip deselects it
+    if (!value) {
+      source.value = this.resource;
+      return;
+    }
     this.resource = value;
   }
 
