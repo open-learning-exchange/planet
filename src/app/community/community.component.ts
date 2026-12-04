@@ -263,7 +263,6 @@ export class CommunityComponent implements OnInit, OnDestroy {
     this.communityDataLoading = true;
     this.activeReplyId = null;
     this.news = [];
-    this.councillors = [];
     this.clearMemberData();
     this.newsRequestSubscription?.unsubscribe();
     const planetCode = this.planetCode;
@@ -286,7 +285,6 @@ export class CommunityComponent implements OnInit, OnDestroy {
         this.teamId = this.team._id;
         this.communityReady = true;
         this.requestNews(planetCode);
-        this.requestUsers(planetCode);
         if (!this.isLoggedIn) {
           this.teamLoading = false;
           this.communityDataLoading = false;
@@ -310,6 +308,7 @@ export class CommunityComponent implements OnInit, OnDestroy {
     };
     this.teamLoading = true;
     this.communityDataLoading = true;
+    this.requestUsers(this.planetCode);
     return this.getLinks().pipe(
       switchMap((res) => {
         this.setLinksAndFinances(res);
@@ -326,6 +325,7 @@ export class CommunityComponent implements OnInit, OnDestroy {
   }
 
   private clearMemberData() {
+    this.councillors = [];
     this.links = [];
     this.finances = [];
     this.reports = [];
