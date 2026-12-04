@@ -1,10 +1,8 @@
-ARG BASE_IMAGE=treehouses/node:3.21
-
-FROM ${BASE_IMAGE}
+FROM alpine:3.24
 LABEL maintainer="dogi@ole.org,mutugiii@ole.org"
 
 RUN apk update \
-    && apk add --no-cache bash curl git jq ca-certificates
+    && apk add --no-cache bash curl git jq ca-certificates nodejs npm
 
 RUN npm install -g add-cors-to-couchdb
 
