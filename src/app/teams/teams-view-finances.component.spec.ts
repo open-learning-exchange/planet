@@ -308,7 +308,7 @@ describe('TeamsViewFinancesComponent', () => {
   });
 
   it('saves kept receipts as stubs, inlines new ones and lists unusable ones in one write', async () => {
-    const updateTeam = vi.spyOn(TestBed.inject(TeamsService), 'updateTeam').mockReturnValue(of({}));
+    const updateTransaction = vi.spyOn(TestBed.inject(TeamsService), 'updateTransaction').mockReturnValue(of({}));
     const stub = { content_type: 'image/png', length: 4, stub: true };
     const oldTransaction: any = { ...mockFinances[1], _rev: '1-a', _attachments: { 'kept.png': stub, 'dropped.png': stub } };
     const receiptImages = {
@@ -323,8 +323,8 @@ describe('TeamsViewFinancesComponent', () => {
 
     const result = await component.submitTransaction({ ...oldTransaction, receiptImages }, oldTransaction).toPromise();
 
-    expect(updateTeam).toHaveBeenCalledOnce();
-    expect(updateTeam.mock.calls[0][0]._attachments).toEqual({
+    expect(updateTransaction).toHaveBeenCalledOnce();
+    expect(updateTransaction.mock.calls[0][0]._attachments).toEqual({
       'kept.png': stub,
       'new.png': { content_type: 'image/png', data: btoa('data') }
     });
