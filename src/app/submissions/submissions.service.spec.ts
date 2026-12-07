@@ -297,30 +297,19 @@ describe('SubmissionsService survey exports', () => {
 
   });
 
-  it('preserves an age of zero in the AI analysis payload', async () => {
-    const getPrompt = vi.fn().mockReturnValue(of({ chat: 'Analysis' }));
-    (service as any).chatService = { getPrompt };
+  it('streams the AI analysis as an unsaved turn, without the collector\'s age and gender', async () => {
+    const streamPrompt = vi.fn().mockReturnValue(of({ type: 'partial', response: 'Analy' }, { type: 'final', completionText: 'Analysis' }));
+    (service as any).chatService = { streamPrompt };
 
-    await service.analyseResponses(
+    const analysis = await service.analyseResponses(
       { ...exam, type: 'survey', description: '', questions: [ { body: 'Question', type: 'text' } ] },
-      [ { ...submissionWithEmbeddedTeam, user: { age: 0 } } ]
+      [ { ...submissionWithEmbeddedTeam, user: { age: 34, gender: 'female' } } ]
     );
 
-    expect(getPrompt.mock.calls[0][0].content).toContain('"age": 0');
-  });
-
-  it('sends only a specified gender in the AI analysis payload', async () => {
-    const getPrompt = vi.fn().mockReturnValue(of({ chat: 'Analysis' }));
-    (service as any).chatService = { getPrompt };
-
-    await service.analyseResponses(
-      { ...exam, type: 'survey', description: '', questions: [ { body: 'Question', type: 'text' } ] },
-      [ { ...submissionWithEmbeddedTeam, user: { age: 20 } }, { ...submissionWithEmbeddedTeam, user: { age: 20, gender: ' Other ' } } ]
-    );
-
-    const { content } = getPrompt.mock.calls[0][0];
-    expect(content).toContain('"gender": "other"');
-    expect(content).not.toContain('didNotSpecify');
+    const [ { content, save } ] = streamPrompt.mock.calls[0];
+    expect(save).toBe(false);
+    expect(content).not.toMatch(/"age"|"gender"|userInfo/);
+    expect(analysis).toEqual({ chat: 'Analysis' });
   });
 
   it('charts a myPlanet Other answer, saved as the typed text alone, as Other', () => {

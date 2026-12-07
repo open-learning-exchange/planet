@@ -1,6 +1,6 @@
 import { Inject, Injectable, LOCALE_ID } from '@angular/core';
-import { EMPTY, Observable, Subject, of, forkJoin } from 'rxjs';
-import { catchError, map, switchMap, tap } from 'rxjs/operators';
+import { EMPTY, Observable, Subject, of, forkJoin, lastValueFrom } from 'rxjs';
+import { catchError, filter, map, switchMap, tap } from 'rxjs/operators';
 import type { ChartConfiguration } from 'chart.js';
 
 import { findDocuments } from '@shared/database/mango-queries';
@@ -17,7 +17,7 @@ import { surveyAnalysisPrompt } from '@shared/ai/ai-prompts.constants';
 import { loadChart, createChartCanvas, renderNoDataPlaceholder, chartColors } from '@shared/charts/chart.utils';
 import { PdfService } from '@shared/export/pdf.service';
 import { MarkdownRenderService } from '@shared/markdown/markdown-render.service';
-import { getGenderLabel, parseGender } from '@shared/demographics/gender.constants';
+import { getGenderLabel } from '@shared/demographics/gender.constants';
 
 import { CoursesService } from '../courses/courses.service';
 import { attemptPasses, questionMarks } from '../courses/courses.utils';
@@ -804,14 +804,6 @@ export class SubmissionsService {
   }
 
   async analyseResponses(exam: any, submissions: any) {
-    const userSubmissions = submissions.map(submission => ({
-      userInfo: {
-        age: ageFromUser(submission.lastUpdateTime, submission.user),
-        gender: parseGender(submission.user.gender)
-      },
-      answers: submission.answers
-    }));
-
     const getResponse = (answer, type) => {
       let result;
       switch (type) {
@@ -831,14 +823,9 @@ export class SubmissionsService {
     };
 
     const payload = exam.questions.map((question, questionIndex) => {
-      const responses = userSubmissions.map(submission => {
-        const answer = submission.answers[questionIndex];
-        const responseItem = {
-          userInfo: submission.userInfo,
-          response: getResponse(answer, question.type)
-        };
-        return responseItem;
-      });
+      const responses = submissions.map(submission => ({
+        response: getResponse(submission.answers[questionIndex], question.type)
+      }));
 
       const payloadItem = {
         question: `Question ${questionIndex + 1} - ${question.body}`,
@@ -853,21 +840,15 @@ export class SubmissionsService {
     let response;
     try {
       const payloadString = JSON.stringify(payload, null, 2);
-      response = await this.chatService.getPrompt(
-        {
-          content: surveyAnalysisPrompt(exam.type, exam.name, exam.description, payloadString)
-        },
-        false
-      ).toPromise();
+      const final = await lastValueFrom(this.chatService.streamPrompt({
+        content: surveyAnalysisPrompt(exam.type, exam.name, exam.description, payloadString),
+        save: false
+      }).pipe(filter(message => message.type === 'final')));
+      response = { chat: final.completionText };
 
       this.planetMessageService.showMessage($localize`AI analysis completed successfully.`);
     } catch (error) {
-      let message = '';
-      if (error && error.status === 0) {
-        message = $localize`Error analyzing responses: Chat API is not available.`;
-      } else {
-        message = $localize`Error analyzing responses: ${error.error?.message || error.message || error}`;
-      }
+      const message = $localize`Error analyzing responses: ${error.message}`;
       this.planetMessageService.showAlert(message);
       response = { chat: message };
     }
