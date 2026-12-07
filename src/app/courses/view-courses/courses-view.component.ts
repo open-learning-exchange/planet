@@ -1,12 +1,12 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { ActivatedRoute, ActivatedRouteSnapshot, ParamMap, Router, RouterLink, RouterStateSnapshot } from '@angular/router';
 import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
-import { Observable, Subject, defer } from 'rxjs';
-import { takeUntil, switchMap, take, filter, map, finalize } from 'rxjs/operators';
+import { Observable, Subject, combineLatest, defer, of } from 'rxjs';
+import { takeUntil, switchMap, take, filter, map, finalize, catchError } from 'rxjs/operators';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconButton, MatButton, MatAnchor } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { NgTemplateOutlet, NgClass } from '@angular/common';
+import { NgClass } from '@angular/common';
 import {
   MatExpansionPanel,
   MatExpansionPanelHeader,
@@ -17,8 +17,10 @@ import {
 import { MatDialog } from '@angular/material/dialog';
 
 import { UserService } from '@shared/auth/user.service';
+import { findDocuments } from '@shared/database/mango-queries';
 import { StateService } from '@shared/state.service';
-import { DeviceInfoService, DeviceType } from '@shared/ui/device-info.service';
+import { DeviceInfoService } from '@shared/ui/device-info.service';
+import { ViewActionsComponent } from '@shared/ui/view-actions.component';
 import { trackByIndex } from '@shared/tables/table.helpers';
 import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.component';
 import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
@@ -40,7 +42,6 @@ import { ResourcesMenuComponent } from '../../resources/view-resources/resources
   imports: [
     MatToolbar,
     MatIcon,
-    NgTemplateOutlet,
     MatIconButton,
     MatMenuTrigger,
     MatMenu,
@@ -59,7 +60,8 @@ import { ResourcesMenuComponent } from '../../resources/view-resources/resources
     MatAnchor,
     RouterLink,
     MatMenuItem,
-    PlanetLoadingSpinnerComponent
+    PlanetLoadingSpinnerComponent,
+    ViewActionsComponent
   ]
 })
 export class CoursesViewComponent implements OnInit, OnDestroy {
@@ -77,9 +79,7 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
   currentUser = this.userService.get();
   planetConfiguration = this.stateService.configuration;
   examText: 'retake' | 'take' = 'take';
-  readonly deviceType = this.deviceInfoService.deviceType;
   readonly isMobile = this.deviceInfoService.isMobile;
-  deviceTypes: typeof DeviceType = DeviceType;
   courseIcons = courseIcons;
   trackByFn = trackByIndex;
   constructor(
@@ -120,18 +120,23 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
         this.progress = progress;
         this.isUserEnrolled = this.checkMyCourses(course._id);
         this.canManage = this.coursesService.canManageCourse(this.courseDetail, { readOnly: this.parent });
-        return this.stateService.getCouchState('exams', 'local');
+        return combineLatest([
+          this.stateService.getCouchState('exams', 'local'),
+          this.getUngradedExamParentIds(course)
+        ]);
       }),
       takeUntil(this.onDestroy$)
-    ).subscribe((exams) => {
+    ).subscribe(([ exams, ungradedIds ]: [ any[], Set<string> ]) => {
       const latestDoc = (doc) => doc && exams.find(exam => exam._id === doc._id) || doc;
       this.courseDetail.steps = this.courseDetail.steps.map((step, index) => {
+        const exam = latestDoc(step.exam);
         const survey = latestDoc(step.survey);
         const surveyChanged = step.survey?._id !== survey?._id || step.survey?._rev !== survey?._rev;
         const nextStep = {
           ...step,
-          exam: latestDoc(step.exam),
+          exam,
           survey,
+          requiresGrading: !step.progress?.passed && !!exam?._id && ungradedIds.has(`${exam._id}@${this.courseDetail._id}`),
           ...(surveyChanged ? { surveyText: undefined, surveyStatusRev: undefined } : {})
         };
         if (surveyChanged && step.surveyStatusRev !== undefined && survey?.questions?.length) {
@@ -154,6 +159,23 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
   ngOnDestroy() {
     this.onDestroy$.next();
     this.onDestroy$.complete();
+  }
+
+  private getUngradedExamParentIds(course: any): Observable<Set<string>> {
+    const userName = this.userService.get()?.name;
+    const parentIds = (course?.steps || [])
+      .filter(step => step.exam?._id)
+      .map(step => `${step.exam._id}@${course._id}`);
+    if (this.parent || !this.isUserEnrolled || !userName || parentIds.length === 0 || !this.submissionsService?.getSubmissions) {
+      return of(new Set<string>());
+    }
+    return this.submissionsService.getSubmissions(findDocuments(
+      { type: 'exam', status: 'requires grading', 'user.name': userName, parentId: { $in: parentIds } },
+      [ 'parentId' ]
+    )).pipe(
+      map((docs: any[]) => new Set(docs.map(doc => doc.parentId))),
+      catchError(() => of(new Set<string>()))
+    );
   }
 
   setStepButtonStatus(step, stepNum, stepClickedNum = stepNum, getPrevious = true) {

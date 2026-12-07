@@ -1,4 +1,4 @@
-<planet-list-toolbar [activeFilters]="activeFilters" [searchValue]="searchValue" (clearFilters)="shownStatusChange('pending')">
+<planet-list-toolbar [activeFilters]="activeFilters" [searchValue]="searchValue" (clearFilters)="resetFilter()">
   <button class="btnBack" mat-icon-button routerLink="/manager">
     <mat-icon>arrow_back</mat-icon>
   </button>
@@ -17,23 +17,13 @@
     </mat-button-toggle-group>
   </ng-template>
   <ng-template #listSearch>
-    <mat-icon>search</mat-icon>
-    <mat-form-field class="font-size-1">
-      <mat-label i18n>Search</mat-label>
-      <input
-        matInput
-        (keyup)="requestListFilter($event.target.value)"
-        [value]="searchValue">
-      <button type="button" mat-icon-button matSuffix (click)="searchValue = ''; requestListFilter('')" [style.visibility]="searchValue ? 'visible' : 'hidden'" matTooltip="Clear search" i18n-matTooltip i18n-aria-label aria-label="Clear search">
-        <mat-icon>close</mat-icon>
-      </button>
-    </mat-form-field>
+    <planet-search-field label="Search" i18n-label [value]="searchValue" (valueChange)="requestListFilter($event)"></planet-search-field>
   </ng-template>
 </planet-list-toolbar>
 <div class="space-container">
   <mat-toolbar>
     <mat-toolbar-row class="primary-color font-size-1">
-      <span i18n>{ shownStatus, select,
+      <span class="ellipsis-title" i18n>{ shownStatus, select,
         pending {Your Current List of Requests}
         accepted {{ planetType, select, nation {Connected Community Networks} center {Connected Regions} }} }
       </span>
@@ -50,30 +40,39 @@
       <planet-requests-table [data]="filteredData" (requestUpdate)="getCommunityList()"></planet-requests-table>
     }
     @if (shownStatus==='accepted') {
-      @for (hub of hubs; track hub) {
-        <mat-expansion-panel>
-          <mat-expansion-panel-header>
-            <mat-panel-title>{{hub.name}}</mat-panel-title>
-            @if (hub?.planetId) {
-              <a mat-button class="margin-lr-10" (click)="view(hub.planetId)" i18n>View</a>
-            }
-            <a mat-button class="margin-lr-10" (click)="deleteHub(hub, $event)" i18n>
-            <mat-icon>delete</mat-icon>Delete Network
-          </a>
-          </mat-expansion-panel-header>
-          <div class="panel-table-scroll">
-            <planet-requests-table [hubs]="hubs" [hub]="hub" [data]="hub.children" (requestUpdate)="getCommunityList()"></planet-requests-table>
-          </div>
-        </mat-expansion-panel>
+      <mat-accordion multi>
+        @for (hub of hubs; track hub._id) {
+          @if (!searchValue || hub.children.length || hub.hubPlanetDoc) {
+            <mat-expansion-panel [expanded]="!!searchValue">
+              <mat-expansion-panel-header>
+                <mat-panel-title>{{hub.name}}</mat-panel-title>
+                @if (hub?.planetId) {
+                  <a mat-button class="margin-lr-10" (click)="view(hub.planetId)" i18n>View</a>
+                }
+                <a mat-button class="margin-lr-10" (click)="deleteHub(hub, $event)" i18n>
+                <mat-icon>delete</mat-icon>Delete Network
+              </a>
+              </mat-expansion-panel-header>
+              <div class="panel-table-scroll">
+                <planet-requests-table [hubs]="hubs" [hub]="hub" [data]="hub.children" (requestUpdate)="getCommunityList()"></planet-requests-table>
+              </div>
+            </mat-expansion-panel>
+          }
+        }
+        @if (!searchValue || sandboxPlanets.length) {
+          <mat-expansion-panel [expanded]="!!searchValue">
+            <mat-expansion-panel-header>
+              <mat-panel-title i18n>Sandbox</mat-panel-title>
+            </mat-expansion-panel-header>
+            <div class="panel-table-scroll">
+              <planet-requests-table [hubs]="hubs" [data]="sandboxPlanets" (requestUpdate)="getCommunityList()"></planet-requests-table>
+            </div>
+          </mat-expansion-panel>
+        }
+      </mat-accordion>
+      @if (searchValue && !filteredData.length) {
+        <div i18n>{ planetType, select, nation {No Communities Found} center {No Nations Found} }</div>
       }
-      <mat-expansion-panel>
-        <mat-expansion-panel-header>
-          <mat-panel-title i18n>Sandbox</mat-panel-title>
-        </mat-expansion-panel-header>
-        <div class="panel-table-scroll">
-          <planet-requests-table [hubs]="hubs" [data]="sandboxPlanets" (requestUpdate)="getCommunityList()"></planet-requests-table>
-        </div>
-      </mat-expansion-panel>
     }
   </div>
 </div>

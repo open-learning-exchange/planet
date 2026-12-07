@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
-import { catchError, switchMap, map, tap } from 'rxjs/operators';
-import { of, Observable, Subject, BehaviorSubject, forkJoin, throwError } from 'rxjs';
+import { switchMap, map, tap } from 'rxjs/operators';
+import { of, Observable, Subject, BehaviorSubject, forkJoin } from 'rxjs';
 
 import { CouchService } from '@shared/database/couchdb.service';
 import { findDocuments } from '@shared/database/mango-queries';
@@ -80,21 +80,16 @@ export class UserService {
   }
 
   setUserAndShelf(user: any) {
-    return this.couchService.get(`${this.usersDb}/org.couchdb.user:${user.name}`)
-      .pipe(catchError((error) => {
-        if (error.status !== 404) {
-          return throwError(error);
-        }
-        // If not found in users database, just use userCtx object
-        this.user = user;
-        return of(undefined);
-      }),
-      switchMap((userData: any) => {
+    // Not a GET: the browser can reuse its copy from before login, which has no password fields
+    return this.couchService.post(`${this.usersDb}/_find`, { selector: { _id: `org.couchdb.user:${user.name}` } })
+      .pipe(switchMap(({ docs: [ userData ] }) => {
         if (userData) {
           this.credentials = this.getCredentials(userData);
           this.user = this.getUserProperties(userData);
           this.user.roles = [ ...this.user.roles, ...user.roles ].reduce(dedupeShelfReduce, []);
           this.userChange.next(this.user);
+        } else {
+          this.user = user;
         }
         // Get configuration information next if not in testing environment
         if (!environment.test) {
@@ -279,10 +274,10 @@ export class UserService {
     return this.couchService.findAll('attachments', query).pipe(
       switchMap((attachmentDocs: any[]) => {
         const obs = users.reduce((obsArr, user) => {
-          const key = user._attachments && Object.keys(user._attachments)[0];
+          const attachment = user._attachments?.img;
           const attachmentDoc = attachmentDocs.find(aDoc => aDoc.userId === user._id);
-          const aDocDigest = attachmentDoc && attachmentDoc._attachments[key] && attachmentDoc._attachments[key].digest;
-          if (key && ((attachmentDoc === undefined && addNew) || user._attachments[key].digest !== aDocDigest)) {
+          const replicatedDigest = attachmentDoc?._attachments?.img?.digest;
+          if ((attachment || replicatedDigest) && ((attachmentDoc === undefined && addNew) || attachment?.digest !== replicatedDigest)) {
             return [ ...obsArr, this.getProfileImage(user, attachmentDoc) ];
           }
           return obsArr;

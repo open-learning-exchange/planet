@@ -382,7 +382,10 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
       ], { relativeTo: this.route });
       this.location.replaceState(this.router.serializeUrl(currentQuestion), '', history.state);
     }
-    this.router.navigate([ { ...this.questionRouteParams(), questionNum: this.questionNum + direction } ], { relativeTo: this.route });
+    this.router.navigate(
+      [ { ...this.questionRouteParams(), questionNum: this.questionNum + direction } ],
+      { relativeTo: this.route, queryParamsHandling: 'preserve' }
+    );
     this.isNewQuestion = true;
   }
 
@@ -413,7 +416,7 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
     this.router.navigate([ this.route.snapshot.params.snap ? '../../' : '../',
       this.mode === 'take' ? {} :
       { type: this.mode === 'grade' ? 'exam' : 'survey', ...(surveyid ? { surveyid } : {}) }
-    ], { relativeTo: this.route });
+    ], { relativeTo: this.route, queryParamsHandling: 'preserve' });
     this.isNewQuestion = true;
   }
 

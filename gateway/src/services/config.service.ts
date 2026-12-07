@@ -6,7 +6,7 @@ export interface Configuration {
   code: string;
   parentCode: string;
   models: Record<string, string>;
-  assistant: { instructions: string };
+  promptProfiles: { general_chat: string };
 }
 
 let snapshot: Configuration | undefined;
@@ -29,7 +29,7 @@ const toConfiguration = (doc: any): Configuration => ({
   'code': stringOrEmpty(doc.code),
   'parentCode': stringOrEmpty(doc.parentCode),
   'models': stringsOnly(doc.models),
-  'assistant': { 'instructions': stringOrEmpty(doc.assistant?.instructions) }
+  'promptProfiles': { 'general_chat': stringOrEmpty(doc.promptProfiles?.general_chat) }
 });
 
 const read = async (): Promise<Configuration> => {
@@ -48,7 +48,6 @@ const read = async (): Promise<Configuration> => {
   }
 };
 
-// Read until the planet's configuration is found, then keep it until the gateway restarts
 export const getConfiguration = async (): Promise<Configuration> => {
   if (snapshot) {
     return snapshot;
@@ -57,11 +56,16 @@ export const getConfiguration = async (): Promise<Configuration> => {
   return reading;
 };
 
-// For writes stamped with the planet's code and parent, which a manager can change while the gateway runs
-export const getCurrentConfiguration = async (): Promise<Configuration> => {
-  const doc = await readDocument().catch((error) => {
-    console.error(`Error reading the planet configuration: ${error}`);
-    throw unavailable();
-  });
-  return toConfiguration(doc || {});
+const readCurrentDocument = () => readDocument().catch((error) => {
+  console.error(`Error reading the planet configuration: ${error}`);
+  throw unavailable();
+});
+
+export const getCurrentConfiguration = async (): Promise<Configuration> => toConfiguration(await readCurrentDocument() || {});
+
+export const reloadConfiguration = async (): Promise<void> => {
+  const doc = await readCurrentDocument();
+  if (doc) {
+    snapshot = toConfiguration(doc);
+  }
 };
