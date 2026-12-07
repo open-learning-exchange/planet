@@ -73,7 +73,6 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
   conversations: Conversation[] = [];
   filteredConversations: Conversation[] = [];
   selectedConversation: Conversation | null = null;
-  lastRenderedConversation: number;
   isEditing = false;
   provider?: AIProvider;
   fullTextSearch = false;
@@ -91,9 +90,7 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
     private dialog: MatDialog,
     private formBuilder: NonNullableFormBuilder,
     private searchService: SearchService
-  ) {
-    this.lastRenderedConversation = -1;
-  }
+  ) {}
 
   ngOnInit() {
     this.titleSearch = '';
@@ -149,7 +146,7 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
   }
 
   cancelEditTitle(conversation: Conversation) {
-    this.titleForm[conversation._id]?.controls.title.setValue(conversation.title ?? '');
+    this.titleForm[conversation._id].controls.title.setValue(conversation.title ?? '');
     this.isEditing = false;
   }
 
@@ -196,9 +193,9 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
 
               return dateB - dateA;
             });
-          this.filteredConversations = [ ...this.conversations ];
-          if (newChat && this.filteredConversations.length) {
-            this.selectConversation(this.filteredConversations[0], 0);
+          this.filterConversations();
+          if (newChat && this.conversations.length) {
+            this.selectConversation(this.conversations[0]);
           }
           this.initializeFormGroups();
           this.isLoading = false;
@@ -209,7 +206,7 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
       );
   }
 
-  selectConversation(conversation: Conversation, index: number) {
+  selectConversation(conversation: Conversation) {
     if (this.selectedConversation?._id !== conversation?._id) {
       this.isEditing = false;
     }
@@ -222,20 +219,11 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
     } else {
       this.chatService.setChatAIProvider(undefined);
     }
-    const currentProvider = this.chatService.getChatAIProvider();
     this.chatService.setSelectedConversationId({
       _id: conversation?._id,
       _rev: conversation?._rev,
       title: conversation?.title
     });
-    this.onConversationRender(index);
-  }
-
-  onConversationRender(index: number) {
-    if (index !== this.lastRenderedConversation) {
-      this.isEditing = false;
-    }
-    this.lastRenderedConversation = index;
   }
 
   onSearchChange(searchValue: string) {

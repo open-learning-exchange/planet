@@ -13,7 +13,7 @@
       <mat-form-field appearance="outline" class="full-width">
         <mat-label i18n>Chat</mat-label>
         <textarea #chatInput matInput [formControl]="promptForm.controls.prompt" rows="5" placeholder="Send a message" i18n-placeholder (keydown.enter)="onEnter($event)"></textarea>
-        <span class="send-button-wrapper" matIconSuffix [matTooltip]="getSendTooltip()">
+        <span class="send-button-wrapper" matIconSuffix matTooltip="chat is disabled, contact community admin" i18n-matTooltip [matTooltipDisabled]="providers.length > 0">
           <button
             #submitButton
             mat-icon-button

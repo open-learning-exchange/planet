@@ -36,8 +36,8 @@
     </div>
     @if (!isLoading && filteredConversations?.length) {
       <ul>
-        @for (conversation of filteredConversations; track trackByFn($index, conversation); let i = $index) {
-          <li class="conversation-list" [class.selected]="selectedConversation?._id === conversation?._id" (click)="selectConversation(conversation, i)">
+        @for (conversation of filteredConversations; track trackByFn($index, conversation)) {
+          <li class="conversation-list" [class.selected]="selectedConversation?._id === conversation?._id" (click)="selectConversation(conversation)">
             @if (isEditing && selectedConversation?._id === conversation?._id) {
               <form class="conversation-edit-form" [formGroup]="titleForm[conversation._id]" (ngSubmit)="submitTitle(conversation)" (click)="$event.stopPropagation()">
                 <mat-form-field class="conversation-edit-field" subscriptSizing="dynamic">
@@ -57,7 +57,7 @@
               </form>
             } @else {
               <span class="conversation-title" [matTooltip]="conversation?.title | truncateText:100">{{ conversation?.title }}</span>
-              <div class="conversation-actions" (click)="$event.stopPropagation()">
+              <div class="conversation-actions">
                 @if (conversation.shared) {
                   <button type="button" mat-icon-button class="sidebar-icon" matTooltip="Conversation shared" i18n-matTooltip>
                     <mat-icon>done_all</mat-icon>

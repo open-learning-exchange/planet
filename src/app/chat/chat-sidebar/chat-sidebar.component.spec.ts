@@ -60,7 +60,7 @@ describe('ChatSidebarComponent', () => {
   it('sends only the new title and emits it when renaming the selected conversation', () => {
     const { component, chatService } = createComponent();
 
-    component.selectConversation(sampleConversation, 0);
+    component.selectConversation(sampleConversation);
     expect(chatService.setSelectedConversationId).toHaveBeenCalledWith({
       _id: 'conv-1',
       _rev: '1-abc',
@@ -80,13 +80,13 @@ describe('ChatSidebarComponent', () => {
     expect(component.isEditing).toBe(false);
   });
 
-  it('resets edit mode when selecting a different conversation at the same filtered index', () => {
+  it('resets edit mode when selecting a different conversation', () => {
     const { component } = createComponent();
 
-    component.selectConversation(sampleConversation, 0);
+    component.selectConversation(sampleConversation);
     component.isEditing = true;
 
-    component.selectConversation(secondConversation, 0);
+    component.selectConversation(secondConversation);
     expect(component.isEditing).toBe(false);
     expect(component.selectedConversation?._id).toBe('conv-2');
   });
@@ -101,6 +101,15 @@ describe('ChatSidebarComponent', () => {
     expect(component.isEditing).toBe(false);
     expect(component.titleForm['conv-1'].controls.title.value).toBe('Original title');
     expect(chatService.updateConversation).not.toHaveBeenCalled();
+  });
+
+  it('keeps the active search when the list reloads after a rename', () => {
+    const { component } = createComponent();
+
+    component.onSearchChange('Second');
+    component.submitTitle(secondConversation);
+
+    expect(component.filteredConversations.map(({ _id }) => _id)).toEqual([ 'conv-2' ]);
   });
 
   it('restores filteredConversations in memory without refetching when clearing search', () => {
