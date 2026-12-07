@@ -1,9 +1,10 @@
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute } from '@angular/router';
 import { of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { CouchService } from '@shared/database/couchdb.service';
 import { DialogsFormService } from '@shared/dialogs/dialogs-form.service';
@@ -24,9 +25,7 @@ describe('RequestsComponent', () => {
 
   const dialogsFormServiceMock = {
     confirm: vi.fn().mockReturnValue(of({})),
-    openDialogsForm: vi.fn(),
-    closeDialogsForm: vi.fn(),
-    showErrorMessage: vi.fn()
+    openDialogsForm: vi.fn()
   };
 
   const dialogsListServiceMock = {
@@ -44,8 +43,8 @@ describe('RequestsComponent', () => {
     get: vi.fn().mockReturnValue({ isUserAdmin: true })
   };
 
-  beforeEach(waitForAsync(() => {
-    TestBed.configureTestingModule({
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
       imports: [RequestsComponent, NoopAnimationsModule],
       providers: [
         CouchService,
@@ -64,11 +63,12 @@ describe('RequestsComponent', () => {
         ReportsService,
         ManagerService,
         DeviceInfoService,
-        provideHttpClient(withInterceptorsFromDi())
+        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClientTesting()
       ]
     })
       .compileComponents();
-  }));
+  });
 
   beforeEach(() => {
     fixture = TestBed.createComponent(RequestsComponent);
@@ -78,5 +78,27 @@ describe('RequestsComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('keeps network panels in place while searching and hides networks without matches', () => {
+    const planet = (name: string) => ({ doc: { _id: name, name, code: name, registrationRequest: 'accepted' } });
+    component.data = [ planet('kibera'), planet('kisumu'), planet('xela') ];
+    component.hubs = [
+      { _id: 'kenya', name: 'Kenya', spokes: [ 'kibera', 'kisumu' ] },
+      { _id: 'highlands', name: 'Highlands', spokes: [ 'xela' ] }
+    ];
+    component.shownStatusChange('accepted');
+    fixture.detectChanges();
+    const kenya = fixture.nativeElement.querySelector('mat-expansion-panel');
+
+    component.requestListFilter('k');
+    fixture.detectChanges();
+    component.requestListFilter('ki');
+    fixture.detectChanges();
+
+    const titles = Array.from(fixture.nativeElement.querySelectorAll('mat-panel-title'), (title: HTMLElement) => title.textContent.trim());
+    expect(titles).toEqual([ 'Kenya' ]);
+    expect(fixture.nativeElement.querySelector('mat-expansion-panel')).toBe(kenya);
+    expect(kenya.classList).toContain('mat-expanded');
   });
 });

@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { of, forkJoin, BehaviorSubject } from 'rxjs';
+import { of, forkJoin, BehaviorSubject, throwError } from 'rxjs';
 import { switchMap, catchError } from 'rxjs/operators';
 
 import { CouchService } from '@shared/database/couchdb.service';
@@ -34,6 +34,8 @@ export class HealthService {
 
   getUserKey(userDb: string, createIfNone = false) {
     return this.couchService.findAll(userDb).pipe(
+      // A user whose health database is missing or unreadable has no key yet
+      catchError(() => of([])),
       switchMap((docs: any[]) => {
         const first = docs.reduce((minDoc, doc) => doc.createdOn < minDoc.createdOn ? doc : minDoc, { createdOn: Infinity });
         return first.key && first.iv ?
@@ -108,14 +110,25 @@ export class HealthService {
         const userKey = healthDoc.userKey || this.generateKey(32);
         const creatorKey = newEvent.selfExamination ? userKey : (creatorHealthDoc.userKey || this.generateKey(32));
         const age = ageFromBirthDate(time, user.birthDate);
-        const eventData = this.newEventDoc(oldEvent, newEvent, time);
+        const eventDoc = {
+          ...this.newEventDoc(oldEvent, newEvent, time), profileId: userKey, creatorId: creatorKey, gender: user.gender, age
+        };
         return forkJoin([
           this.postHealthDoc(healthDoc, { userKey, lastExamination: time }, keyDoc),
-          this.postHealthDoc({}, { ...eventData, profileId: userKey, creatorId: creatorKey, gender: user.gender, age }, keyDoc),
           creatorHealthDoc.userKey || newEvent.selfExamination ?
             of({}) :
             this.postHealthDoc(creatorHealthDoc, { userKey: creatorKey }, creatorKeyDoc)
-        ]);
+        ]).pipe(switchMap(() =>
+          this.postHealthDoc({}, eventDoc, keyDoc).pipe(
+            // A new examination conflicts only when an earlier attempt already saved it
+            catchError(error => error.status === 409 && !oldEvent._rev ?
+              this.couchService.get(`health/${eventDoc._id}`).pipe(
+                switchMap(({ _rev, date }) => this.postHealthDoc({}, { ...eventDoc, _rev, date }, keyDoc))
+              ) :
+              throwError(() => error)
+            )
+          )
+        ));
       })
     );
   }

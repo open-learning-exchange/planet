@@ -1,8 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute } from '@angular/router';
-import { of, Subject } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { CouchService } from '@shared/database/couchdb.service';
@@ -37,7 +38,8 @@ describe('CoursesComponent', () => {
   const completionService = new CertificationsService({} as any);
   const certificationsServiceMock = {
     getCertifications: vi.fn().mockReturnValue(of([])),
-    isCourseCompleted: vi.fn((course, user) => completionService.isCourseCompleted(course, user))
+    isCourseCompleted: vi.fn((course, user) => completionService.isCourseCompleted(course, user)),
+    certificationsRequiring: vi.fn()
   };
 
   const coursesServiceMock = {
@@ -57,9 +59,7 @@ describe('CoursesComponent', () => {
 
   const dialogsFormServiceMock = {
     confirm: vi.fn().mockReturnValue(of({})),
-    openDialogsForm: vi.fn(),
-    closeDialogsForm: vi.fn(),
-    showErrorMessage: vi.fn()
+    openDialogsForm: vi.fn()
   };
 
   const stateServiceMock = {
@@ -92,7 +92,7 @@ describe('CoursesComponent', () => {
         { provide: StateService, useValue: stateServiceMock },
         { provide: DialogsLoadingService, useValue: { start: vi.fn(), stop: vi.fn() } },
         { provide: DialogGuardService, useValue: { open: vi.fn(), isActive: vi.fn().mockReturnValue(false) } },
-        { provide: TagsService, useValue: { updateManyTags: vi.fn().mockReturnValue(of({})) } },
+        { provide: TagsService, useValue: { updateManyTags: vi.fn().mockReturnValue(of({})), getTags: vi.fn().mockReturnValue(of([])) } },
         { provide: SearchService, useValue: { recordSearch: vi.fn() } },
         DeviceInfoService,
         { provide: CertificationsService, useValue: certificationsServiceMock },
@@ -107,7 +107,8 @@ describe('CoursesComponent', () => {
             paramMap: of({ get: () => null })
           }
         },
-        provideHttpClient(withInterceptorsFromDi())
+        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClientTesting()
       ]
     });
     fixture = TestBed.createComponent(CoursesComponent);
@@ -123,6 +124,24 @@ describe('CoursesComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('reports a failed course load until a later load succeeds', () => {
+    const updates = new Subject<any>();
+    stateServiceMock.couchStateListener.mockReturnValueOnce(updates);
+    const showAlert = vi.spyOn(TestBed.inject(PlanetMessageService), 'showAlert');
+    component.ngOnInit();
+
+    updates.next({ planetField: 'local', failed: true });
+    expect(component.loadFailed).toBe(false);
+
+    updates.next({ planetField: 'parent', failed: true });
+    updates.next({ planetField: 'parent', failed: true });
+    expect(component.loadFailed).toBe(true);
+    expect(showAlert).toHaveBeenCalledOnce();
+
+    updates.next({ planetField: 'parent' });
+    expect(component.loadFailed).toBe(false);
   });
 
   it('creates a single-course leave request only after confirmation', () => {
@@ -174,7 +193,7 @@ describe('CoursesComponent', () => {
     userServiceMock.shelfChange$.next(userServiceMock.shelf);
 
     expect(component.courses.data).not.toBe(previousData);
-    expect(component.courses.data[0].admission).toBe(true);
+    expect((component.courses.data[0] as { admission: boolean }).admission).toBe(true);
   });
 
   // TODO: Update tests to use vitest spies
@@ -266,5 +285,23 @@ describe('CoursesComponent', () => {
     expect(result[2]).toMatchObject({ inCertification: false, isCompleted: false });
     expect(result[3]).toMatchObject({ inCertification: false, isCompleted: false });
     expect(certificationsServiceMock.isCourseCompleted).toHaveBeenCalledTimes(3);
+  });
+
+  it('names the certifications that require a course in its delete confirmation', () => {
+    (TestBed.inject(DialogGuardService) as any).open.mockImplementation((key, work) => work());
+    dialogMock.open.mockReturnValue({ afterClosed: () => of(undefined) });
+    certificationsServiceMock.certificationsRequiring.mockReturnValueOnce(of([ { name: 'Health <b>' } ]));
+
+    component.deleteClick({ _id: 'c1', _rev: '1', courseTitle: 'Course' });
+
+    expect(certificationsServiceMock.certificationsRequiring).toHaveBeenCalledWith([ 'c1' ]);
+    expect(dialogMock.open.mock.lastCall[1].data.extraMessage).toBe('Required by certifications: Health &lt;b>');
+
+    certificationsServiceMock.certificationsRequiring.mockReturnValueOnce(throwError(() => new Error('failed')));
+
+    component.deleteClick({ _id: 'c1', _rev: '1', courseTitle: 'Course' });
+
+    expect(dialogMock.open.mock.lastCall[1].data.extraMessage).toBe('Could not check whether certifications require this.');
+    dialogMock.open.mockReturnValue(dialogRefMock);
   });
 });

@@ -1,45 +1,41 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { FormControl, FormGroup, NonNullableFormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { Clipboard } from '@angular/cdk/clipboard';
 import { Router, RouterLink } from '@angular/router';
-import { Subject } from 'rxjs';
-import { finalize } from 'rxjs/operators';
+import { of, Subject } from 'rxjs';
+import { catchError, finalize, map, switchMap, takeUntil } from 'rxjs/operators';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconButton, MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatCard, MatCardHeader, MatCardTitle, MatCardContent } from '@angular/material/card';
-import { TitleCasePipe, KeyValuePipe } from '@angular/common';
 import { MatList, MatListItem, MatListItemTitle } from '@angular/material/list';
-import { MatFormField, MatLabel, MatSuffix } from '@angular/material/form-field';
+import { MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
+import { MatExpansionPanel, MatExpansionPanelHeader, MatExpansionPanelTitle } from '@angular/material/expansion';
 import { MatTooltip } from '@angular/material/tooltip';
 
+import { AiChatService } from '@shared/ai/ai-chat.service';
+import { baseContextPrompt } from '@shared/ai/ai-prompts.constants';
+import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { StateService } from '@shared/state.service';
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 
+import { AIServiceStatus, ProviderDiscovery } from '../../chat/chat.model';
 import { ConfigurationService } from '../../configuration/configuration.service';
+import { ManagerKeysComponent } from './manager-keys.component';
 
-interface FixedConfigFormControls {
+interface ConfigFormControls {
   streaming: FormControl<boolean>;
-  assistantName: FormControl<string>;
-  assistantInstructions: FormControl<string>;
+  models: FormGroup<Record<string, FormControl<string>>>;
+  generalChatPrompt: FormControl<string>;
 }
-
-type DynamicConfigControlKey = `keys_${string}` | `models_${string}`;
-type DynamicConfigFormControls = Partial<Record<DynamicConfigControlKey, FormControl<string>>>;
-type ConfigFormControls = FixedConfigFormControls & DynamicConfigFormControls;
 
 interface AIConfiguration {
   [key: string]: unknown;
   streaming?: boolean;
-  keys?: Record<string, unknown>;
-  models?: Record<string, unknown>;
-  assistant?: {
-    name?: string;
-    instructions?: string;
-  };
+  models?: Record<string, string>;
+  promptProfiles?: Record<string, string>;
 }
 
 @Component({
@@ -61,41 +57,51 @@ interface AIConfiguration {
     MatListItemTitle,
     MatFormField,
     MatLabel,
+    MatHint,
     MatInput,
-    MatSuffix,
     MatSlideToggle,
+    MatExpansionPanel,
+    MatExpansionPanelHeader,
+    MatExpansionPanelTitle,
     MatTooltip,
     MatButton,
-    TitleCasePipe,
-    KeyValuePipe
+    ManagerKeysComponent,
+    PlanetLoadingSpinnerComponent
   ]
 })
 export class ManagerAIServicesComponent implements OnInit, OnDestroy {
+  @ViewChild(ManagerKeysComponent) keysCard: ManagerKeysComponent;
   configuration: AIConfiguration = {};
   configForm: FormGroup<ConfigFormControls>;
-  hideKey: { [key: string]: boolean } = {};
+  discovery: ProviderDiscovery = { state: 'loading' };
+  labels: Record<string, string> = {};
+  readonly defaultPrompt = baseContextPrompt.trim();
   private unsubscribe$ = new Subject<void>();
 
   constructor(
     private fb: NonNullableFormBuilder,
-    private clipboard: Clipboard,
     private configurationService: ConfigurationService,
     private planetMessageService: PlanetMessageService,
     private router: Router,
     private stateService: StateService,
-    private dialogsLoadingService: DialogsLoadingService
-  ) {
-    this.configForm = this.fb.group<ConfigFormControls>({
-      streaming: this.fb.control(false),
-      assistantName: this.fb.control(''),
-      assistantInstructions: this.fb.control('')
-    });
-  }
+    private dialogsLoadingService: DialogsLoadingService,
+    private aiChatService: AiChatService
+  ) {}
 
   ngOnInit() {
     this.configuration = this.stateService.configuration;
-    this.configuration.keys = this.stateService.keys;
-    this.initForm();
+    this.configForm = this.fb.group({
+      streaming: this.fb.control(!!this.configuration.streaming),
+      models: this.fb.group<Record<string, FormControl<string>>>({}),
+      generalChatPrompt: this.fb.control(this.configuration.promptProfiles?.general_chat || '')
+    });
+    this.aiChatService.refreshAIProviders();
+    this.aiChatService.providerDiscovery$.pipe(takeUntil(this.unsubscribe$)).subscribe((discovery) => {
+      this.discovery = discovery;
+      if (discovery.state === 'loaded') {
+        this.setProviders(discovery.providers);
+      }
+    });
   }
 
   ngOnDestroy() {
@@ -103,30 +109,17 @@ export class ManagerAIServicesComponent implements OnInit, OnDestroy {
     this.unsubscribe$.complete();
   }
 
-  initForm() {
-    this.configForm = this.fb.group<ConfigFormControls>({
-      streaming: this.fb.control(!!this.configuration.streaming),
-      ...this.mapConfigToFormControls(this.configuration.keys, 'keys_'),
-      ...this.mapConfigToFormControls(this.configuration.models, 'models_'),
-      assistantName: this.fb.control(this.configuration.assistant?.name || ''),
-      assistantInstructions: this.fb.control(this.configuration.assistant?.instructions || '')
-    });
-
-    if (this.configuration.keys) {
-      for (const key of Object.keys(this.configuration.keys)) {
-        this.hideKey[key] = true;
-      }
+  retry() {
+    this.aiChatService.refreshAIProviders();
+    if (this.keysCard.statusFailed) {
+      this.keysCard.loadStatus();
     }
   }
 
-  mapConfigToFormControls(configObject: Record<string, unknown> | undefined, prefix: 'keys_' | 'models_'): DynamicConfigFormControls {
-    const formGroupObj: DynamicConfigFormControls = {};
-    if (configObject) {
-      for (const key of Object.keys(configObject)) {
-        formGroupObj[`${prefix}${key}`] = this.fb.control(String(configObject[key] ?? ''));
-      }
-    }
-    return formGroupObj;
+  private setProviders(providers: AIServiceStatus[]) {
+    const models = this.configuration.models || {};
+    this.labels = Object.fromEntries(providers.map(({ name, label }) => [ name, label ]));
+    providers.forEach(({ name }) => this.configForm.controls.models.addControl(name, this.fb.control(models[name] || '')));
   }
 
   saveConfig() {
@@ -134,49 +127,33 @@ export class ManagerAIServicesComponent implements OnInit, OnDestroy {
       return;
     }
     this.dialogsLoadingService.start();
+    const { streaming, models, generalChatPrompt } = this.configForm.getRawValue();
     const configPatch = {
-      streaming: this.configForm.controls.streaming.value,
-      keys: this.extractFormValues(this.configuration.keys, 'keys_'),
-      models: this.extractFormValues(this.configuration.models, 'models_'),
-      assistant: {
-        name: this.getStringControlValue('assistantName'),
-        instructions: this.getStringControlValue('assistantInstructions')
-      }
+      streaming,
+      models: { ...this.configuration.models, ...models },
+      promptProfiles: { ...this.configuration.promptProfiles, general_chat: generalChatPrompt.trim() || this.defaultPrompt }
     };
-    this.configurationService.patchLocalConfiguration(configPatch).pipe(finalize(() => this.dialogsLoadingService.stop())).subscribe(
-      () => this.stateService.requestData('configurations', 'local'),
+    this.keysCard.saveKeys().pipe(
+      switchMap(() => this.configurationService.patchLocalConfiguration(configPatch)),
+      switchMap(() => this.configurationService.reloadGatewayConfiguration().pipe(map(() => true), catchError(() => of(false)))),
+      finalize(() => this.dialogsLoadingService.stop())
+    ).subscribe(
+      (reloaded) => {
+        this.stateService.requestData('configurations', 'local');
+        this.router.navigate([ '/manager' ]);
+        if (reloaded) {
+          this.aiChatService.refreshAIProviders();
+          this.planetMessageService.showMessage($localize`Configuration Updated Successfully`);
+        } else {
+          this.planetMessageService.showAlert(
+            $localize`Configuration saved, but the chat service did not pick it up. Save again to retry, or it applies at the next restart`
+          );
+        }
+      },
       err => {
         this.planetMessageService.showAlert($localize`There was an error updating the configuration`);
-      }, () => {
-        this.router.navigate([ '/manager' ]);
-        this.planetMessageService.showMessage($localize`Configuration Updated Successfully`);
       }
     );
-  }
-
-  extractFormValues(configObject: Record<string, unknown> | undefined, prefix: 'keys_' | 'models_'): Record<string, string> {
-    const values: Record<string, string> = {};
-    if (!configObject) {
-      return values;
-    }
-    for (const key of Object.keys(configObject)) {
-      values[key] = this.getStringControlValue(prefix + key);
-    }
-    return values;
-  }
-
-  private getStringControlValue(controlName: string): string {
-    const value = this.configForm.get(controlName)?.value;
-    return typeof value === 'string' ? value : '';
-  }
-
-  toggleHideKey(key: string) {
-    this.hideKey[key] = !this.hideKey[key];
-  }
-
-  copyKey(key: string) {
-    const value = this.getStringControlValue('keys_' + key);
-    this.clipboard.copy(value);
   }
 
 }

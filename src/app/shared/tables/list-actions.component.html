@@ -1,0 +1,21 @@
+<mat-toolbar class="primary-color font-size-1">
+  @if (selecting()) {
+    <button mat-icon-button (click)="clearSelection.emit()" aria-label="Clear selection" i18n-aria-label><mat-icon>close</mat-icon></button>
+    <span class="margin-lr-3" i18n>{{ selected() }} selected</span>
+    <span class="toolbar-fill"></span>
+    @if (menu()) {
+      <button mat-icon-button [matMenuTriggerFor]="menu()" aria-label="Actions for selected" i18n-aria-label><mat-icon>more_vert</mat-icon></button>
+    } @else {
+      <ng-container *ngTemplateOutlet="actionsTemplate"></ng-container>
+    }
+  }
+  <span class="list-actions-idle" [class.list-actions-hidden]="selecting()">
+    <ng-content></ng-content>
+    @if (!compact()) {
+      @if (selected()) {
+        <span class="margin-lr-3" i18n>{{ selected() }} selected</span>
+      }
+      <ng-container *ngTemplateOutlet="actionsTemplate"></ng-container>
+    }
+  </span>
+</mat-toolbar>

@@ -41,7 +41,7 @@ const columns = {
   styles: `
     :host {
       display: grid;
-      grid-template-rows: 1fr 56px;
+      grid-template-rows: 1fr auto;
       height: 100%;
 
       mat-table {
@@ -92,10 +92,9 @@ export class ReportsDetailActivitiesComponent implements OnInit, OnChanges, Afte
       this.activities.data = this.activitiesByDoc.map(activity => ({
         ...activity,
         createdDate: new Date(activity.createdDate).getTime(),
-        hasAttachments: activity.context?.resource?.attachments ? $localize`True` : '',
         assistant: activity.assistant ? $localize`True` : '',
         shared: activity.shared ? $localize`True` : '',
-        conversationLength: activity?.conversations?.length || 0
+        conversationLength: activity.turns
       }));
     } else {
       this.activities.data = this.activitiesByDoc.map(activity => {

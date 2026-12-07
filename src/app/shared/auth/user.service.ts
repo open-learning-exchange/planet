@@ -1,11 +1,12 @@
 import { Injectable } from '@angular/core';
-import { catchError, switchMap, map, tap } from 'rxjs/operators';
+import { switchMap, map, tap } from 'rxjs/operators';
 import { of, Observable, Subject, BehaviorSubject, forkJoin } from 'rxjs';
 
 import { CouchService } from '@shared/database/couchdb.service';
 import { findDocuments } from '@shared/database/mango-queries';
 import { addToArray, removeFromArray, dedupeShelfReduce } from '@shared/utils';
 import { StateService } from '@shared/state.service';
+import { parseGender } from '@shared/demographics/gender.constants';
 
 import { environment } from '../../../environments/environment';
 
@@ -36,8 +37,6 @@ export class UserService {
     this.skipNextShelfRefresh = false;
   }
   currentSession: any;
-  userProperties: string[] = [];
-  additionalProperties: string[] = [ 'requestId', '_attachments' ];
   credentialProperties = [ 'derived_key', 'iterations', 'password_scheme', 'salt', 'key', 'iv' ];
   credentials: any;
   emptyShelf = { meetupIds: [], resourceIds: [], courseIds: [], myTeamIds: [] };
@@ -81,22 +80,16 @@ export class UserService {
   }
 
   setUserAndShelf(user: any) {
-    return this.couchService.findAll('_users')
-      .pipe(catchError(() => {
-        // If not found in users database, just use userCtx object
-        this.user = user;
-        return of(false);
-      }),
-      switchMap((users: any[]) => {
-        this.setUserProperties(users);
-        const userData = users.find(u => u.name === user.name);
+    // Not a GET: the browser can reuse its copy from before login, which has no password fields
+    return this.couchService.post(`${this.usersDb}/_find`, { selector: { _id: `org.couchdb.user:${user.name}` } })
+      .pipe(switchMap(({ docs: [ userData ] }) => {
         if (userData) {
-          // Remove hashed password information from the data object
-          const profile = this.getUserProperties(userData);
-          this.credentials = this.getUserProperties(userData, this.credentialProperties);
-          this.user = profile;
+          this.credentials = this.getCredentials(userData);
+          this.user = this.getUserProperties(userData);
           this.user.roles = [ ...this.user.roles, ...user.roles ].reduce(dedupeShelfReduce, []);
           this.userChange.next(this.user);
+        } else {
+          this.user = user;
         }
         // Get configuration information next if not in testing environment
         if (!environment.test) {
@@ -111,8 +104,13 @@ export class UserService {
       }));
   }
 
-  getUserProperties(user, properties: string[] = [ ...this.userProperties, ...this.additionalProperties ]): any {
-    return properties.reduce((object, key) => ({ ...object, [key]: user[key] }), {});
+  // The user doc without hashed password and health key information
+  getUserProperties(user): any {
+    return Object.fromEntries(Object.entries(user).filter(([ key ]) => !this.credentialProperties.includes(key)));
+  }
+
+  private getCredentials(user): any {
+    return this.credentialProperties.reduce((object, key) => ({ ...object, [key]: user[key] }), {});
   }
 
   getCurrentSession() {
@@ -124,13 +122,6 @@ export class UserService {
         this.currentSession = data.docs[0];
         return this.currentSession;
       }));
-  }
-
-  private setUserProperties(users) {
-    this.userProperties = users.reduce((properties: string[], user: any) => {
-      const { requestId, _attachments, ...profile } = user;
-      return [ ...properties, ...Object.keys(profile).filter((prop: string) => this.credentialProperties.indexOf(prop) === -1) ];
-    }, []).reduce(dedupeShelfReduce, []);
   }
 
   unset(): any {
@@ -248,7 +239,7 @@ export class UserService {
       if (this.user.roles.indexOf('_admin') !== -1) {
         profile.roles.push('_admin');
       }
-      this.credentials = this.getUserProperties(newUser, this.credentialProperties);
+      this.credentials = this.getCredentials(newUser);
       this.set(profile);
     }));
   }
@@ -283,10 +274,10 @@ export class UserService {
     return this.couchService.findAll('attachments', query).pipe(
       switchMap((attachmentDocs: any[]) => {
         const obs = users.reduce((obsArr, user) => {
-          const key = user._attachments && Object.keys(user._attachments)[0];
+          const attachment = user._attachments?.img;
           const attachmentDoc = attachmentDocs.find(aDoc => aDoc.userId === user._id);
-          const aDocDigest = attachmentDoc && attachmentDoc._attachments[key] && attachmentDoc._attachments[key].digest;
-          if (key && ((attachmentDoc === undefined && addNew) || user._attachments[key].digest !== aDocDigest)) {
+          const replicatedDigest = attachmentDoc?._attachments?.img?.digest;
+          if ((attachment || replicatedDigest) && ((attachmentDoc === undefined && addNew) || attachment?.digest !== replicatedDigest)) {
             return [ ...obsArr, this.getProfileImage(user, attachmentDoc) ];
           }
           return obsArr;
@@ -316,7 +307,7 @@ export class UserService {
 
   isProfileComplete() {
     const isComplete = !!(this.user.firstName && this.user.lastName && this.user.email && this.user.birthDate &&
-      this.user.gender && this.user.language && this.user.phoneNumber && this.user.level);
+      parseGender(this.user.gender) && this.user.language && this.user.phoneNumber && this.user.level);
     this.profileComplete.next(isComplete);
   }
 

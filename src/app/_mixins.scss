@@ -18,8 +18,21 @@
 
 @mixin table-column-fixed($basis) {
   flex: 0 1 $basis;
-  flex-shrink: var(--table-column-flex-shrink, 1);
   min-width: 0;
+}
+
+// Out of sight but still read by screen readers, as CDK's .cdk-visually-hidden.
+@mixin visually-hidden {
+  position: absolute;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 // $list is the child list element, e.g. 'planet-resources-search-list'.
@@ -81,20 +94,6 @@
   }
 }
 
-@mixin search-filters-stacked($list) {
-  display: block;
-
-  @include search-filter-lists($list);
-
-  > #{$list} {
-    display: block;
-
-    + #{$list} {
-      margin-top: 1rem;
-    }
-  }
-}
-
 @mixin unread-dot {
   width: 10px;
   height: 10px;
@@ -117,23 +116,6 @@
       padding-bottom: 0.25rem;
     }
   }
-
-  .filter-row {
-    .search-title-input {
-      flex: 1 1 auto;
-      min-width: 0;
-    }
-
-    .mat-mdc-outlined-button, .mat-mdc-raised-button {
-      flex: 0 0 auto;
-    }
-
-    @media (max-width: v.$screen-xs) {
-      .search-by-label {
-        display: none;
-      }
-    }
-  }
 }
 
 @mixin label-chip {
@@ -148,4 +130,29 @@
   height: $size;
   border-radius: 4px;
   object-fit: cover;
+}
+
+@mixin markdown-alignment-and-tasks {
+  .markdown-align-left {
+    text-align: left;
+  }
+
+  .markdown-align-center {
+    text-align: center;
+  }
+
+  .markdown-align-right {
+    text-align: right;
+  }
+
+  .task-list-item {
+    list-style-type: none;
+  }
+
+  .markdown-task-checkbox {
+    display: inline-block;
+    margin: 0 0.35em 0.25em -1.6em;
+    color: v.$primary;
+    vertical-align: middle;
+  }
 }

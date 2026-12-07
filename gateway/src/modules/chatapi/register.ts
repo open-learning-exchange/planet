@@ -1,18 +1,25 @@
-import { Express } from 'express';
+import { Router } from 'express';
 import WebSocket from 'ws';
 
-import { ConfigurationUnavailableError } from '../../services/config.service';
-import { configuredProviders } from './providers/clients';
+import { requireManager, SessionInfo } from '../../middleware/auth';
+import { HttpError, toHttpError } from '../../middleware/errors';
+import { DbDoc } from './models/db-doc.model';
+import { listProviders } from './providers/clients';
 import { chat, chatNoSave } from './services/chat.service';
+import { chatUsage, conversationChange, getConversation, listConversations, updateConversation } from './services/history.service';
 
 const isValidData = (data: any) => data && typeof data === 'object' && !Array.isArray(data) && Object.keys(data).length > 0;
 
-export function registerChatApiRoutes(app: Express) {
-  app.post('/', async (req: any, res: any, next: any) => {
+const respondWithConversation = (res: any, next: any, conversation?: DbDoc) => conversation ?
+  res.status(200).json(conversation) :
+  next(new HttpError(404, 'Conversation not found'));
+
+export function registerChatApiRoutes(app: Router) {
+  app.post('/chat', async (req: any, res: any, next: any) => {
     const { data, save } = req.body;
 
     if (!isValidData(data)) {
-      return res.status(400).json({ 'error': 'Bad Request', 'message': 'The "data" field must be a non-empty object' });
+      return next(new HttpError(400, 'The "data" field must be a non-empty object'));
     }
 
     try {
@@ -23,58 +30,72 @@ export function registerChatApiRoutes(app: Express) {
           'chat': response
         });
       }
-      const response = await chat(data, false);
+      const response = await chat(data, res.locals.session, false);
       return res.status(201).json({
         'status': 'Success',
-        'chat': response?.completionText,
-        'couchDBResponse': response?.couchSaveResponse
+        'chat': response.completionText,
+        'couchDBResponse': response.couchSaveResponse
       });
-    } catch (error: any) {
-      if (error instanceof ConfigurationUnavailableError) {
-        return next(error);
-      }
-      if (error.message === 'missing' || error.statusCode === 404 || error.error === 'not_found') {
-        return res.status(404).json({ 'error': 'Not Found', 'message': 'Conversation not found' });
-      }
-      return res.status(500).json({ 'error': 'Internal Server Error', 'message': error.message });
+    } catch (error) {
+      return next(error);
     }
   });
 
-  app.get('/checkproviders', (req: any, res: any, next: any) => {
+  app.get('/chat/providers', (req: any, res: any, next: any) => {
     void req;
-    configuredProviders().then((providers) => res.status(200).json(providers)).catch(next);
+    listProviders().then((providers) => res.status(200).json({ providers })).catch(next);
+  });
+
+  app.get('/chat/conversations', (req: any, res: any, next: any) => {
+    void req;
+    listConversations(res.locals.session).then((conversations) => res.status(200).json(conversations)).catch(next);
+  });
+
+  app.get('/chat/conversations/:id', (req: any, res: any, next: any) => {
+    getConversation(req.params.id, res.locals.session).then((conversation) => respondWithConversation(res, next, conversation)).catch(next);
+  });
+
+  app.patch('/chat/conversations/:id', (req: any, res: any, next: any) => {
+    const change = conversationChange(req.body);
+    if (!change) {
+      return next(new HttpError(400, 'Send a non-empty "title" or "shared": true'));
+    }
+    return updateConversation(req.params.id, res.locals.session, change)
+      .then((conversation) => respondWithConversation(res, next, conversation))
+      .catch(next);
+  });
+
+  app.get('/chat/usage', requireManager, (req: any, res: any, next: any) => {
+    void req;
+    chatUsage().then((usage) => res.status(200).json(usage)).catch(next);
   });
 }
 
 export function registerChatApiWebSocket(wss: WebSocket.Server) {
-  wss.on('connection', (ws) => {
+  wss.on('connection', (ws, req, session?: SessionInfo) => {
+    if (!session) {
+      ws.close(1008, 'A valid Planet session is required');
+      return;
+    }
     ws.on('message', async (data) => {
       try {
         const payload = JSON.parse(data.toString());
         if (!isValidData(payload)) {
-          ws.send(JSON.stringify({ 'error': 'Invalid data format.' }));
+          ws.send(JSON.stringify({ 'type': 'error', 'error': 'Invalid data format.' }));
           return;
         }
 
-        const chatResponse = await chat(payload, true, (response) => {
+        const chatResponse = await chat(payload, session, true, (response) => {
           ws.send(JSON.stringify({ 'type': 'partial', response }));
         });
 
-        if (chatResponse) {
-          ws.send(JSON.stringify({
-            'type': 'final',
-            'completionText': chatResponse.completionText,
-            'couchDBResponse': chatResponse.couchSaveResponse
-          }));
-        }
-      } catch (error: any) {
-        if (error instanceof ConfigurationUnavailableError) {
-          ws.send(JSON.stringify({ 'error': error.name, 'message': error.message }));
-        } else if (error.message === 'missing' || error.statusCode === 404 || error.error === 'not_found') {
-          ws.send(JSON.stringify({ 'error': 'Not Found', 'message': 'Conversation not found' }));
-        } else {
-          ws.send(JSON.stringify({ 'error': 'Internal Server Error', 'message': error.message }));
-        }
+        ws.send(JSON.stringify({
+          'type': 'final',
+          'completionText': chatResponse.completionText,
+          'couchDBResponse': chatResponse.couchSaveResponse
+        }));
+      } catch (error) {
+        ws.send(JSON.stringify({ 'type': 'error', 'error': toHttpError(error).message }));
       }
     });
 

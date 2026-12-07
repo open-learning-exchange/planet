@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { RouterTestingModule } from '@angular/router/testing';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
@@ -21,7 +21,11 @@ describe('UserUpdateProfileComponent', () => {
   let component: UsersUpdateComponent;
   let fixture: ComponentFixture<UsersUpdateComponent>;
   const couchServiceMock = {
-    get: vi.fn().mockReturnValue(of({ name: 'testuser', roles: [] }))
+    get: vi.fn().mockReturnValue(of({
+      name: 'testuser',
+      roles: [],
+      _attachments: { img: { content_type: 'image/jpeg', digest: 'md5-current' } }
+    }))
   };
   const userServiceMock = {
     minBirthDate: new Date(1900, 0, 1),
@@ -30,8 +34,8 @@ describe('UserUpdateProfileComponent', () => {
     addImageForReplication: vi.fn().mockReturnValue(of({}))
   };
 
-  beforeEach(waitForAsync(() => {
-    TestBed.configureTestingModule({
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
       imports: [
         FormsModule, ReactiveFormsModule, MaterialModule, RouterTestingModule, BrowserAnimationsModule,
         UsersUpdateComponent, FormErrorMessagesComponent, MatIconTestingModule
@@ -57,7 +61,7 @@ describe('UserUpdateProfileComponent', () => {
         { provide: MatDialog, useValue: { open: vi.fn(), openDialogs: [] } }
       ]
     }).compileComponents();
-  }));
+  });
 
   beforeEach(() => {
     fixture = TestBed.createComponent(UsersUpdateComponent);
@@ -68,5 +72,32 @@ describe('UserUpdateProfileComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
     expect(couchServiceMock.get).toHaveBeenCalledWith('_users/org.couchdb.user:testuser');
+    expect(component.currentProfileImg).toMatch(/\/_users\/org\.couchdb\.user%3Atestuser\/img\?v=md5-current$/);
+  });
+
+  it('always writes profile images under the stable img attachment key', () => {
+    expect(component.createAttachmentObj('data:image/webp;base64,avatar-data')).toEqual({
+      _attachments: { img: { content_type: 'image/webp', data: 'avatar-data' } }
+    });
+  });
+
+  it('normalizes legacy gender values before populating the form', () => {
+    const formValue = component['mapUserToFormValue']({
+      name: 'testuser',
+      roles: [],
+      gender: ' Female '
+    });
+
+    expect(formValue.gender).toBe('female');
+  });
+
+  it('leaves unsupported gender values unselected', () => {
+    const formValue = component['mapUserToFormValue']({
+      name: 'testuser',
+      roles: [],
+      gender: 'unknown'
+    });
+
+    expect(formValue.gender).toBe('');
   });
 });

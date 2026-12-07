@@ -1,26 +1,18 @@
 @if (!teamId) {
-  <mat-toolbar>
+  <planet-list-toolbar [searchValue]="searchValue">
     <button mat-icon-button (click)="goBack()">
       <mat-icon>arrow_back</mat-icon>
     </button>
     <span i18n>Surveys</span>
-    <span class="toolbar-fill"></span>
-    <div class="toolbar-search">
-      <mat-icon>search</mat-icon>
-      <mat-form-field subscriptSizing="dynamic" class="font-size-1">
-        <mat-label i18n>Type title to search...</mat-label>
-        <input matInput [ngModel]="searchValue" (ngModelChange)="applyFilter($event)">
-        <button type="button" mat-icon-button matSuffix (click)="applyFilter('')" [style.visibility]="searchValue ? 'visible' : 'hidden'" matTooltip="Clear search" i18n-matTooltip i18n-aria-label aria-label="Clear search">
-          <mat-icon>close</mat-icon>
-        </button>
-      </mat-form-field>
-    </div>
-  </mat-toolbar>
+    <ng-template #listSearch>
+      <planet-search-field class="toolbar-search" label="Type title to search..." i18n-label [value]="searchValue" (valueChange)="applyFilter($event)"></planet-search-field>
+    </ng-template>
+  </planet-list-toolbar>
 }
 
 <div class="primary-link-hover" [class.space-container]="!teamId">
   @if (!teamId) {
-    <mat-toolbar class="primary-color font-size-1">
+    <planet-list-actions [selected]="selection.selected.length" (clearSelection)="selection.clear()">
       @if (isAuthorized) {
         <button mat-mini-fab (click)="routeToEditSurvey('add')" >
           <mat-icon>add</mat-icon>
@@ -33,30 +25,32 @@
           <mat-button-toggle value="adopt" i18n>Adopt a survey</mat-button-toggle>
         </mat-button-toggle-group>
       }
-      <ng-container *planetAuthorizedRoles="'manager'">
-        <button mat-button (click)="deleteSelected()" [disabled]="!selection.selected.length">
-          <mat-icon aria-hidden="true" class="margin-lr-3">delete_forever</mat-icon><span i18n>Delete</span>
-          @if (selection?.selected?.length) {
-            <span> ({{selection?.selected?.length}})</span>
-          }
-        </button>
-      </ng-container>
-    </mat-toolbar>
+      <ng-template #listActions>
+        <ng-container *planetAuthorizedRoles="'manager'">
+          <button mat-button (click)="deleteSelected()" [disabled]="!selection.selected.length">
+            <mat-icon aria-hidden="true" class="margin-lr-3">delete_forever</mat-icon><span i18n>Delete</span>
+            @if (selection?.selected?.length) {
+              <span> ({{selection?.selected?.length}})</span>
+            }
+          </button>
+        </ng-container>
+      </ng-template>
+    </planet-list-actions>
   }
   <div class="view-container view-full-height view-table" [class.fill-parent]="teamId">
     @if (isLoading && !useDialogLoading) {
       <planet-loading-spinner text="Loading surveys..." i18n-text></planet-loading-spinner>
     }
-    <mat-table #table class="responsive-table min-width-table" [dataSource]="surveys" matSort matSortActive="createdDate" matSortDirection="desc" [matSortDisableClear]="true" [class.hidden]="isLoading && !useDialogLoading">
+    <mat-table #table class="min-width-table card-mode" [dataSource]="surveys" matSort matSortActive="createdDate" matSortDirection="desc" [matSortDisableClear]="true" [class.hidden]="isLoading && !useDialogLoading">
       <ng-container matColumnDef="select">
-        <mat-header-cell *matHeaderCellDef>
+        <mat-header-cell *matHeaderCellDef class="card-select">
           <mat-checkbox (change)="$event ? pageSelection.masterToggle() : null"
-            [checked]="selection.hasValue() && pageSelection.isAllSelected()"
-            [indeterminate]="selection.hasValue() && !pageSelection.isAllSelected()"
+            [checked]="pageSelection.isAllSelected()"
+            [indeterminate]="pageSelection.isAnySelected() && !pageSelection.isAllSelected()"
             [disabled]="currentFilter.viewMode === 'adopt'">
           </mat-checkbox>
         </mat-header-cell>
-        <mat-cell *matCellDef="let row">
+        <mat-cell *matCellDef="let row" class="card-select">
           <mat-checkbox (change)="$event ? selection.toggle(row._id) : null"
             [checked]="selection.isSelected(row._id)"
             [disabled]="!isRowSelectable(row)"
@@ -66,36 +60,36 @@
       </ng-container>
       <ng-container matColumnDef="name">
         <mat-header-cell *matHeaderCellDef mat-sort-header="name" i18n>Survey</mat-header-cell>
-        <mat-cell *matCellDef="let element"><span>{{element.name}}</span></mat-cell>
+        <mat-cell *matCellDef="let element" class="card-title"><span>{{element.name}}</span></mat-cell>
       </ng-container>
       <ng-container matColumnDef="taken">
         <mat-header-cell *matHeaderCellDef mat-sort-header="taken" i18n>Number of Times Taken</mat-header-cell>
-        <mat-cell *matCellDef="let element">{{element.taken}}</mat-cell>
+        <mat-cell *matCellDef="let element"><span class="card-label" i18n>Number of Times Taken</span>{{element.taken}}</mat-cell>
       </ng-container>
       <ng-container matColumnDef="courseTitle">
         <mat-header-cell *matHeaderCellDef mat-sort-header="courseTitle" i18n>Course Linked</mat-header-cell>
         <mat-cell *matCellDef="let element">@if (element.course) {
+          <span class="card-label" i18n>Course Linked</span>
           <span class="cursor-pointer course-title" [routerLink]="['/courses/view', element.course._id]">{{element.courseTitle}}</span>
         }</mat-cell>
       </ng-container>
       <ng-container matColumnDef="createdDate">
         <mat-header-cell *matHeaderCellDef mat-sort-header="createdDate" i18n>Created/Updated on</mat-header-cell>
         <mat-cell *matCellDef="let element">
+          <span class="card-label" i18n>Created/Updated on</span>
           {{element.createdDate | date: 'mediumDate'}}
         </mat-cell>
       </ng-container>
       <ng-container matColumnDef="action">
         <mat-header-cell *matHeaderCellDef i18n>Action</mat-header-cell>
-        <mat-cell *matCellDef="let element">
+        <mat-cell *matCellDef="let element" class="card-actions">
           <div class="table-action-buttons">
           @if (element.parent !== true && currentFilter.viewMode !== 'adopt') {
             @if (!teamId) {
               <div [matTooltip]="getActionTooltip(element, 'edit')">
                 <button mat-raised-button color="primary" (click)="routeToEditSurvey('update', element._id)" [disabled]="element.isArchived">
                   <mat-icon>edit</mat-icon>
-                  @if (!isMobile()) {
-                    <label i18n> Edit</label>
-                  }
+                  <label i18n> Edit</label>
                 </button>
               </div>
             }
@@ -103,9 +97,7 @@
               <div [matTooltip]="getActionTooltip(element, 'send')">
                 <button mat-raised-button color="primary" [matMenuTriggerFor]="sendMenu" [disabled]="!element.questions?.length || element.isArchived || (element.teamId && isManagerRoute)">
                   <mat-icon>send</mat-icon>
-                  @if (!isMobile()) {
-                    <label i18n> Send</label>
-                  }
+                  <label i18n> Send</label>
                 </button>
               </div>
               <mat-menu #sendMenu="matMenu">
@@ -116,21 +108,17 @@
             <div [matTooltip]="getActionTooltip(element, 'record')">
               <button mat-raised-button color="primary" (click)="recordSurvey(element)" [disabled]="!element.questions?.length || element.isArchived || (element.teamId && isManagerRoute)">
                 <mat-icon>fiber_manual_record</mat-icon>
-                @if (!isMobile()) {
-                  <label i18n> Record</label>
-                }
+                <label i18n> Record</label>
               </button>
             </div>
             @if (element.teamId && (teamId || routeTeamId)) {
               <div [matTooltip]="getActionTooltip(element, 'public')">
                 <button mat-raised-button color="accent" (click)="element.publicAccess === true ? copyPublicSurveyLink(element) : toggleSurveyPublicAccess(element)" [disabled]="!element.questions?.length || element.isArchived">
                   <mat-icon>{{ element.publicAccess === true ? 'link' : 'public' }}</mat-icon>
-                  @if (!isMobile()) {
-                    @if (element.publicAccess === true) {
-                      <label i18n>Copy Public Link</label>
-                    } @else {
-                      <label i18n>Generate Public Link</label>
-                    }
+                  @if (element.publicAccess === true) {
+                    <label i18n>Copy Public Link</label>
+                  } @else {
+                    <label i18n>Generate Public Link</label>
                   }
                 </button>
               </div>
@@ -139,12 +127,7 @@
               <div [matTooltip]="getActionTooltip(element, 'revoke')">
                 <button mat-raised-button color="accent" type="button" (click)="revokeSurveyPublicAccess(element)" [disabled]="element.isArchived">
                   <mat-icon>close</mat-icon>
-                  @if (!isMobile()) {
-                    <label i18n>Revoke Public Link</label>
-                  }
-                  @if (isMobile()) {
-                    <label i18n>Revoke</label>
-                  }
+                  <label i18n>Revoke Public Link</label>
                 </button>
               </div>
             }
@@ -152,19 +135,15 @@
               <div [matTooltip]="getActionTooltip(element, 'archive')">
                 <button mat-raised-button color="primary" (click)="archiveSurvey(element)" [disabled]="element.isArchived">
                   <mat-icon>archive</mat-icon>
-                  @if (!isMobile()) {
-                    <label i18n> Archive</label>
-                  }
+                  <label i18n> Archive</label>
                 </button>
               </div>
             }
-            @if (!teamId && !routeTeamId) {
+            @if (!teamId) {
               <div [matTooltip]="getActionTooltip(element, 'submissions')">
                 <button mat-raised-button color="primary" (click)="viewSurveySubmissions(element)" [disabled]="!element.questions?.length || !element.taken">
                   <mat-icon>insert_drive_file</mat-icon>
-                  @if (!isMobile()) {
-                    <label i18n> Submissions</label>
-                  }
+                  <label i18n> Submissions</label>
                 </button>
               </div>
             }
@@ -173,9 +152,7 @@
             <div [matTooltip]="getActionTooltip(element, 'adopt')">
               <button mat-raised-button color="primary" (click)="adoptSurvey(element)">
                 <mat-icon>get_app</mat-icon>
-                @if (!isMobile()) {
-                  <label i18n> Adopt</label>
-                }
+                <label i18n> Adopt</label>
               </button>
             </div>
           }
@@ -183,9 +160,7 @@
             <div [matTooltip]="getActionTooltip(element, 'export')">
               <button mat-raised-button color="primary" [disabled]="!element.taken" [matMenuTriggerFor]="exportMenu">
                 <mat-icon>move_to_inbox</mat-icon>
-                @if (!isMobile()) {
-                  <label i18n> Export</label>
-                }
+                <label i18n> Export</label>
               </button>
               <mat-menu #exportMenu="matMenu">
                 <button mat-menu-item (click)="exportCSV(element)" i18n>Excel (CSV)</button>
@@ -206,8 +181,7 @@
     </mat-table>
     <mat-paginator #paginator
       [pageSize]="50"
-      [pageSizeOptions]="[5, 10, 20, 50, 100, 200]"
-      (page)="pageSelection.onPageChange()">
+      [pageSizeOptions]="[5, 10, 20, 50, 100, 200]">
     </mat-paginator>
   </div>
 </div>

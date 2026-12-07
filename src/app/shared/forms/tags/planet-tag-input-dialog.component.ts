@@ -1,7 +1,7 @@
 import { Component, Inject, Input, forwardRef } from '@angular/core';
 import {
   AbstractControl, AsyncValidatorFn, NonNullableFormBuilder, FormControl, FormGroup, ValidationErrors,
-  ValidatorFn, FormsModule, ReactiveFormsModule
+  ValidatorFn, ReactiveFormsModule
 } from '@angular/forms';
 import {
   MAT_DIALOG_DATA, MatDialogRef, MatDialog, MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose
@@ -10,12 +10,12 @@ import { Observable } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 import { NgClass } from '@angular/common';
 import { CdkScrollable } from '@angular/cdk/scrolling';
-import { MatFormField, MatLabel, MatError, MatSuffix } from '@angular/material/form-field';
+import { MatFormField, MatLabel, MatError } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatExpansionPanel, MatExpansionPanelHeader, MatExpansionPanelTitle } from '@angular/material/expansion';
 import { MatSelect } from '@angular/material/select';
 import { MatOption } from '@angular/material/autocomplete';
-import { MatButton, MatIconButton } from '@angular/material/button';
+import { MatButton } from '@angular/material/button';
 import { MatActionList, MatListItem, MatListItemMeta, MatListItemIcon, MatDivider, MatNavList } from '@angular/material/list';
 import { MatCheckbox } from '@angular/material/checkbox';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -28,6 +28,7 @@ import { mapToArray, isInMap } from '@shared/utils';
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { DialogsPromptComponent } from '@shared/dialogs/dialogs-prompt.component';
 import { AuthorizedRolesDirective } from '@shared/auth/authorized-roles.directive';
+import { SearchFieldComponent } from '@shared/search/search-field.component';
 
 import { TagsService } from './tags.service';
 import { ValidatorService } from '../../../validators/validator.service';
@@ -74,8 +75,7 @@ export class PlanetTagInputToggleIconComponent {
     MatFormField,
     MatLabel,
     MatInput,
-    MatSuffix,
-    FormsModule,
+    SearchFieldComponent,
     AuthorizedRolesDirective,
     MatExpansionPanel,
     MatExpansionPanelHeader,
@@ -86,7 +86,6 @@ export class PlanetTagInputToggleIconComponent {
     MatSelect,
     MatOption,
     MatButton,
-    MatIconButton,
     MatActionList,
     MatListItem,
     forwardRef(() => PlanetTagInputToggleIconComponent),
@@ -228,20 +227,18 @@ export class PlanetTagInputDialogComponent {
         this.addTagForm.controls.name.reset('');
         this.addTagForm.controls.attachedTo.reset('');
       }, () => this.planetMessageService.showAlert($localize`There was a problem adding this collection.`));
-    } else {
-      this.forEachTagControl(this.addTagForm, (_, control) => control.markAsTouched({ onlySelf: true }));
     }
   }
 
   editTagClick(event, tag) {
-    const onSubmit = ((newTag) => {
+    const onSubmit = ((newTag, _form, dialogRef) => {
       this.tagsService.updateTag({ ...tag, ...newTag }).subscribe((res) => {
         const newTagId = res[0].id;
         this.planetMessageService.showMessage($localize`Collection updated`);
         this.selected.set(newTagId, this.selected.get(tag._id));
         this.indeterminate.set(newTagId, this.indeterminate.get(tag._id));
         this.data.initTags(this.mode === 'add' ? newTagId : undefined);
-        this.dialogsFormService.closeDialogsForm();
+        dialogRef.close();
         this.dialogsLoadingService.stop();
       });
     }).bind(this);

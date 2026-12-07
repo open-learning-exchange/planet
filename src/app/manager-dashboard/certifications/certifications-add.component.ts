@@ -11,7 +11,6 @@ import { MatInput } from '@angular/material/input';
 
 import { CertificationsService } from '@shared/certifications/certifications.service';
 import { TablesAddDialogComponent } from '@shared/tables/tables-add-dialog.component';
-import { showFormErrors } from '@shared/tables/table.helpers';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { FormErrorMessagesComponent } from '@shared/forms/form-error-messages.component';
@@ -55,6 +54,7 @@ export class CertificationsAddComponent implements OnInit, AfterViewChecked {
   certificateInfo: { _id?: string, _rev?: string } = {};
   certificateForm: FormGroup<CertificationFormControls>;
   courseIds: string[] = [];
+  deletedCourseIds: string[] = [];
   pageType = 'Add';
   disableRemove = true;
   @ViewChild(CoursesComponent) courseTable: CoursesComponent;
@@ -91,6 +91,10 @@ export class CertificationsAddComponent implements OnInit, AfterViewChecked {
           this.certificateInfo._rev = certification._rev;
           this.courseIds = certification.courseIds || [];
           this.pageType = 'Update';
+          this.certificationsService.deletedCourseIds(this.courseIds).subscribe(
+            deletedCourseIds => this.deletedCourseIds = deletedCourseIds,
+            () => {}
+          );
         });
       } else {
         this.certificateInfo._id = undefined;
@@ -114,7 +118,6 @@ export class CertificationsAddComponent implements OnInit, AfterViewChecked {
 
   submitCertificate(reroute: boolean) {
     if (!this.certificateForm.valid) {
-      showFormErrors(this.certificateForm.controls);
       return;
     }
     const certificateFormValue = this.certificateForm.getRawValue();
@@ -145,13 +148,19 @@ export class CertificationsAddComponent implements OnInit, AfterViewChecked {
         },
         noSpinner: true,
         mode: 'courses',
-        excludeIds: initialCourseIds
+        excludeIds: initialCourseIds,
+        requireSteps: true
       }
     });
   }
 
   removeCourses() {
     this.courseIds = this.courseIds.filter(id => this.courseTable.selection.selected.indexOf(id) === -1);
+  }
+
+  removeDeletedCourses() {
+    this.courseIds = this.courseIds.filter(id => !this.deletedCourseIds.includes(id));
+    this.deletedCourseIds = [];
   }
 
 }

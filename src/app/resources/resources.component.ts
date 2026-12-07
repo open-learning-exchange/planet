@@ -1,6 +1,6 @@
-import { Component, OnInit, ViewChild, AfterViewInit, OnDestroy, ViewEncapsulation, HostBinding, Input, TemplateRef } from '@angular/core';
+import { Component, OnInit, ViewChild, AfterViewInit, OnDestroy, ViewEncapsulation, HostBinding, Input } from '@angular/core';
 import {
-  MatDialog, MatDialogRef, MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose
+  MatDialog, MatDialogRef
 } from '@angular/material/dialog';
 import { MatPaginator, PageEvent } from '@angular/material/paginator';
 import { MatSort, MatSortHeader } from '@angular/material/sort';
@@ -10,16 +10,17 @@ import {
 } from '@angular/material/table';
 import { SelectionModel } from '@angular/cdk/collections';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
-import { takeUntil, map, switchMap, startWith, skip, finalize } from 'rxjs/operators';
+import { takeUntil, map, switchMap, startWith, skip, finalize, catchError, distinctUntilChanged, filter } from 'rxjs/operators';
 import { Subject, of, combineLatest, defer } from 'rxjs';
 import { FormControl } from '@angular/forms';
-import { MatToolbar, MatToolbarRow } from '@angular/material/toolbar';
+import { MatToolbarRow } from '@angular/material/toolbar';
 import { NgTemplateOutlet, NgClass, DatePipe } from '@angular/common';
 import { MatIconButton, MatButton, MatMiniFabButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { MatFormField, MatLabel, MatSuffix } from '@angular/material/form-field';
-import { FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { MatInput } from '@angular/material/input';
+import { MatFormField, MatLabel } from '@angular/material/form-field';
+import { ReactiveFormsModule } from '@angular/forms';
+import { MatSelect } from '@angular/material/select';
+import { MatOption } from '@angular/material/core';
 import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
 import { MatCheckbox } from '@angular/material/checkbox';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -36,6 +37,7 @@ import {
 import { PaginatedSelection } from '@shared/tables/paginated-selection.helpers';
 import { SyncService } from '@shared/database/sync.service';
 import { PlanetTagInputComponent } from '@shared/forms/tags/planet-tag-input.component';
+import { TagsService, rerouteCollections, routeCollections } from '@shared/forms/tags/tags.service';
 import { DialogsListService } from '@shared/dialogs/dialogs-list.service';
 import { DialogsListComponent } from '@shared/dialogs/dialogs-list.component';
 import { couchAttachmentPath, findByIdInArray } from '@shared/utils';
@@ -43,8 +45,10 @@ import { StateService } from '@shared/state.service';
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { DialogGuardService } from '@shared/dialogs/dialog-guard.service';
 import { SearchService } from '@shared/search/search.service';
-import { DeviceInfoService, isMobileOrSmaller, isTabletOrSmaller } from '@shared/ui/device-info.service';
+import { DeviceInfoService } from '@shared/ui/device-info.service';
 import { PlanetFilteredAmountComponent } from '@shared/tables/planet-filtered-amount.component';
+import { ListToolbarComponent, ActiveFilter, searchSelectionFilters } from '@shared/tables/list-toolbar.component';
+import { ListActionsComponent } from '@shared/tables/list-actions.component';
 import { PlanetTagSelectedInputComponent } from '@shared/forms/tags/planet-tag-selected-input.component';
 import { AuthorizedRolesDirective } from '@shared/auth/authorized-roles.directive';
 import { PlanetMarkdownPreviewComponent } from '@shared/markdown/planet-markdown-preview.component';
@@ -52,14 +56,16 @@ import { PlanetLocalStatusComponent } from '@shared/database/planet-local-status
 import { PlanetRatingDialogDirective } from '@shared/ratings/planet-rating-dialog.component';
 import { PlanetRatingComponent } from '@shared/ratings/planet-rating.component';
 import { TruncateTextPipe } from '@shared/text/truncate-text.pipe';
+import { SearchFieldComponent } from '@shared/search/search-field.component';
 
 import { ResourcesService } from './resources.service';
 import { environment } from '../../environments/environment';
 import { formatResourceAttachmentSize, resourceAttachmentFilename, resourceFileTypeValue } from './resources.utils';
-import { ResourcesSearchComponent } from './search-resources/resources-search.component';
+import { ResourcesSearchComponent, resourcesSearchCategories } from './search-resources/resources-search.component';
 import { levelList } from './resources.constants';
 import { FeedbackDirective } from '../feedback/feedback.directive';
 import { ResourcesIconComponent } from './resources-icon.component';
+import { CoursesService } from '../courses/courses.service';
 
 @Component({
   selector: 'planet-resources',
@@ -67,24 +73,20 @@ import { ResourcesIconComponent } from './resources-icon.component';
   styleUrls: ['./resources.scss'],
   encapsulation: ViewEncapsulation.None,
   imports: [
-    MatDialogTitle,
-    MatDialogContent,
-    MatDialogActions,
-    MatDialogClose,
-    MatToolbar,
+    MatOption,
+    MatSelect,
+    ListToolbarComponent,
+    ListActionsComponent,
     MatToolbarRow,
     NgTemplateOutlet,
     MatIconButton,
     MatIcon,
     ResourcesSearchComponent,
     MatFormField,
-    MatSuffix,
     PlanetTagInputComponent,
-    FormsModule,
     ReactiveFormsModule,
     MatButton,
     MatLabel,
-    MatInput,
     MatMiniFabButton,
     RouterLink,
     PlanetFilteredAmountComponent,
@@ -119,22 +121,22 @@ import { ResourcesIconComponent } from './resources-icon.component';
     MatPaginator,
     DatePipe,
     TruncateTextPipe,
-    ResourcesIconComponent
+    ResourcesIconComponent,
+    SearchFieldComponent
   ]
 })
 export class ResourcesComponent implements OnInit, AfterViewInit, OnDestroy {
   isLoading = true;
+  loadFailed = false;
   resources = new MatTableDataSource();
   pageEvent: PageEvent;
   @ViewChild(MatPaginator) paginator: MatPaginator;
   @ViewChild(MatSort) sort: MatSort;
   @ViewChild(ResourcesSearchComponent) searchComponent: ResourcesSearchComponent;
-  @ViewChild('filterDialog') filterDialogTemplate: TemplateRef<any>;
   @HostBinding('class') readonly hostClass = 'resources-list';
   @Input() isDialog = false;
   @Input() excludeIds = [];
   dialogRef: MatDialogRef<DialogsListComponent> | null = null;
-  filterDialogRef: MatDialogRef<any> | null = null;
   readonly dbName = 'resources';
   message = '';
   deleteDialog: any;
@@ -148,7 +150,7 @@ export class ResourcesComponent implements OnInit, AfterViewInit, OnDestroy {
   getOpts = this.parent ? { domain: this.planetConfiguration.parentDomain } : {};
   currentUser = this.userService.get();
   tagFilter = new FormControl([]);
-  tagFilterValue = [];
+  tags: any[] = [];
   // As of v0.1.13 ResourcesComponent does not have download link available on parent view
   urlPrefix = environment.couchAddress + '/' + this.dbName + '/';
   #titleSearch = '';
@@ -160,7 +162,6 @@ export class ResourcesComponent implements OnInit, AfterViewInit, OnDestroy {
     this.resources.filter = value ? value : this.dropdownsFill();
     this.#titleSearch = value;
     this.recordSearch();
-    this.pageSelection.removeFiltered();
   }
   myView = this.route.snapshot.data.view;
   selectedNotAdded = 0;
@@ -179,16 +180,12 @@ export class ResourcesComponent implements OnInit, AfterViewInit, OnDestroy {
   );
   trackById = trackById;
   initialSort = '';
-  isMobile: boolean;
-  isTabletOrSmaller: boolean;
-  showFiltersRow = false;
+  readonly isTabletOrSmaller = this.deviceInfoService.isTabletOrSmaller;
   get showInlineFilters() {
-    return this.showFilters && !this.isTabletOrSmaller;
+    return this.showFilters && !this.isTabletOrSmaller();
   }
+  activeFilters: ActiveFilter[] = [];
   expandedElement: any = null;
-
-  @ViewChild(PlanetTagInputComponent)
-  private tagInputComponent: PlanetTagInputComponent;
 
   constructor(
     private couchService: CouchService,
@@ -204,20 +201,17 @@ export class ResourcesComponent implements OnInit, AfterViewInit, OnDestroy {
     private dialogsLoadingService: DialogsLoadingService,
     public dialogGuard: DialogGuardService,
     private searchService: SearchService,
-    private deviceInfoService: DeviceInfoService
-  ) {
-    this.deviceInfoService.watchDeviceType().pipe(takeUntil(this.onDestroy$)).subscribe((deviceType) => {
-      this.isMobile = isMobileOrSmaller(deviceType);
-      this.isTabletOrSmaller = isTabletOrSmaller(deviceType);
-      if (!this.isTabletOrSmaller && this.filterDialogRef) {
-        this.filterDialogRef.close();
-      }
-    });
-  }
+    private deviceInfoService: DeviceInfoService,
+    private coursesService: CoursesService,
+    private tagsService: TagsService
+  ) {}
 
   ngOnInit() {
     if (this.myView !== 'myPersonals') {
       this.displayedColumns = [ 'select', 'title', 'info', 'createdDate', 'rating' ];
+    }
+    if (!this.isDialog) {
+      this.tagFilter.setValue(routeCollections(this.route));
     }
     this.titleSearch = '';
     this.dialogsLoadingService.start();
@@ -236,15 +230,29 @@ export class ResourcesComponent implements OnInit, AfterViewInit, OnDestroy {
       this.resources.paginator = this.paginator;
       this.stopLoading();
     }, () => this.stopLoading());
+    this.stateService.couchStateListener(this.dbName).pipe(
+      filter(({ planetField }) => planetField === (this.parent ? 'parent' : 'local')),
+      takeUntil(this.onDestroy$)
+    ).subscribe(({ failed }) => {
+      if (failed === true && !this.loadFailed) {
+        this.planetMessageService.showAlert($localize`There was a problem getting resources.`);
+      }
+      this.loadFailed = failed === true;
+    });
     this.resourcesService.requestResourcesUpdate(this.parent);
     this.resources.filterPredicate = this.filterPredicate;
     this.resources.sortingDataAccessor = commonSortingDataAccessor;
-    this.tagFilter.valueChanges.subscribe((tags) => {
-      this.tagFilterValue = tags;
+    // The desktop tag input echoes each value back, so every change would otherwise arrive twice
+    this.tagFilter.valueChanges.pipe(distinctUntilChanged((previous, current) => previous.join() === current.join())).subscribe((tags) => {
+      this.setActiveFilters();
       this.titleSearch = this.titleSearch;
+      if (!this.isDialog) {
+        rerouteCollections(this.router, tags);
+      }
     });
+    this.getTags();
     this.selection.changed.subscribe(({ source }) => this.onSelectionChange(source.selected));
-    this.pageSelection.connect(this.resources, this.onDestroy$);
+    this.pageSelection.connect(this.resources, this.onDestroy$, { keepFilteredOut: this.isDialog });
     this.couchService.checkAuthorization('resources').subscribe((isAuthorized) => this.isAuthorized = isAuthorized);
     this.initialSort = this.route.snapshot.paramMap.get('sort');
   }
@@ -275,16 +283,25 @@ export class ResourcesComponent implements OnInit, AfterViewInit, OnDestroy {
   ngAfterViewInit() {
     this.resources.sort = this.sort;
     this.resources.paginator = this.paginator;
-    if (this.tagInputComponent) {
-      this.tagInputComponent.addTags(this.route.snapshot.paramMap.get('collections'));
+  }
+
+  getTags() {
+    this.tagsService.getTags(this.dbName, this.parent).subscribe(tags => this.setTags(tags));
+  }
+
+  // Also takes the tag inputs' lists, which reload when a collection is created, renamed or deleted in their dialogs
+  setTags(tags: any[]) {
+    this.tags = tags;
+    const knownTags = this.tagFilter.value.filter(tagId => tags.some(tag => tag._id === tagId));
+    if (knownTags.length < this.tagFilter.value.length) {
+      this.tagFilter.setValue(knownTags);
+    } else {
+      this.setActiveFilters();
     }
   }
 
   ngOnDestroy() {
     this.stopLoading();
-    if (this.filterDialogRef) {
-      this.filterDialogRef.close();
-    }
     this.onDestroy$.next();
     this.onDestroy$.complete();
     this.recordSearch(true);
@@ -307,7 +324,7 @@ export class ResourcesComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   deleteClick(resource) {
-    this.openDeleteDialog(this.deleteResource(resource), 'single', resource.doc.title, 1);
+    this.openDeleteDialog([ resource ], this.deleteResource(resource), 'single', resource.doc.title);
   }
 
   deleteSelected() {
@@ -321,23 +338,36 @@ export class ResourcesComponent implements OnInit, AfterViewInit, OnDestroy {
       okClick = this.deleteResource(resource);
       displayName = resource.doc.title;
     }
-    this.openDeleteDialog(okClick, amount, displayName, resources.length);
+    this.openDeleteDialog(resources, okClick, amount, displayName);
   }
 
-  openDeleteDialog(okClick, amount, displayName = '', count) {
-    this.deleteDialog = this.dialog.open(DialogsPromptComponent, {
-      data: {
-        okClick,
-        amount,
-        changeType: 'delete',
-        type: 'resource',
-        displayName,
-        count
-      }
-    });
-    // Reset the message when the dialog closes
-    this.deleteDialog.afterClosed().subscribe(() => {
-      this.message = '';
+  openDeleteDialog(resources, okClick, amount, displayName = '') {
+    this.dialogGuard.open('delete-resources', () =>
+      this.coursesService.coursesUsingResources(resources.map(resource => resource._id)).pipe(
+        catchError(() => of([])),
+        map((courses: any[]) => {
+          // extraMessage renders HTML
+          const titles = courses.map(course => course.courseTitle.replace(/&/g, '&amp;').replace(/</g, '&lt;')).join(', ');
+          return this.dialog.open(DialogsPromptComponent, {
+            data: {
+              okClick,
+              amount,
+              changeType: 'delete',
+              type: 'resource',
+              displayName,
+              count: resources.length,
+              extraMessage: courses.length ? $localize`Used in courses: ${titles}` : '',
+              extraMessageType: 'supplementary'
+            }
+          });
+        })
+      )
+    ).pipe(takeUntil(this.onDestroy$)).subscribe(ref => {
+      this.deleteDialog = ref;
+      // Reset the message when the dialog closes
+      this.deleteDialog.afterClosed().subscribe(() => {
+        this.message = '';
+      });
     });
   }
 
@@ -392,7 +422,6 @@ export class ResourcesComponent implements OnInit, AfterViewInit, OnDestroy {
           okClick: {
             request: defer(() => this.resourcesService.libraryAddRemove(removableResourceIds, type)),
             onNext: () => {
-              this.pageSelection.removeFiltered();
               this.onSelectionChange(this.selection.selected);
               dialogRef.close();
             },
@@ -406,7 +435,6 @@ export class ResourcesComponent implements OnInit, AfterViewInit, OnDestroy {
     this.resourcesService.libraryAddRemove(resourceIds, type).pipe(
       finalize(() => this.dialogsLoadingService.stop())
     ).subscribe((res) => {
-      this.pageSelection.removeFiltered();
       this.onSelectionChange(this.selection.selected);
     }, () => this.planetMessageService.showAlert($localize`There was a problem adding to myLibrary.`));
   }
@@ -422,7 +450,7 @@ export class ResourcesComponent implements OnInit, AfterViewInit, OnDestroy {
 
   addTagsToSelected({ selected, indeterminate }) {
     this.resourcesService.updateResourceTags(this.selection.selected, selected, indeterminate).subscribe(() => {
-      this.tagInputComponent?.initTags();
+      this.getTags();
       this.planetMessageService.showMessage($localize`Collections updated`);
     });
   }
@@ -432,39 +460,31 @@ export class ResourcesComponent implements OnInit, AfterViewInit, OnDestroy {
     this.searchSelection.isEmpty = Object.entries(this.searchSelection).every(
       ([ field, val ]: any[]) => !Array.isArray(val) || val.length === 0
     );
+    this.setActiveFilters();
     this.titleSearch = this.titleSearch;
   }
 
-  toggleFiltersRow() {
-    this.showFiltersRow = !this.showFiltersRow;
+  private setActiveFilters() {
+    this.activeFilters = [
+      ...this.tagFilter.value.map(tagId => ({
+        label: this.tagsService.findTag(tagId, this.tags).name,
+        clear: () => this.tagFilter.setValue(this.tagFilter.value.filter(id => id !== tagId))
+      })),
+      ...searchSelectionFilters(resourcesSearchCategories, this.searchSelection, event => this.onSearchChange(event))
+    ];
   }
 
   toggleFilters() {
-    if (this.isTabletOrSmaller) {
-      if (this.filterDialogRef) {
-        return;
-      }
-      this.filterDialogRef = this.dialog.open(this.filterDialogTemplate, {
-        panelClass: 'filter-dialog',
-        autoFocus: 'dialog',
-        width: '80vw',
-        maxWidth: '80vw',
-        height: '80vh',
-        maxHeight: '80vh'
-      });
-      this.filterDialogRef.afterClosed().subscribe(() => this.filterDialogRef = null);
-      return;
-    }
     this.showFilters = !this.showFilters;
   }
 
   resetFilter() {
     this.tagFilter.setValue([]);
-    this.tagFilterValue = [];
     Object.keys(this.searchSelection).forEach(key => this.searchSelection[key] = []);
     if (this.searchComponent) {
       this.searchComponent.reset();
     }
+    this.setActiveFilters();
     this.titleSearch = '';
   }
 
@@ -489,7 +509,7 @@ export class ResourcesComponent implements OnInit, AfterViewInit, OnDestroy {
 
   addTag(tag: string) {
     if (tag.trim()) {
-      this.tagInputComponent.writeValue([ tag ]);
+      this.tagFilter.setValue([ tag ]);
     }
   }
 

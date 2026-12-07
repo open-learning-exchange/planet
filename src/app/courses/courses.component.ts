@@ -1,6 +1,6 @@
-import { Component, OnInit, AfterViewInit, ViewChild, OnDestroy, Input, OnChanges, ViewEncapsulation, TemplateRef } from '@angular/core';
+import { Component, OnInit, AfterViewInit, ViewChild, OnDestroy, Input, OnChanges, ViewEncapsulation } from '@angular/core';
 import {
-  MatDialog, MatDialogRef, MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose
+  MatDialog, MatDialogRef
 } from '@angular/material/dialog';
 import { MatPaginator } from '@angular/material/paginator';
 import { MatSort, MatSortHeader } from '@angular/material/sort';
@@ -10,15 +10,16 @@ import {
 } from '@angular/material/table';
 import { SelectionModel } from '@angular/cdk/collections';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
-import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Subject, defer, of } from 'rxjs';
-import { map, switchMap, takeUntil, catchError, finalize } from 'rxjs/operators';
+import { map, switchMap, takeUntil, catchError, finalize, distinctUntilChanged, filter } from 'rxjs/operators';
 import { NgTemplateOutlet, NgClass, DatePipe } from '@angular/common';
-import { MatToolbar, MatToolbarRow } from '@angular/material/toolbar';
+import { MatToolbarRow } from '@angular/material/toolbar';
 import { MatIconButton, MatButton, MatMiniFabButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { MatFormField, MatLabel, MatSuffix } from '@angular/material/form-field';
-import { MatInput } from '@angular/material/input';
+import { MatFormField, MatLabel } from '@angular/material/form-field';
+import { MatSelect } from '@angular/material/select';
+import { MatOption } from '@angular/material/core';
 import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
 import { MatCheckbox } from '@angular/material/checkbox';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -42,11 +43,13 @@ import { dedupeShelfReduce, findByIdInArray } from '@shared/utils';
 import { StateService } from '@shared/state.service';
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { DialogGuardService } from '@shared/dialogs/dialog-guard.service';
-import { TagsService } from '@shared/forms/tags/tags.service';
+import { TagsService, rerouteCollections, routeCollections } from '@shared/forms/tags/tags.service';
 import { PlanetTagInputComponent } from '@shared/forms/tags/planet-tag-input.component';
 import { SearchService } from '@shared/search/search.service';
-import { DeviceInfoService, isMobileOrSmaller, isTabletOrSmaller } from '@shared/ui/device-info.service';
+import { DeviceInfoService } from '@shared/ui/device-info.service';
 import { PlanetFilteredAmountComponent } from '@shared/tables/planet-filtered-amount.component';
+import { ListToolbarComponent, ActiveFilter, searchSelectionFilters } from '@shared/tables/list-toolbar.component';
+import { ListActionsComponent } from '@shared/tables/list-actions.component';
 import { PlanetTagSelectedInputComponent } from '@shared/forms/tags/planet-tag-selected-input.component';
 import { AuthorizedRolesDirective } from '@shared/auth/authorized-roles.directive';
 import { PlanetMarkdownPreviewComponent } from '@shared/markdown/planet-markdown-preview.component';
@@ -55,12 +58,14 @@ import { PlanetRatingDialogDirective } from '@shared/ratings/planet-rating-dialo
 import { LanguageLabelComponent } from '@shared/language/language-label.component';
 import { PlanetRatingComponent } from '@shared/ratings/planet-rating.component';
 import { TruncateTextPipe } from '@shared/text/truncate-text.pipe';
+import { SearchFieldComponent } from '@shared/search/search-field.component';
 
 import * as constants from './courses.constants';
 import { CoursesService } from './courses.service';
-import { CoursesSearchComponent } from './search-courses/courses-search.component';
+import { CoursesSearchComponent, coursesSearchCategories } from './search-courses/courses-search.component';
 import { CoursesProgressBarComponent } from './progress-courses/courses-progress-bar.component';
 import { FeedbackDirective } from '../feedback/feedback.directive';
+import { stepProgress } from './courses.utils';
 
 @Component({
   selector: 'planet-courses',
@@ -71,24 +76,20 @@ import { FeedbackDirective } from '../feedback/feedback.directive';
     '[class.embedded]': 'isForm'
   },
   imports: [
-    MatDialogTitle,
-    MatDialogContent,
-    MatDialogActions,
-    MatDialogClose,
-    MatToolbar,
+    MatOption,
+    MatSelect,
+    ListToolbarComponent,
+    ListActionsComponent,
     MatToolbarRow,
     MatIconButton,
     MatIcon,
     MatFormField,
-    MatSuffix,
     PlanetTagInputComponent,
-    FormsModule,
     ReactiveFormsModule,
     NgTemplateOutlet,
     CoursesSearchComponent,
     MatButton,
     MatLabel,
-    MatInput,
     NgClass,
     MatMiniFabButton,
     RouterLink,
@@ -124,12 +125,14 @@ import { FeedbackDirective } from '../feedback/feedback.directive';
     MatNoDataRow,
     MatPaginator,
     DatePipe,
-    TruncateTextPipe
+    TruncateTextPipe,
+    SearchFieldComponent
   ]
 })
 
 export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDestroy {
   isLoading = true;
+  loadFailed = false;
   selection = new SelectionModel(true, []);
   pageSelection = new PaginatedSelection(this.selection);
   selectedNotEnrolled = 0;
@@ -142,14 +145,13 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
   @ViewChild(MatSort) sort: MatSort;
   @ViewChild(MatPaginator) paginator: MatPaginator;
   @ViewChild(CoursesSearchComponent) searchComponent: CoursesSearchComponent;
-  @ViewChild('filterDialog') filterDialogTemplate: TemplateRef<any>;
   @Input() isDialog = false;
   @Input() isForm = false;
   @Input() displayedColumns = [ 'select', 'courseTitle', 'info', 'createdDate', 'rating' ];
   @Input() excludeIds = [];
   @Input() includeIds: string[] = [];
+  @Input() requireSteps = false;
   dialogRef: MatDialogRef<DialogsListComponent> | null = null;
-  filterDialogRef: MatDialogRef<any> | null = null;
   message = '';
   deleteDialog: any;
   readonly dbName = 'courses';
@@ -175,7 +177,6 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
     this.courses.filter = value ? value : this.dropdownsFill();
     this.#titleSearch = value;
     this.recordSearch();
-    this.pageSelection.removeFiltered();
   }
   user = this.userService.get();
   userShelf: any = [];
@@ -183,7 +184,7 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
   planetType = this.planetConfiguration.planetType;
   isAuthorized = false;
   tagFilter = new FormControl<string[]>([], { nonNullable: true });
-  tagFilterValue: string[] = [];
+  tags: any[] = [];
   searchSelection: any = { isEmpty: true };
   filterPredicate = composeFilterFunctions([
     filterAdvancedSearch(this.searchSelection),
@@ -193,18 +194,15 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
     filterIds(this.filterIds)
   ]);
   trackById = trackById;
-  isMobile: boolean;
-  isTabletOrSmaller: boolean;
+  readonly isMobile = this.deviceInfoService.isMobile;
+  readonly isTabletOrSmaller = this.deviceInfoService.isTabletOrSmaller;
   showFilters = false;
-  showFiltersRow = false;
   get showInlineFilters() {
-    return this.showFilters && !this.isMobile;
+    return this.showFilters && !this.isTabletOrSmaller();
   }
+  activeFilters: ActiveFilter[] = [];
   expandedElement: any = null;
   certifications: any[] = [];
-
-  @ViewChild(PlanetTagInputComponent)
-  private tagInputComponent: PlanetTagInputComponent;
 
   constructor(
     private couchService: CouchService,
@@ -230,22 +228,21 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
         this.courses.data = this.setupList(this.courses.data, shelf.courseIds);
       });
     this.dialogsLoadingService.start();
-    this.deviceInfoService.watchDeviceType().pipe(takeUntil(this.onDestroy$)).subscribe((deviceType) => {
-      this.isMobile = isMobileOrSmaller(deviceType);
-      this.isTabletOrSmaller = isTabletOrSmaller(deviceType);
-      if (!this.isMobile && this.filterDialogRef) {
-        this.filterDialogRef.close();
-      }
-    });
   }
 
   ngOnInit() {
+    if (!this.isDialog && !this.isForm) {
+      this.tagFilter.setValue(routeCollections(this.route));
+    }
     this.titleSearch = '';
     this.getCourses();
+    if (!this.isForm) {
+      this.getTags();
+    }
     this.userShelf = this.userService.shelf;
     this.courses.filterPredicate = this.filterPredicate;
     this.courses.sortingDataAccessor = commonSortingDataAccessor;
-    this.pageSelection.connect(this.courses, this.onDestroy$);
+    this.pageSelection.connect(this.courses, this.onDestroy$, { keepFilteredOut: this.isDialog });
     this.coursesService.coursesListener$(this.parent).pipe(
       takeUntil(this.onDestroy$),
       switchMap((courses: any) => this.parent && courses !== undefined ?
@@ -259,9 +256,19 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
       courses.sort((a, b) => b.doc.createdDate - a.doc.createdDate);
       this.userShelf = this.userService.shelf;
       this.courses.data = this.setupList(courses, this.userShelf.courseIds)
-        .filter((course: any) => this.excludeIds.indexOf(course._id) === -1);
+        .filter((course: any) => this.excludeIds.indexOf(course._id) === -1)
+        .filter((course: any) => !this.requireSteps || course.doc.steps?.length > 0);
       this.stopLoading();
     }, () => this.stopLoading());
+    this.stateService.couchStateListener(this.dbName).pipe(
+      filter(({ planetField }) => planetField === (this.parent ? 'parent' : 'local')),
+      takeUntil(this.onDestroy$)
+    ).subscribe(({ failed }) => {
+      if (failed === true && !this.loadFailed) {
+        this.planetMessageService.showAlert($localize`There was a problem getting courses.`);
+      }
+      this.loadFailed = failed === true;
+    });
     this.selection.changed.subscribe(({ source }) => {
       this.countSelectNotEnrolled(source.selected);
     });
@@ -275,9 +282,12 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
         this.courses.data.forEach((course: any) => course.inCertification = this.isInCertification(course._id));
       });
     }
-    this.tagFilter.valueChanges.subscribe((tags) => {
-      this.tagFilterValue = tags;
+    this.tagFilter.valueChanges.pipe(distinctUntilChanged((previous, current) => previous.join() === current.join())).subscribe((tags) => {
+      this.setActiveFilters();
       this.titleSearch = this.titleSearch;
+      if (!this.isDialog && !this.isForm) {
+        rerouteCollections(this.router, tags);
+      }
     });
   }
 
@@ -288,9 +298,6 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
 
   ngOnDestroy() {
     this.stopLoading();
-    if (this.filterDialogRef) {
-      this.filterDialogRef.close();
-    }
     this.onDestroy$.next();
     this.onDestroy$.complete();
     this.recordSearch(true);
@@ -324,12 +331,23 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
     this.coursesService.requestCourses(this.parent);
   }
 
+  getTags() {
+    this.tagsService.getTags(this.dbName, this.parent).subscribe(tags => this.setTags(tags));
+  }
+
+  setTags(tags: any[]) {
+    this.tags = tags;
+    const knownTags = this.tagFilter.value.filter(tagId => tags.some(tag => tag._id === tagId));
+    if (knownTags.length < this.tagFilter.value.length) {
+      this.tagFilter.setValue(knownTags);
+    } else {
+      this.setActiveFilters();
+    }
+  }
+
   ngAfterViewInit() {
     this.courses.sort = this.sort;
     this.courses.paginator = this.paginator;
-    if (this.tagInputComponent) {
-      this.tagInputComponent.addTags(this.route.snapshot.paramMap.get('collections'));
-    }
   }
 
   searchFilter(filterValue: string) {
@@ -342,7 +360,7 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
   }
 
   deleteClick(course) {
-    this.openDeleteDialog(this.deleteCourse(course), 'single', course.courseTitle, 1);
+    this.openDeleteDialog(this.deleteCourse(course), 'single', course.courseTitle, [ course._id ]);
   }
 
   deleteSelected() {
@@ -356,23 +374,33 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
       okClick = this.deleteCourse(course);
       displayName = course.courseTitle;
     }
-    this.openDeleteDialog(okClick, amount, displayName, selected.length);
+    this.openDeleteDialog(okClick, amount, displayName, this.selection.selected);
   }
 
-  openDeleteDialog(okClick, amount, displayName = '', count) {
-    this.deleteDialog = this.dialog.open(DialogsPromptComponent, {
-      data: {
-        okClick,
-        amount,
-        changeType: 'delete',
-        type: 'course',
-        displayName,
-        count
-      }
-    });
-    // Reset the message when the dialog closes
-    this.deleteDialog.afterClosed().subscribe(() => {
-      this.message = '';
+  openDeleteDialog(okClick, amount, displayName = '', courseIds: string[]) {
+    this.dialogGuard.open('delete-courses', () => this.certificationsService.certificationsRequiring(courseIds).pipe(
+      // extraMessage renders HTML
+      map((certifications: any[]) => certifications.map(({ name }) => name.replace(/&/g, '&amp;').replace(/</g, '&lt;')).join(', ')),
+      map(names => names ? $localize`Required by certifications: ${names}` : ''),
+      catchError(() => of($localize`Could not check whether certifications require this.`)),
+      map(extraMessage => this.dialog.open(DialogsPromptComponent, {
+        data: {
+          okClick,
+          amount,
+          changeType: 'delete',
+          type: 'course',
+          displayName,
+          count: courseIds.length,
+          extraMessage,
+          extraMessageType: 'supplementary'
+        }
+      }))
+    )).pipe(takeUntil(this.onDestroy$)).subscribe(ref => {
+      this.deleteDialog = ref;
+      // Reset the message when the dialog closes
+      this.deleteDialog.afterClosed().subscribe(() => {
+        this.message = '';
+      });
     });
   }
 
@@ -478,39 +506,31 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
     this.searchSelection.isEmpty = Object.entries(this.searchSelection).every(
       ([ field, val ]: any[]) => !Array.isArray(val) || val.length === 0
     );
+    this.setActiveFilters();
     this.titleSearch = this.titleSearch;
   }
 
-  toggleFiltersRow() {
-    this.showFiltersRow = !this.showFiltersRow;
+  private setActiveFilters() {
+    this.activeFilters = [
+      ...this.tagFilter.value.map(tagId => ({
+        label: this.tagsService.findTag(tagId, this.tags).name,
+        clear: () => this.tagFilter.setValue(this.tagFilter.value.filter(id => id !== tagId))
+      })),
+      ...searchSelectionFilters(coursesSearchCategories, this.searchSelection, event => this.onSearchChange(event))
+    ];
   }
 
   toggleFilters() {
-    if (this.isMobile) {
-      if (this.filterDialogRef) {
-        return;
-      }
-      this.filterDialogRef = this.dialog.open(this.filterDialogTemplate, {
-        panelClass: 'filter-dialog',
-        autoFocus: 'dialog',
-        width: '80vw',
-        maxWidth: '80vw',
-        height: '80vh',
-        maxHeight: '80vh'
-      });
-      this.filterDialogRef.afterClosed().subscribe(() => this.filterDialogRef = null);
-      return;
-    }
     this.showFilters = !this.showFilters;
   }
 
   resetFilter() {
     this.tagFilter.setValue([]);
-    this.tagFilterValue = [];
     Object.keys(this.searchSelection).forEach(key => this.searchSelection[key] = []);
     if (this.searchComponent) {
       this.searchComponent.reset();
     }
+    this.setActiveFilters();
     this.titleSearch = '';
   }
 
@@ -640,16 +660,20 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
     this.tagsService.updateManyTags(
       this.courses.data, this.dbName, { selectedIds: this.selection.selected, tagIds: selected, indeterminateIds: indeterminate }
     ).subscribe(() => {
-      this.tagInputComponent?.initTags();
+      this.getTags();
       this.getCourses();
       this.planetMessageService.showMessage($localize`Collections updated`);
     });
   }
 
   addTag(tag: string) {
-    if (tag.trim()) {
-      this.tagInputComponent.writeValue([ tag ]);
+    if (tag.trim() && !this.isForm) {
+      this.tagFilter.setValue([ tag ]);
     }
+  }
+
+  completedSteps(element: any): number {
+    return element.doc.steps.filter((_: any, index: number) => stepProgress(element.progress, index + 1)?.passed).length;
   }
 
   toggleRow(element: any) {

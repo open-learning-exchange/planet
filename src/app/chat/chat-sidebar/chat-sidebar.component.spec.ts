@@ -32,15 +32,12 @@ describe('ChatSidebarComponent', () => {
     const chatService = {
       newChatAdded$: new Subject<void>(),
       toggleAIService$: new Subject<string>(),
-      findConversations: vi.fn().mockReturnValue(of(conversations)),
+      listConversations: vi.fn().mockReturnValue(of(conversations)),
+      updateConversation: vi.fn().mockReturnValue(of({ ...sampleConversation, _rev: '2-def', title: 'Renamed title' })),
       sendNewChatSelectedSignal: vi.fn(),
       setChatAIProvider: vi.fn(),
       getChatAIProvider: vi.fn(),
       setSelectedConversationId: vi.fn()
-    };
-    const couchService = {
-      datePlaceholder: 123456,
-      updateDocument: vi.fn().mockReturnValue(of({ ok: true, id: 'conv-1', rev: '2-def' }))
     };
     const deviceInfoService = {
       deviceType: () => DeviceType.DESKTOP,
@@ -49,25 +46,19 @@ describe('ChatSidebarComponent', () => {
     const searchService = {
       recordSearch: vi.fn()
     };
-    const userService = {
-      get: vi.fn().mockReturnValue({ name: 'planet' })
-    };
-
     const component = new ChatSidebarComponent(
       chatService as any,
-      couchService as any,
       deviceInfoService as any,
       { open: vi.fn() } as any,
       new FormBuilder().nonNullable,
-      searchService as any,
-      userService as any
+      searchService as any
     );
     component.ngOnInit();
-    return { component, chatService, couchService };
+    return { component, chatService };
   };
 
-  it('preserves conversation.shared and emits updated title and rev when updating a selected conversation title', () => {
-    const { component, chatService, couchService } = createComponent();
+  it('sends only the new title and emits it when renaming the selected conversation', () => {
+    const { component, chatService } = createComponent();
 
     component.selectConversation(sampleConversation, 0);
     expect(chatService.setSelectedConversationId).toHaveBeenCalledWith({
@@ -80,17 +71,12 @@ describe('ChatSidebarComponent', () => {
     component.isEditing = true;
     component.submitTitle(sampleConversation);
 
-    expect(couchService.updateDocument).toHaveBeenCalledWith('chat_history', expect.objectContaining({
-      _id: 'conv-1',
-      title: 'Renamed title',
-      shared: true
-    }));
+    expect(chatService.updateConversation).toHaveBeenCalledWith('conv-1', { title: 'Renamed title' });
     expect(chatService.setSelectedConversationId).toHaveBeenLastCalledWith({
       _id: 'conv-1',
       _rev: '2-def',
       title: 'Renamed title'
     });
-    expect(component.selectedConversation?._rev).toBe('2-def');
     expect(component.isEditing).toBe(false);
   });
 
@@ -106,7 +92,7 @@ describe('ChatSidebarComponent', () => {
   });
 
   it('resets the title form control and exits edit mode when cancelling title edit', () => {
-    const { component, couchService } = createComponent();
+    const { component, chatService } = createComponent();
 
     component.isEditing = true;
     component.titleForm['conv-1'].controls.title.setValue('Unsaved draft');
@@ -114,18 +100,18 @@ describe('ChatSidebarComponent', () => {
 
     expect(component.isEditing).toBe(false);
     expect(component.titleForm['conv-1'].controls.title.value).toBe('Original title');
-    expect(couchService.updateDocument).not.toHaveBeenCalled();
+    expect(chatService.updateConversation).not.toHaveBeenCalled();
   });
 
   it('restores filteredConversations in memory without refetching when clearing search', () => {
     const { component, chatService } = createComponent([ sampleConversation ]);
-    chatService.findConversations.mockClear();
+    chatService.listConversations.mockClear();
 
     component.onSearchChange('nonexistent');
     expect(component.filteredConversations).toEqual([]);
 
     component.resetFilter();
     expect(component.filteredConversations).toEqual([ sampleConversation ]);
-    expect(chatService.findConversations).not.toHaveBeenCalled();
+    expect(chatService.listConversations).not.toHaveBeenCalled();
   });
 });

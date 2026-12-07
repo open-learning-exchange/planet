@@ -3,10 +3,10 @@ import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { MatToolbar } from '@angular/material/toolbar';
-import { NgTemplateOutlet, DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { MatIcon } from '@angular/material/icon';
 import { MatIconButton, MatButton, MatAnchor } from '@angular/material/button';
-import { MatMenuTrigger, MatMenu } from '@angular/material/menu';
+import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
 import { MatList, MatListItem, MatListItemTitle, MatListItemLine, MatDivider } from '@angular/material/list';
 import { MatCard, MatCardHeader, MatCardTitle, MatCardContent } from '@angular/material/card';
 import { MatDialogClose } from '@angular/material/dialog';
@@ -22,10 +22,11 @@ import { LanguageLabelComponent } from '@shared/language/language-label.componen
 import { TruncateTextPipe } from '@shared/text/truncate-text.pipe';
 import { AvatarComponent } from '@shared/ui/avatar.component';
 import { FullNamePipe } from '@shared/text/full-name.pipe';
+import { getGenderIcon } from '@shared/demographics/gender.constants';
 
 import { UsersAchievementsService } from '../users-achievements/users-achievements.service';
 import { educationLevel } from '../users.constants';
-import { userDocPath, userRelationship } from '../users.utils';
+import { avatarMayExist, userDocPath, userRelationship } from '../users.utils';
 import { TeamsService } from '../../teams/teams.service';
 
 @Component({
@@ -38,7 +39,7 @@ import { TeamsService } from '../../teams/teams.service';
     MatIconButton,
     MatMenuTrigger,
     MatMenu,
-    NgTemplateOutlet,
+    MatMenuItem,
     MatButton,
     RouterLink,
     MatAnchor,
@@ -67,7 +68,7 @@ export class UsersProfileComponent implements OnInit, OnDestroy {
   urlName = '';
   editable = false;
   hasAchievement = false;
-  totalLogins = 0;
+  totalLogins: number | null = null;
   lastLogin = 0;
   educationLevel = educationLevel;
   readonly isMobile = this.deviceInfoService.isMobile;
@@ -76,6 +77,12 @@ export class UsersProfileComponent implements OnInit, OnDestroy {
   private onDestroy$ = new Subject<void>();
   @Input() planetCode: string | null = null;
   @Input() isDialog: boolean;
+  get profileGenderIcon() {
+    return getGenderIcon(this.userDetail?.gender);
+  }
+  get hasAvatarToLoad() {
+    return avatarMayExist(this.userDetail, this.planetCode, this.stateService.configuration);
+  }
   @Input() userName: string;
 
   constructor(
@@ -132,18 +139,25 @@ export class UsersProfileComponent implements OnInit, OnDestroy {
   }
 
   profileView() {
-    const relationship = userRelationship(this.planetCode, this.stateService.configuration);
+    // Only the dialog's link may show early: with an empty userDetail, planetChangePassword targets the logged-in user
+    this.editable = this.isDialog && this.canEdit();
     this.couchService.get(userDocPath(this.urlName, this.planetCode, this.stateService.configuration)).subscribe((response) => {
       const { derived_key, iterations, password_scheme, salt, ...userDetail } = response;
       this.userDetail = userDetail;
-      this.editable = relationship === 'local' && (
-        userDetail.name === this.userService.get().name ||
-        (this.userService.doesUserHaveRole([ '_admin' ]) && this.stateService.configuration.adminName.split('@')[0] !== this.urlName)
-      );
+      this.editable = this.canEdit();
       this.checkHasAchievments();
     }, (error) => {
       console.log(error);
+      this.editable = false;
     });
+  }
+
+  canEdit() {
+    const adminName = this.stateService.configuration.adminName?.split('@')[0];
+    return userRelationship(this.planetCode, this.stateService.configuration) === 'local' && (
+      this.urlName === this.userService.get().name ||
+      (this.userService.doesUserHaveRole([ '_admin' ]) && !!adminName && adminName !== this.urlName)
+    );
   }
 
   goBack() {

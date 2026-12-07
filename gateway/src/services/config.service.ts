@@ -1,29 +1,18 @@
 /* eslint-disable no-console */
 import { configurationDB } from '../config/couch.config';
+import { HttpError } from '../middleware/errors';
 
 export interface Configuration {
   code: string;
   parentCode: string;
   models: Record<string, string>;
-  assistant: { instructions: string };
+  promptProfiles: { general_chat: string };
 }
 
-interface Snapshot {
-  configuration: Configuration;
-  keys: Record<string, string>;
-}
+let snapshot: Configuration | undefined;
+let reading: Promise<Configuration> | undefined;
 
-export class ConfigurationUnavailableError extends Error {
-  statusCode = 503;
-
-  constructor() {
-    super('The planet configuration could not be read');
-    this.name = 'Service Unavailable';
-  }
-}
-
-let snapshot: Snapshot | undefined;
-let reading: Promise<Snapshot> | undefined;
+const unavailable = () => new HttpError(503, 'The planet configuration could not be read');
 
 const stringOrEmpty = (value: unknown): string => (typeof value === 'string' ? value : '');
 
@@ -36,34 +25,30 @@ const readDocument = async (): Promise<any> => {
   return docs[0];
 };
 
-const toSnapshot = (doc: any): Snapshot => ({
-  'configuration': {
-    'code': stringOrEmpty(doc.code),
-    'parentCode': stringOrEmpty(doc.parentCode),
-    'models': stringsOnly(doc.models),
-    'assistant': { 'instructions': stringOrEmpty(doc.assistant?.instructions) }
-  },
-  'keys': stringsOnly(doc.keys)
+const toConfiguration = (doc: any): Configuration => ({
+  'code': stringOrEmpty(doc.code),
+  'parentCode': stringOrEmpty(doc.parentCode),
+  'models': stringsOnly(doc.models),
+  'promptProfiles': { 'general_chat': stringOrEmpty(doc.promptProfiles?.general_chat) }
 });
 
-const read = async (): Promise<Snapshot> => {
+const read = async (): Promise<Configuration> => {
   try {
     const doc = await readDocument();
     if (!doc) {
-      return toSnapshot({});
+      return toConfiguration({});
     }
-    snapshot = toSnapshot(doc);
+    snapshot = toConfiguration(doc);
     return snapshot;
   } catch (error) {
     console.error(`Error reading the planet configuration: ${error}`);
-    throw new ConfigurationUnavailableError();
+    throw unavailable();
   } finally {
     reading = undefined;
   }
 };
 
-// Read until the planet's configuration is found, then keep it until the gateway restarts
-const currentSnapshot = async (): Promise<Snapshot> => {
+export const getConfiguration = async (): Promise<Configuration> => {
   if (snapshot) {
     return snapshot;
   }
@@ -71,15 +56,16 @@ const currentSnapshot = async (): Promise<Snapshot> => {
   return reading;
 };
 
-export const getConfiguration = async (): Promise<Configuration> => (await currentSnapshot()).configuration;
+const readCurrentDocument = () => readDocument().catch((error) => {
+  console.error(`Error reading the planet configuration: ${error}`);
+  throw unavailable();
+});
 
-// For writes stamped with the planet's code and parent, which a manager can change while the gateway runs
-export const getCurrentConfiguration = async (): Promise<Configuration> => {
-  const doc = await readDocument().catch((error) => {
-    console.error(`Error reading the planet configuration: ${error}`);
-    throw new ConfigurationUnavailableError();
-  });
-  return toSnapshot(doc || {}).configuration;
+export const getCurrentConfiguration = async (): Promise<Configuration> => toConfiguration(await readCurrentDocument() || {});
+
+export const reloadConfiguration = async (): Promise<void> => {
+  const doc = await readCurrentDocument();
+  if (doc) {
+    snapshot = toConfiguration(doc);
+  }
 };
-
-export const getKeys = async (): Promise<Record<string, string>> => (await currentSnapshot()).keys;

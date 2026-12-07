@@ -1,6 +1,5 @@
-import { signal } from '@angular/core';
 import { FormBuilder } from '@angular/forms';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { DeviceType } from '@shared/ui/device-info.service';
@@ -36,7 +35,6 @@ describe('SurveysComponent', () => {
     { listAIProviders: vi.fn().mockReturnValue(of([])) } as any,
     examsService,
     new FormBuilder().nonNullable,
-    { isMobile: signal(false) } as any,
     linkCopyService,
     dialogGuard
   );
@@ -66,8 +64,7 @@ describe('SurveysComponent', () => {
     };
     stateService = { configuration: { name: 'Local Planet' } };
     dialogsFormService = {
-      openDialogsForm: vi.fn(),
-      closeDialogsForm: vi.fn()
+      openDialogsForm: vi.fn()
     };
     linkCopyService = { copyLink: vi.fn() };
     dialog = {};
@@ -173,6 +170,8 @@ describe('SurveysComponent', () => {
   });
 
   it('clears the selection when switching views', () => {
+    component.pageSelection.connect(component.surveys, NEVER);
+    component.surveys.data = [ { _id: 'survey-1' } ];
     component.selection.select('survey-1');
     component.currentFilter.viewMode = 'adopt';
 

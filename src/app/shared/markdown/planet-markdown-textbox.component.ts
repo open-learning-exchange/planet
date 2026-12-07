@@ -1,15 +1,19 @@
 import {
-  Component, Input, Optional, Self, OnDestroy, HostBinding, EventEmitter, Output, OnInit, ViewEncapsulation, ElementRef, DoCheck,
-  ViewChild, NgZone
+  AfterViewInit, Component, Input, Optional, Self, OnDestroy, HostBinding, EventEmitter, Output, OnInit, ViewEncapsulation, ElementRef,
+  DoCheck, ViewChild, NgZone
 } from '@angular/core';
-import { ControlValueAccessor, NgControl, FormsModule } from '@angular/forms';
-import { MatDialog } from '@angular/material/dialog';
+import { ControlValueAccessor, FormGroupDirective, NgControl, NgForm } from '@angular/forms';
+import { ErrorStateMatcher } from '@angular/material/core';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldControl } from '@angular/material/form-field';
 import { Subject } from 'rxjs';
 import { FocusMonitor } from '@angular/cdk/a11y';
 import { MarkdownImagesDialogComponent } from './markdown-images-dialog.component';
-import { TdTextEditorComponent } from '@covalent/text-editor';
+import { MarkdownRenderService } from './markdown-render.service';
+import { normalizeMarkdownWhitespace } from '@shared/utils';
+import { heldOpenDialogs } from '@shared/unsaved-changes/dialog-close-guard';
 import { NgClass } from '@angular/common';
+import { environment } from '../../../environments/environment';
 
 export interface ImageInfo { resourceId: string, filename: string, markdown: string }
 export interface ValueWithImages { text: string, images: ImageInfo[] }
@@ -28,13 +32,11 @@ interface FullscreenState {
     { provide: MatFormFieldControl, useExisting: PlanetMarkdownTextboxComponent },
   ],
   encapsulation: ViewEncapsulation.None,
-  imports: [TdTextEditorComponent, NgClass, FormsModule]
+  imports: [NgClass]
 })
-export class PlanetMarkdownTextboxComponent implements ControlValueAccessor, DoCheck, OnInit, OnDestroy {
+export class PlanetMarkdownTextboxComponent implements ControlValueAccessor, AfterViewInit, DoCheck, OnInit, OnDestroy {
 
   static nextId = 0;
-  // Action-row containers this component knows how to pin during fullscreen; a form whose
-  // action row uses a class not listed here keeps the old behavior (buttons hidden behind the overlay).
   private static readonly actionSelector =
     '.mat-mdc-dialog-actions, .actions-container, .exam-buttons, .action-buttons, div.action-button';
 
@@ -46,16 +48,14 @@ export class PlanetMarkdownTextboxComponent implements ControlValueAccessor, DoC
   @HostBinding('class.is-focused') get isFocused() {
     return this.focused;
   }
-  @ViewChild('editor') editor;
+  @ViewChild('textarea') textarea: ElementRef<HTMLTextAreaElement>;
   @Input() _value: ValueWithImages | string;
   get value(): ValueWithImages | string {
     return this._value;
   }
   set value(newValue: ValueWithImages | string) {
-    this._value = newValue || (this.imageGroup ? { text: '', images: [] } : '');
-    this.textValue = typeof this._value === 'string' ? this._value : this._value.text;
+    this.showValue(newValue);
     this.onChange(this._value);
-    this.stateChanges.next();
   }
   #textValue: string;
   get textValue(): string {
@@ -66,6 +66,9 @@ export class PlanetMarkdownTextboxComponent implements ControlValueAccessor, DoC
     if (newText !== (typeof this._value === 'string' ? this._value : this._value.text)) {
       this.value = typeof this._value === 'string' ? newText : { ...this._value, text: newText };
     }
+    if (this.easyMDE && this.easyMDE.value() !== newText) {
+      this.ngZone.runOutsideAngular(() => this.easyMDE.value(newText));
+    }
   }
   @Output() valueChanges = new EventEmitter<string[]>();
 
@@ -74,6 +77,11 @@ export class PlanetMarkdownTextboxComponent implements ControlValueAccessor, DoC
   }
 
   private fullscreenState?: FullscreenState;
+  private dialogDisableClose: boolean | undefined;
+  private restoreDisableClose?: ReturnType<typeof setTimeout>;
+  private easyMDE: any;
+  private destroyed = false;
+  private echoesWrites = false;
   #placeholder: string;
   @Input()
   get placeholder() {
@@ -104,10 +112,16 @@ export class PlanetMarkdownTextboxComponent implements ControlValueAccessor, DoC
   focused = false;
   errorState = false;
   options: any = {
+    autoDownloadFontAwesome: false,
     autoRefresh: true,
     hideIcons: [ 'image' ],
     minHeight: 'var(--planet-markdown-textbox-height)',
-    onToggleFullScreen: (isFullscreen: boolean) => this.setFullscreenLayout(isFullscreen)
+    onToggleFullScreen: (isFullscreen: boolean) => {
+      this.setFullscreenLayout(isFullscreen);
+      this.holdDialogOpen(isFullscreen);
+    },
+    previewRender: (text: string) => this.renderPreview(text),
+    spellChecker: false
   };
 
   constructor(
@@ -115,7 +129,12 @@ export class PlanetMarkdownTextboxComponent implements ControlValueAccessor, DoC
     private focusMonitor: FocusMonitor,
     private elementRef: ElementRef,
     private dialog: MatDialog,
-    private ngZone: NgZone
+    private ngZone: NgZone,
+    private markdownRenderer: MarkdownRenderService,
+    private errorStateMatcher: ErrorStateMatcher,
+    @Optional() private parentForm: NgForm | null,
+    @Optional() private parentFormGroup: FormGroupDirective | null,
+    @Optional() private dialogRef: MatDialogRef<unknown>
   ) {
     if (this.ngControl) {
       this.ngControl.valueAccessor = this;
@@ -133,8 +152,8 @@ export class PlanetMarkdownTextboxComponent implements ControlValueAccessor, DoC
   ngOnInit() {
     const imageToolbarIcon = {
       name: 'custom',
-      action: this.addImage.bind(this),
-      className: 'fa fa-picture-o',
+      action: () => this.ngZone.run(() => this.addImage()),
+      className: 'fa fa-image',
       title: $localize`Add Image`
     };
     this.options = {
@@ -157,7 +176,7 @@ export class PlanetMarkdownTextboxComponent implements ControlValueAccessor, DoC
             {
               name: 'heading',
               action: (editor: any) => editor.toggleHeadingSmaller(),
-              className: 'fa fa-header',
+              className: 'fa fa-heading',
               title: $localize`Heading`
             },
             '|',
@@ -221,19 +240,66 @@ export class PlanetMarkdownTextboxComponent implements ControlValueAccessor, DoC
         {}
       )
     };
-    this._value = this.imageGroup ? { text: '', images: [] } : '';
+    // A form's first write can land before this, so keep its text.
+    this._value = this.imageGroup ? { text: this.textValue ?? '', images: [] } : this.textValue ?? '';
+  }
+
+  ngAfterViewInit() {
+    // The first write lands before registerOnChange, so its echo waits for this.
+    Promise.resolve().then(() => {
+      if (!this.destroyed) {
+        this.echoesWrites = true;
+        this.echoToForm();
+      }
+    });
+    this.loadEditor().then(({ default: EasyMDE }) => {
+      if (!this.destroyed) {
+        this.createEditor(EasyMDE);
+      }
+    }).catch(error => console.error('Could not load the markdown editor', error));
   }
 
   ngOnDestroy() {
+    this.destroyed = true;
     try {
-      if (this.editor?.easyMDE?.isFullscreenActive()) {
-        this.editor.toggleFullScreen();
+      if (this.easyMDE?.isFullscreenActive()) {
+        this.easyMDE.toggleFullScreen();
       }
+      this.easyMDE?.cleanup();
     } finally {
       this.clearFullscreenLayout();
       this.focusMonitor.stopMonitoring(this.elementRef.nativeElement);
       this.stateChanges.complete();
     }
+  }
+
+  protected loadEditor() {
+    return import('easymde');
+  }
+
+  private createEditor(EasyMDE: any) {
+    const textarea = this.textarea.nativeElement;
+    const hadFocus = document.activeElement === textarea;
+    const cursor = textarea.selectionStart;
+    textarea.value = this.textValue ?? '';
+    this.ngZone.runOutsideAngular(() => {
+      this.easyMDE = new EasyMDE({ ...this.options, element: textarea, autofocus: hadFocus });
+      const codemirror = this.easyMDE.codemirror;
+      if (hadFocus) {
+        codemirror.setCursor(codemirror.posFromIndex(cursor));
+      }
+      codemirror.on('change', () => {
+        const text = this.easyMDE.value();
+        if (text !== this.textValue) {
+          this.ngZone.run(() => this.editText(text));
+        }
+      });
+    });
+  }
+
+  private renderPreview(text: string) {
+    return this.markdownRenderer.render(normalizeMarkdownWhitespace(text), `${environment.couchAddress}/`)
+      .replace(/<a /g, '<a target="_blank" ');
   }
 
   private setFullscreenLayout(isFullscreen: boolean) {
@@ -259,6 +325,29 @@ export class PlanetMarkdownTextboxComponent implements ControlValueAccessor, DoC
     this.ngZone.runOutsideAngular(() => {
       layout.layoutObserver = new ResizeObserver(() => this.updateFullscreenLayout());
       layout.layoutObserver.observe(layout.actions);
+    });
+  }
+
+  private holdDialogOpen(isFullscreen: boolean) {
+    if (!this.dialogRef) {
+      return;
+    }
+    if (isFullscreen) {
+      if (this.restoreDisableClose) {
+        clearTimeout(this.restoreDisableClose);
+        this.restoreDisableClose = undefined;
+      } else {
+        this.dialogDisableClose = this.dialogRef.disableClose;
+      }
+      this.dialogRef.disableClose = true;
+      heldOpenDialogs.add(this.dialogRef);
+      return;
+    }
+    // A microtask would restore it before the leaving Escape reaches the dialog's listener on body.
+    this.restoreDisableClose = setTimeout(() => {
+      this.restoreDisableClose = undefined;
+      this.dialogRef.disableClose = this.dialogDisableClose;
+      heldOpenDialogs.delete(this.dialogRef);
     });
   }
 
@@ -307,9 +396,25 @@ export class PlanetMarkdownTextboxComponent implements ControlValueAccessor, DoC
     this.fullscreenState = undefined;
   }
 
-  writeValue(val: string) {
-    this.value = typeof this._value === 'string' || this.imageGroup === undefined ? val : { ...this._value, text: val };
-    this.setErrorState();
+  writeValue(text: string) {
+    this.showValue(this.imageGroup ? { text: text || '', images: [] } : text);
+    if (this.echoesWrites && this._value !== text) {
+      this.echoToForm();
+    }
+  }
+
+  editText(text: string) {
+    this.value = typeof this._value === 'string' || this.imageGroup === undefined ? text : { ...this._value, text: text || '' };
+  }
+
+  private showValue(newValue: ValueWithImages | string) {
+    this._value = newValue || (this.imageGroup ? { text: '', images: [] } : '');
+    this.textValue = typeof this._value === 'string' ? this._value : this._value.text;
+    this.stateChanges.next();
+  }
+
+  private echoToForm() {
+    this.ngControl.control.setValue(this.value, { emitModelToViewChange: false });
   }
 
   onChange(_: any) {}
@@ -326,19 +431,16 @@ export class PlanetMarkdownTextboxComponent implements ControlValueAccessor, DoC
     this.describedBy = ids.join(' ');
   }
 
-  setErrorState() {
-    this.errorState = this.ngControl.touched && (typeof this._value === 'string' ? this._value : this._value.text) === '';
-  }
-
-  onFocusOut() {
-    this.ngControl.control.markAsTouched({ onlySelf: true });
-    this.setErrorState();
+  onContainerClick(event: MouseEvent) {
+    if (!this.easyMDE?.isPreviewActive() && !(event.target as Element).closest('.EasyMDEContainer')) {
+      (this.easyMDE?.codemirror ?? this.textarea.nativeElement).focus();
+    }
   }
 
   checkHighlight() {
-    if (this.ngControl.touched && this.ngControl.valid !== true) {
+    if (this.errorStateMatcher.isErrorState(this.ngControl.control, this.parentFormGroup || this.parentForm)) {
       this.errorState = true;
-      this.value = typeof this.value === 'string' ? '' : { text: '', images: [] };
+      this.stateChanges.next();
     } else {
       this.errorState = false;
     }
@@ -353,8 +455,8 @@ export class PlanetMarkdownTextboxComponent implements ControlValueAccessor, DoC
     }).afterClosed().subscribe(image => {
       if (image) {
         const markdown = `![](resources/${image._id}/${encodeURI(image.filename)})`;
-        this.editor.options.insertTexts.image = [ markdown, '' ];
-        this.editor.easyMDE.drawImage();
+        this.easyMDE.options.insertTexts.image = [ markdown, '' ];
+        this.ngZone.runOutsideAngular(() => this.easyMDE.drawImage());
         this.value = {
           ...this._value as ValueWithImages,
           images: [ ...(this._value as ValueWithImages).images, { resourceId: image._id, filename: image.filename, markdown } ]

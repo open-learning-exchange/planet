@@ -30,6 +30,7 @@ const createComponent = (items: any[] = []) => {
   };
   component.newsService = { postSharedWithCommunity: () => true, requestNews: vi.fn() };
   component.dialogsLoadingService = { start: vi.fn(), stop: vi.fn() };
+  component.challengesProgressService = { record: vi.fn().mockReturnValue(of(false)) };
   return component;
 };
 
@@ -43,7 +44,7 @@ describe('NewsListComponent reply form', () => {
     const openDialogsForm = vi.fn(() => ({ afterClosed: () => closed }));
     const checkAuthenticationStatus = vi.fn().mockReturnValueOnce(auth).mockReturnValue(of(true));
     component.authGuard = { checkAuthenticationStatus };
-    component.dialogGuard = new DialogGuardService();
+    component.dialogGuard = new DialogGuardService({ start: vi.fn(), stop: vi.fn() } as any);
     component.dialogsFormService = { openDialogsForm };
     const reply = { title: 'Reply', placeholder: 'Your message', news: { replyTo: 'root', viewIn: [] } };
 
@@ -246,7 +247,7 @@ describe('NewsListComponent filtering', () => {
   });
 
   it('marks only the newest visible root as the latest message', () => {
-    const items = thread();
+    const items: any[] = thread();
     const component = createComponent(items);
     component.messageSearch = 'lunch';
 
@@ -410,27 +411,33 @@ describe('NewsListComponent reply notifications', () => {
     component.useReplyRoutes = useReplyRoutes;
     component.router = { url };
     component.newsService = { postNews: () => posted$ };
-    component.dialogsFormService = { closeDialogsForm: vi.fn() };
     component.dialogsLoadingService = { stop: vi.fn() };
     component.notificationsService.sendReplyNotification = vi.fn().mockReturnValue(of({}));
-    return { component, posted$, sendReplyNotification: component.notificationsService.sendReplyNotification };
+    const dialogRef = { close: vi.fn() };
+    return { component, posted$, dialogRef, sendReplyNotification: component.notificationsService.sendReplyNotification };
   };
 
   it('notifies the author only after the reply is posted', () => {
-    const { component, posted$, sendReplyNotification } = setup('/', true);
+    const { component, posted$, dialogRef, sendReplyNotification } = setup('/', true);
 
-    component.postNews({ replyTo: 'news-1' }, { message: 'Thanks' });
+    component.postNews({ replyTo: 'news-1' }, { message: 'Thanks' }, dialogRef);
     expect(sendReplyNotification).not.toHaveBeenCalled();
+    expect(dialogRef.close).not.toHaveBeenCalled();
     posted$.next();
 
+    expect(dialogRef.close).toHaveBeenCalledOnce();
     expect(sendReplyNotification).toHaveBeenCalledWith(expect.objectContaining({ _id: 'news-1' }), '/voices/news-1', undefined);
+    expect(component.challengesProgressService.record).toHaveBeenCalledWith('voice_reply');
   });
 
   it('links team reply notifications to the replied-to message without the page tab parameters', () => {
-    const { component, posted$, sendReplyNotification } = setup('/teams/view/team-1;activeTab=taskTab', false);
+    const { component, posted$, dialogRef, sendReplyNotification } = setup('/teams/view/team-1;activeTab=taskTab', false);
+    component.viewableBy = 'teams';
 
-    component.postNews({ replyTo: 'news-1' }, { message: 'Thanks' });
+    component.postNews({ replyTo: 'news-1' }, { message: 'Thanks' }, dialogRef);
     posted$.next();
+
+    expect(component.challengesProgressService.record).not.toHaveBeenCalled();
 
     expect(sendReplyNotification).toHaveBeenCalledWith(
       expect.objectContaining({ _id: 'news-1' }), '/teams/view/team-1', { voice: 'news-1' }
@@ -438,11 +445,12 @@ describe('NewsListComponent reply notifications', () => {
   });
 
   it('does not notify when an existing reply is edited', () => {
-    const { component, posted$, sendReplyNotification } = setup('/', true);
+    const { component, posted$, dialogRef, sendReplyNotification } = setup('/', true);
 
-    component.postNews({ _id: 'reply-1', replyTo: 'news-1' }, { message: 'Edited' });
+    component.postNews({ _id: 'reply-1', replyTo: 'news-1' }, { message: 'Edited' }, dialogRef);
     posted$.next();
 
     expect(sendReplyNotification).not.toHaveBeenCalled();
+    expect(component.challengesProgressService.record).not.toHaveBeenCalled();
   });
 });

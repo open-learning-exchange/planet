@@ -12,11 +12,8 @@ import { SelectionModel } from '@angular/cdk/collections';
 import { EMPTY, forkJoin, Observable, of, Subject, throwError } from 'rxjs';
 import { catchError, finalize, map, switchMap, tap, takeUntil } from 'rxjs/operators';
 import { DatePipe } from '@angular/common';
-import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconButton, MatMiniFabButton, MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { MatFormField, MatLabel, MatSuffix } from '@angular/material/form-field';
-import { MatInput } from '@angular/material/input';
 import { MatButtonToggleGroup, MatButtonToggle } from '@angular/material/button-toggle';
 import { MatCheckbox } from '@angular/material/checkbox';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -36,10 +33,12 @@ import { findDocuments } from '@shared/database/mango-queries';
 import { DialogsFormService } from '@shared/dialogs/dialogs-form.service';
 import { DialogGuardService } from '@shared/dialogs/dialog-guard.service';
 import { TablesAddDialogComponent } from '@shared/tables/tables-add-dialog.component';
-import { DeviceInfoService } from '@shared/ui/device-info.service';
 import { AuthorizedRolesDirective } from '@shared/auth/authorized-roles.directive';
 import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
 import { LinkCopyService } from '@shared/ui/link-copy.service';
+import { ListToolbarComponent } from '@shared/tables/list-toolbar.component';
+import { ListActionsComponent } from '@shared/tables/list-actions.component';
+import { SearchFieldComponent } from '@shared/search/search-field.component';
 
 import { SubmissionsService } from '../submissions/submissions.service';
 import { ExamsService } from '../exams/exams.service';
@@ -64,13 +63,10 @@ interface SurveyFilterForm {
     '[class.embedded]': 'teamId'
   },
   imports: [
-    MatToolbar,
+    ListActionsComponent,
+    ListToolbarComponent,
     MatIconButton,
     MatIcon,
-    MatFormField,
-    MatSuffix,
-    MatLabel,
-    MatInput,
     MatMiniFabButton,
     MatButtonToggleGroup,
     FormsModule,
@@ -98,7 +94,8 @@ interface SurveyFilterForm {
     MatRow,
     MatNoDataRow,
     MatPaginator,
-    DatePipe
+    DatePipe,
+    SearchFieldComponent
   ]
 })
 export class SurveysComponent implements OnInit, AfterViewInit, OnDestroy {
@@ -131,7 +128,6 @@ export class SurveysComponent implements OnInit, AfterViewInit, OnDestroy {
   routeTeamId = this.route.parent?.snapshot.paramMap.get('teamId') || null;
   @Input() teamId?: string;
   availableAIProviders: any[] = [];
-  readonly isMobile = this.deviceInfoService.isMobile;
 
   get teamSurveyMode() {
     return !!(this.teamId || this.routeTeamId);
@@ -151,7 +147,6 @@ export class SurveysComponent implements OnInit, AfterViewInit, OnDestroy {
     private chatService: AiChatService,
     private examsService: ExamsService,
     private fb: NonNullableFormBuilder,
-    private deviceInfoService: DeviceInfoService,
     private linkCopyService: LinkCopyService,
     private dialogGuard: DialogGuardService
   ) {}
@@ -277,7 +272,6 @@ export class SurveysComponent implements OnInit, AfterViewInit, OnDestroy {
       // without a target team, include surveys that are original rather than derived copies
       return targetTeamId ? survey.teamId === targetTeamId : !survey.sourceSurveyId;
     });
-    this.selection.deselect(...this.selection.selected.filter(id => !findByIdInArray(this.surveys.data, id)));
   }
 
   createParentSurveys(submissions) {
@@ -308,7 +302,6 @@ export class SurveysComponent implements OnInit, AfterViewInit, OnDestroy {
   applyFilter(filterValue: string) {
     this.searchValue = filterValue;
     this.surveys.filter = filterValue;
-    this.pageSelection.removeFiltered();
   }
 
   isRowSelectable(row: any): boolean {
@@ -540,7 +533,9 @@ export class SurveysComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   exportCSV(survey) {
-    this.submissionsService.exportSubmissionsCsv(survey, 'survey', this.teamId || this.routeTeamId || '').subscribe(res => {
+    this.dialogGuard.run('export-survey', () =>
+      this.submissionsService.exportSubmissionsCsv(survey, 'survey', this.teamId || this.routeTeamId || '')
+    ).subscribe(res => {
       if (!res.length) {
         this.planetMessageService.showMessage($localize`There is no survey response`);
       }
@@ -579,8 +574,8 @@ export class SurveysComponent implements OnInit, AfterViewInit, OnDestroy {
       {
         autoFocus: true,
         disableIfInvalid: true,
-        onSubmit: (options: { includeQuestions, includeAnswers, includeCharts, includeAnalysis }) => {
-          this.dialogsFormService.closeDialogsForm();
+        onSubmit: (options: { includeQuestions, includeAnswers, includeCharts, includeAnalysis }, _form, dialogRef) => {
+          dialogRef.close();
           this.submissionsService.exportSubmissionsPdf(survey, 'survey', options, this.teamId || this.routeTeamId || '');
         },
         formOptions: {

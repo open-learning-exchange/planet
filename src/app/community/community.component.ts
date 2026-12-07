@@ -2,7 +2,7 @@ import { Component, OnInit, OnDestroy, ViewEncapsulation } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { NonNullableFormBuilder, FormControl, FormGroup } from '@angular/forms';
-import { EMPTY, Subject, Subscription, forkJoin, iif, of, throwError } from 'rxjs';
+import { EMPTY, Subject, Subscription, forkJoin, iif, merge, of, throwError } from 'rxjs';
 import { takeUntil, finalize, switchMap, map, catchError, tap, take, filter } from 'rxjs/operators';
 import { MatTabGroup, MatTab } from '@angular/material/tabs';
 import { MatIcon } from '@angular/material/icon';
@@ -22,20 +22,19 @@ import { UserService } from '@shared/auth/user.service';
 import { findDocuments } from '@shared/database/mango-queries';
 import { planetAndParentId } from '@shared/utils';
 import { DeviceInfoService, DeviceType } from '@shared/ui/device-info.service';
-import { ChallengesAnnouncementSuccessDialogComponent } from '@shared/challenges/challenges-announcement-dialog.component';
-import { ChallengesUserStatusService } from '@shared/challenges/challenges-user-status.service';
+import { ChallengesProgressService } from '@shared/challenges/challenges-progress.service';
 import { ChallengesService } from '@shared/challenges/challenges.service';
 import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
 import { AuthorizedRolesDirective } from '@shared/auth/authorized-roles.directive';
 import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.component';
 import { PlanetCalendarComponent } from '@shared/calendar/planet-calendar.component';
+import { avatarCopyId } from '@shared/ui/avatar.component';
 
 import { NewsService } from '../news/news.service';
 import { CommunityLinkDialogComponent } from './community-link-dialog.component';
 import { TeamsService } from '../teams/teams.service';
 import { UsersService } from '../users/users.service';
 import { CustomValidators } from '../validators/custom-validators';
-import { environment } from '../../environments/environment';
 import { ConfigurationCheckService } from '../configuration/configuration-check.service';
 import { NewsListComponent } from '../news/news-list.component';
 import { TeamsMemberComponent } from '../teams/teams-member.component';
@@ -144,7 +143,7 @@ export class CommunityComponent implements OnInit, OnDestroy {
     private planetMessageService: PlanetMessageService,
     private userService: UserService,
     private usersService: UsersService,
-    private userStatusService: ChallengesUserStatusService,
+    private challengesProgressService: ChallengesProgressService,
     private deviceInfoService: DeviceInfoService,
     private fb: NonNullableFormBuilder,
     private configurationCheckService: ConfigurationCheckService,
@@ -212,6 +211,7 @@ export class CommunityComponent implements OnInit, OnDestroy {
       if (!this.isLoggedIn) {
         this.loggedOut$.next();
         this.clearMemberData();
+        this.challengeChecked = false;
       } else if (!this.teamLoaded) {
         this.getCommunityData(!this.communityReady);
       }
@@ -225,21 +225,23 @@ export class CommunityComponent implements OnInit, OnDestroy {
   }
 
   communityChallenge() {
-    const challenge$ = this.isRemoteExchange ?
-      this.challengesService.getActiveChallenge() :
-      of(this.challengesService.activeChallengeIn(this.team));
-    challenge$.pipe(
-      filter(challenge => !!challenge),
-      switchMap(challenge => this.challengesService.openChallengeDialog(this.dialog, challenge).afterClosed().pipe(map(() => challenge))),
-      filter(() => !this.userStatusService.getCompleteChallenge()),
-      switchMap(challenge => this.sendChallengeNotification(this.user, challenge)),
-      takeUntil(this.onDestroy$)
+    if (this.isRemoteExchange) {
+      return;
+    }
+    this.challengesService.announceOnce(this.dialog, this.challengesService.getActiveChallenge()).pipe(
+      map(dialogRef => ({ dialogRef, announcement: dialogRef.componentInstance })),
+      switchMap(({ dialogRef, announcement }) => dialogRef.afterClosed().pipe(map(() => announcement))),
+      filter(announcement => announcement.needsReminder()),
+      switchMap(announcement => this.sendChallengeNotification(this.user, announcement.challenge)),
+      takeUntil(merge(this.onDestroy$, this.loggedOut$))
     ).subscribe();
   }
 
   sendChallengeNotification(user, challenge) {
     const data = this.challengesService.createChallengeNotification(user._id, challenge, this.couchService.datePlaceholder);
-    return this.couchService.updateDocument('notifications', data);
+    return this.couchService.updateDocument('notifications', data).pipe(
+      catchError(error => error.status === 409 ? of(undefined) : throwError(error))
+    );
   }
 
   getCommunityData(withNews = true) {
@@ -355,11 +357,11 @@ export class CommunityComponent implements OnInit, OnDestroy {
       $localize`Add Voice`,
       [ { name: 'message', placeholder: $localize`Your Voice`, type: 'markdown', required: true, imageGroup: 'community' } ],
       { message: [ message, CustomValidators.requiredMarkdown ] },
-      { autoFocus: true, onSubmit: this.postMessage.bind(this) }
+      { autoFocus: true, confirmUnsavedChanges: true, onSubmit: this.postMessage.bind(this) }
     );
   }
 
-  postMessage(message) {
+  postMessage(message, _form, dialogRef) {
     if (this.isRemoteExchange) {
       return;
     }
@@ -384,24 +386,8 @@ export class CommunityComponent implements OnInit, OnDestroy {
       finalize(() => this.dialogsLoadingService.stop()),
       takeUntil(this.onDestroy$)
     ).subscribe(() => {
-      this.dialogsFormService.closeDialogsForm();
-      const challenge = this.challengesService.activeChallengeIn(this.team);
-      if (
-        challenge &&
-        this.userStatusService.getStatus('joinedCourse') &&
-        this.userStatusService.getStatus('surveyComplete') &&
-        !this.userStatusService.getStatus('hasPost')
-      ) {
-        this.dialog.open(ChallengesAnnouncementSuccessDialogComponent, {
-          width: '50vw',
-          maxHeight: '100vh',
-          data: challenge
-        });
-        this.userStatusService.updateStatus(
-          'hasPost',
-          { status: true, amount: challenge.voicePostReward ?? 2 }
-        );
-      }
+      dialogRef.close();
+      this.challengesProgressService.record('voice_post').subscribe();
     });
   }
 
@@ -458,19 +444,16 @@ export class CommunityComponent implements OnInit, OnDestroy {
     const planetCode = this.planetCode ? this.planetCode : this.stateService.configuration.code;
     const councillorUsers = users
       .filter(user => planetCode === user.doc.planetCode && (user.doc.isUserAdmin || user.doc.roles.indexOf('leader')) !== -1);
-    const attachmentIds = councillorUsers
-      .map(user => `org.couchdb.user:${user.doc.name}@${user.doc.planetCode}`)
+    const attachmentIds = planetCode === this.stateService.configuration.code ? [] : councillorUsers
+      .map(user => avatarCopyId(`org.couchdb.user:${user.doc.name}`, user.doc.planetCode))
       .filter(id => !!id);
 
     this.fetchMissingAttachments(attachmentIds).pipe(take(1)).subscribe(() => {
       this.councillors = councillorUsers.map(user => {
         const { _id: userId, planetCode: userPlanetCode, name } = user.doc;
-        const attachmentId = `org.couchdb.user:${name}@${userPlanetCode}`;
+        const attachmentId = avatarCopyId(`org.couchdb.user:${name}`, userPlanetCode);
         const attachmentDoc: any = this.attachmentMap[attachmentId];
-        const avatar = attachmentDoc ?
-          `${environment.couchAddress}/attachments/${attachmentId}/${Object.keys(attachmentDoc._attachments)[0]}` :
-          (user.imageSrc || 'assets/image.png');
-        return { avatar, userDoc: user, userId, name: user.doc.name, userPlanetCode: user.doc.planetCode, ...user };
+        return { attachmentDoc, userDoc: user, userId, name: user.doc.name, userPlanetCode: user.doc.planetCode, ...user };
       });
     });
   }
@@ -496,6 +479,7 @@ export class CommunityComponent implements OnInit, OnDestroy {
     }
     this.dialog.open(CommunityLinkDialogComponent, {
       width: '50vw',
+      panelClass: 'fit-screen-dialog',
       maxHeight: '90vh',
       data: {
         getLinks: () => this.getLinks().pipe(tap(res => this.setLinksAndFinances(res))),
@@ -579,9 +563,9 @@ export class CommunityComponent implements OnInit, OnDestroy {
   }
 
   updateTitle(councillor) {
-    return ({ leadershipTitle }) => {
+    return ({ leadershipTitle }, _form, dialogRef) => {
       if (leadershipTitle === councillor.doc.leadershipTitle) {
-        this.dialogsFormService.closeDialogsForm();
+        dialogRef.close();
         this.dialogsLoadingService.stop();
         return;
       }
@@ -593,7 +577,7 @@ export class CommunityComponent implements OnInit, OnDestroy {
           !councillor.doc.leadershipTitle ?
             $localize`Title added` :
             $localize`Title updated`;
-        this.dialogsFormService.closeDialogsForm();
+        dialogRef.close();
         this.planetMessageService.showMessage(msg);
         this.usersService.requestUsers();
       });
@@ -604,8 +588,9 @@ export class CommunityComponent implements OnInit, OnDestroy {
     if (this.isRemoteExchange) {
       return;
     }
+    const openedDescription = this.team.description || '';
     const formGroup: FormGroup<CommunityDescriptionForm> = this.fb.group({
-      description: this.fb.control(this.team.description || '', { validators: [ CustomValidators.requiredMarkdown ] })
+      description: this.fb.control(openedDescription, { validators: [ CustomValidators.requiredMarkdown ] })
     });
 
     this.dialogsFormService.openDialogsForm(
@@ -621,7 +606,8 @@ export class CommunityComponent implements OnInit, OnDestroy {
       formGroup,
       {
         autoFocus: true,
-        onSubmit: ({ description }: { description: string }) => {
+        confirmUnsavedChanges: true,
+        onSubmit: ({ description }: { description: string }, _form, dialogRef) => {
           const trimmedDescription = description.trim();
 
           if (!trimmedDescription) {
@@ -629,19 +615,31 @@ export class CommunityComponent implements OnInit, OnDestroy {
             return;
           }
 
-          this.teamsService.updateTeam({ ...this.team, description: trimmedDescription }).pipe(
+          this.teamsService.ensureServicesDoc().pipe(
+            switchMap(servicesDoc => {
+              // Merging onto the latest revision would otherwise overwrite a description saved since this dialog opened
+              if ((servicesDoc.description || '') !== openedDescription) {
+                this.team = servicesDoc;
+                this.servicesDescriptionLabel = servicesDoc.description ? 'Edit' : 'Add';
+                this.planetMessageService.showAlert($localize`Someone else changed the description. Close and reopen to see it.`);
+                return EMPTY;
+              }
+              return this.teamsService.updateTeam({ ...servicesDoc, description: trimmedDescription });
+            }),
             finalize(() => this.dialogsLoadingService.stop())
-          ).subscribe(newTeam => {
-            const previousDescription = !!this.team.description;
-            this.team = newTeam;
-            this.servicesDescriptionLabel = newTeam.description ? 'Edit' : 'Add';
+          ).subscribe({
+            next: newTeam => {
+              this.team = newTeam;
+              this.servicesDescriptionLabel = newTeam.description ? 'Edit' : 'Add';
 
-            const message = previousDescription
-              ? $localize`Description edited successfully.`
-              : $localize`Description added successfully.`;
+              const message = openedDescription
+                ? $localize`Description edited successfully.`
+                : $localize`Description added successfully.`;
 
-            this.dialogsFormService.closeDialogsForm();
-            this.planetMessageService.showMessage(message);
+              dialogRef.close();
+              this.planetMessageService.showMessage(message);
+            },
+            error: () => this.planetMessageService.showAlert($localize`There was an error saving the description.`)
           });
         }
       }

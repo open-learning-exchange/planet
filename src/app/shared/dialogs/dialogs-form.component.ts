@@ -24,7 +24,7 @@ import { AttachmentInputState, ExistingAttachment, FileUploadComponent } from '@
 import { AuthorizedRolesDirective } from '@shared/auth/authorized-roles.directive';
 import { deepEqual } from '@shared/utils';
 import { filterSpecificFieldsHybrid } from '@shared/tables/table.helpers';
-import { UnsavedChangesPromptComponent } from '@shared/unsaved-changes/unsaved-changes-prompt.component';
+import { guardDialogClose } from '@shared/unsaved-changes/dialog-close-guard';
 
 import { DialogsLoadingService } from './dialogs-loading.service';
 import { DialogsListService } from './dialogs-list.service';
@@ -117,6 +117,7 @@ export class DialogsFormComponent {
   disableIfInvalid = false;
   cancelLabel = $localize`Cancel`;
   submitLabel = $localize`Submit`;
+  private leave: () => void;
 
   constructor(
     public dialogRef: MatDialogRef<DialogsFormComponent>,
@@ -143,44 +144,23 @@ export class DialogsFormComponent {
         }
       });
     }
-    if (this.data && this.data.confirmUnsavedChanges) {
-      this.dialogRef.disableClose = true;
-      this.dialogRef.backdropClick().subscribe(() => {
-        this.checkUnsavedChangesAndClose();
-      });
-      this.dialogRef.keydownEvents().subscribe((event) => {
-        if (event.key === 'Escape') {
-          this.checkUnsavedChangesAndClose();
-        }
-      });
-    }
+    this.leave = this.data?.confirmUnsavedChanges ?
+      guardDialogClose(this.dialogRef, this.dialog, () => this.isDirty()) :
+      () => this.dialogRef.close();
   }
 
   onCancel() {
-    this.checkUnsavedChangesAndClose();
-  }
-
-  checkUnsavedChangesAndClose() {
-    if (this.data && this.data.confirmUnsavedChanges && this.isDirty()) {
-      UnsavedChangesPromptComponent.open(this.dialog).subscribe(confirmed => {
-        if (confirmed) {
-          this.dialogRef.close();
-        }
-      });
-    } else {
-      this.dialogRef.close();
-    }
+    this.leave();
   }
 
   onSubmit(mForm: FormGroup, dialog: MatDialogRef<DialogsFormComponent>) {
     if (!mForm.valid) {
-      mForm.markAllAsTouched();
       this.scrollToFirstInvalidField();
       return;
     }
     if (this.data && this.data.onSubmit) {
       this.dialogsLoadingService.start();
-      this.data.onSubmit(mForm.value, mForm);
+      this.data.onSubmit(mForm.value, mForm, dialog);
     }
     if (!this.data || this.data.closeOnSubmit === true) {
       this.dialogsLoadingService.stop();
@@ -216,7 +196,6 @@ export class DialogsFormComponent {
     const currentValue = control.value as Array<{ _id: string }> | null;
     const initialSelection = (currentValue || []).map((value) => value._id);
     const key = `dialogs-form:${field.db}:${field.name}`;
-    this.dialogsLoadingService.start();
     this.dialogGuard.open(key, () =>
       this.dialogsListService.attachDocsData(field.db, 'title', this.dialogOkClick(field).bind(this), initialSelection).pipe(
         map(data => this.dialog.open(DialogsListComponent, {
@@ -226,14 +205,7 @@ export class DialogsFormComponent {
           autoFocus: false
         }))
       )
-    ).subscribe({
-      next: ref => {
-        this.dialogsLoadingService.stop();
-        this.dialogListRef = ref;
-      },
-      error: () => this.dialogsLoadingService.stop(),
-      complete: () => this.dialogsLoadingService.stop()
-    });
+    ).subscribe(ref => this.dialogListRef = ref);
   }
 
   dialogOkClick(field: DialogField) {

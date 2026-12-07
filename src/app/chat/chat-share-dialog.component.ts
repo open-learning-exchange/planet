@@ -1,14 +1,9 @@
-import { Component, Inject, OnInit, ViewChild } from '@angular/core';
-import { StepperSelectionEvent } from '@angular/cdk/stepper';
-import { MatStepper, MatStep } from '@angular/material/stepper';
+import { Component, Inject, OnInit } from '@angular/core';
 import { NonNullableFormBuilder, FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { MAT_DIALOG_DATA, MatDialogRef, MatDialog, MatDialogContent, MatDialogClose, MatDialogActions } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef, MatDialogContent, MatDialogClose, MatDialogActions } from '@angular/material/dialog';
 import { forkJoin } from 'rxjs';
 import { switchMap, map } from 'rxjs/operators';
 import { CdkScrollable } from '@angular/cdk/scrolling';
-import {
-  MatAccordion, MatExpansionPanel, MatExpansionPanelHeader, MatExpansionPanelTitle, MatExpansionPanelContent
-} from '@angular/material/expansion';
 import { MatCheckbox } from '@angular/material/checkbox';
 import { MatFormField, MatLabel, MatError } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
@@ -18,9 +13,7 @@ import { MatOption } from '@angular/material/autocomplete';
 
 import { CouchService } from '@shared/database/couchdb.service';
 import { UserService } from '@shared/auth/user.service';
-import { ChallengesUserStatusService } from '@shared/challenges/challenges-user-status.service';
-import { ChallengesAnnouncementSuccessDialogComponent } from '@shared/challenges/challenges-announcement-dialog.component';
-import { ChallengesService } from '@shared/challenges/challenges.service';
+import { ChallengesProgressService } from '@shared/challenges/challenges-progress.service';
 import { FormErrorMessagesComponent } from '@shared/forms/form-error-messages.component';
 
 import { NewsService } from '../news/news.service';
@@ -40,18 +33,14 @@ interface CommunityForm {
 @Component({
   templateUrl: './chat-share-dialog.component.html',
   styles: [`
-    .mat-expansion-panel {
-      box-shadow: 0px 3px 10px rgba(0, 0, 0, 0.1);
+    mat-dialog-content {
+      display: flex;
+      flex-direction: column;
     }
   `],
   imports: [
     CdkScrollable,
     MatDialogContent,
-    MatAccordion,
-    MatExpansionPanel,
-    MatExpansionPanelHeader,
-    MatExpansionPanelTitle,
-    MatExpansionPanelContent,
     MatCheckbox,
     FormsModule,
     ReactiveFormsModule,
@@ -62,8 +51,6 @@ interface CommunityForm {
     MatDialogClose,
     MatSelect,
     MatOption,
-    MatStepper,
-    MatStep,
     TeamsComponent,
     MatError,
     FormErrorMessagesComponent,
@@ -80,9 +67,9 @@ export class ChatShareDialogComponent implements OnInit {
   teamForm: FormGroup<TeamForm>;
   communityForm: FormGroup<CommunityForm>;
 
-  @ViewChild('linkStepper') linkStepper: MatStepper;
   selectedLink: { db, title, selector? };
   links: { db, title, selector? }[] = [
+    { db: 'community', title: $localize`Community` },
     { db: 'teams', title: $localize`Teams`, selector: { type: 'team' } },
     { db: 'teams', title: $localize`Enterprises`, selector: { type: 'enterprise' } }
   ];
@@ -95,9 +82,7 @@ export class ChatShareDialogComponent implements OnInit {
     private newsService: NewsService,
     private teamsService: TeamsService,
     private userService: UserService,
-    private dialog: MatDialog,
-    private userStatusService: ChallengesUserStatusService,
-    private challengesService: ChallengesService,
+    private challengesProgressService: ChallengesProgressService,
   ) {
     this.conversation = data || this.conversation;
   }
@@ -117,18 +102,6 @@ export class ChatShareDialogComponent implements OnInit {
   teamSelect({ teamId, teamType }: { teamId: string, teamType: string }) {
     this.teamForm.controls.linkId.setValue(teamId);
     this.teamForm.controls.teamType.setValue(teamType);
-    this.linkStepper.selected.completed = true;
-    this.linkStepper.next();
-  }
-
-  linkStepperChange({ selectedIndex }: StepperSelectionEvent) {
-    if (selectedIndex === 0 && this.teamForm.pristine !== true) {
-      this.teamForm.reset({
-        message: '',
-        linkId: '',
-        teamType: ''
-      });
-    }
   }
 
   getTeam(linkId: string) {
@@ -198,25 +171,9 @@ export class ChatShareDialogComponent implements OnInit {
     }
     this.conversation.chat = true;
     this.interact();
-    this.newsService.shareNews(this.conversation, null, $localize`Chat has been successfully shared to community`).subscribe(() => {});
-    this.challengesService.getActiveChallenge().subscribe(challenge => {
-      if (
-        challenge &&
-        this.userStatusService.getStatus('joinedCourse') &&
-        this.userStatusService.getStatus('surveyComplete') &&
-        !this.userStatusService.getStatus('hasPost')
-      ) {
-        this.dialog.open(ChallengesAnnouncementSuccessDialogComponent, {
-          width: '50vw',
-          maxHeight: '100vh',
-          data: challenge
-        });
-        this.userStatusService.updateStatus('hasPost', {
-          status: true,
-          amount: challenge.voicePostReward ?? 2
-        });
-      }
-    });
+    this.newsService.shareNews(this.conversation, null, $localize`Chat has been successfully shared to community`).pipe(
+      switchMap(() => this.challengesProgressService.record('voice_post'))
+    ).subscribe();
   }
 
   interact() {

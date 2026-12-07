@@ -1,31 +1,31 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
-import { NonNullableFormBuilder, FormGroup, Validators, FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { NonNullableFormBuilder, FormGroup, FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { MatDrawerContainer, MatDrawer } from '@angular/material/sidenav';
 import { MatButton, MatMiniFabButton, MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { MatFormField, MatLabel, MatError, MatSuffix } from '@angular/material/form-field';
+import { MatFormField, MatError } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatTooltip } from '@angular/material/tooltip';
 import { MatCheckbox } from '@angular/material/checkbox';
 import { MatButtonToggleGroup, MatButtonToggle } from '@angular/material/button-toggle';
 
 import { AiChatService } from '@shared/ai/ai-chat.service';
-import { CouchService } from '@shared/database/couchdb.service';
 import { DeviceInfoService, DeviceType } from '@shared/ui/device-info.service';
 import { SearchService } from '@shared/search/search.service';
 import { fuzzyWordMatch } from '@shared/search/fuzzy-search';
-import { showFormErrors, trackById } from '@shared/tables/table.helpers';
-import { UserService } from '@shared/auth/user.service';
+import { SearchFieldComponent } from '@shared/search/search-field.component';
+import { trackById } from '@shared/tables/table.helpers';
 import { FormErrorMessagesComponent } from '@shared/forms/form-error-messages.component';
 import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
 import { TruncateTextPipe } from '@shared/text/truncate-text.pipe';
 
-import { Conversation, AIProvider } from '../chat.model';
+import { Conversation, ConversationChange, AIProvider } from '../chat.model';
 import { ChatShareDialogComponent } from '../chat-share-dialog.component';
 import { ChatWindowComponent } from '../chat-window/chat-window.component';
+import { CustomValidators } from '../../validators/custom-validators';
 
 interface TitleForm {
   title: FormControl<string>;
@@ -42,9 +42,8 @@ interface TitleForm {
     MatIcon,
     MatMiniFabButton,
     MatFormField,
-    MatLabel,
-    MatSuffix,
     MatInput,
+    SearchFieldComponent,
     FormsModule,
     MatIconButton,
     MatTooltip,
@@ -88,12 +87,10 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
 
   constructor(
     private chatService: AiChatService,
-    private couchService: CouchService,
     private deviceInfoService: DeviceInfoService,
     private dialog: MatDialog,
     private formBuilder: NonNullableFormBuilder,
-    private searchService: SearchService,
-    private userService: UserService
+    private searchService: SearchService
   ) {
     this.lastRenderedConversation = -1;
   }
@@ -156,31 +153,12 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
     this.isEditing = false;
   }
 
-  updateConversation(conversation: Conversation, title?: string | null, shared?: boolean) {
-    const updatedTitle = title !== undefined && title !== null ? title : conversation.title;
-    this.couchService.updateDocument(
-      this.dbName, {
-        ...conversation,
-        title: updatedTitle,
-        shared: shared ?? conversation.shared,
-        updatedDate: this.couchService.datePlaceholder
-      }
-    ).subscribe((data: any) => {
-      if (this.selectedConversation?._id === conversation._id) {
-        const updatedRev = data?.rev ?? conversation._rev;
-        this.selectedConversation = {
-          ...this.selectedConversation,
-          _rev: updatedRev,
-          title: updatedTitle
-        };
-        this.chatService.setSelectedConversationId({
-          _id: conversation._id,
-          _rev: updatedRev,
-          title: updatedTitle
-        });
+  updateConversation(conversation: Conversation, change: ConversationChange) {
+    this.chatService.updateConversation(conversation._id, change).subscribe(({ _id, _rev, title }) => {
+      if (this.selectedConversation?._id === _id) {
+        this.chatService.setSelectedConversationId({ _id, _rev, title });
       }
       this.getChatHistory();
-      return data;
     });
   }
 
@@ -191,17 +169,15 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
     }
     if (formGroup.valid) {
       const title = formGroup.controls.title.value;
-      this.updateConversation(conversation, title);
+      this.updateConversation(conversation, { title });
       this.toggleEditTitle();
-    } else {
-      showFormErrors(formGroup.controls);
     }
   }
 
   initializeFormGroups() {
     this.conversations.forEach((conversation: Conversation) => {
       this.titleForm[conversation._id] = this.formBuilder.group({
-        title: this.formBuilder.control(conversation?.title ?? '', { validators: [ Validators.required ] })
+        title: this.formBuilder.control(conversation?.title ?? '', { validators: [ CustomValidators.required ] })
       });
     });
   }
@@ -209,7 +185,7 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
   getChatHistory(newChat: boolean = false) {
     this.isLoading = true;
     this.chatService
-      .findConversations([], [ this.userService.get().name ])
+      .listConversations()
       .subscribe(
         (conversations: Conversation[]) => {
           this.conversations = conversations
@@ -321,6 +297,7 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
   openShareDialog(conversation) {
     const dialogRef = this.dialog.open(ChatShareDialogComponent, {
       width: '50vw',
+      panelClass: 'fit-screen-dialog',
       maxHeight: '90vh',
       data: {
         news: conversation,
@@ -329,7 +306,7 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
 
     dialogRef.afterClosed().subscribe((result) => {
       if (result) {
-        this.updateConversation(conversation, null, true);
+        this.updateConversation(conversation, { shared: true });
       }
     });
   }

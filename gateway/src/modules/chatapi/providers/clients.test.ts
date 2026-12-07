@@ -2,23 +2,44 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ 'getKeys': vi.fn(), 'getConfiguration': vi.fn() }));
 
-vi.mock('../../../services/config.service', () => ({ 'getKeys': mocks.getKeys, 'getConfiguration': mocks.getConfiguration }));
+vi.mock('../../../services/config.service', () => ({ 'getConfiguration': mocks.getConfiguration }));
+vi.mock('../../../services/keys.service', () => ({ 'getKeys': mocks.getKeys }));
 
-import { ProviderName } from '../models/chat.model';
-import { configuredProviders, providerClient } from './clients';
+import { listProviders, providerClient } from './clients';
+import { AIProvider } from '../models/chat.model';
+import { ProviderName } from './registry';
 
 describe('provider clients', () => {
   beforeEach(() => {
-    mocks.getKeys.mockResolvedValue({ 'deepseek': 'ds-key', 'currency': 'oxr-key' });
-    mocks.getConfiguration.mockResolvedValue({ 'models': {} });
+    mocks.getKeys.mockResolvedValue({ 'deepseek': 'ds-key', 'gemini': 'gemini-key' });
+    mocks.getConfiguration.mockResolvedValue({ 'models': { 'openai': 'openai-model', 'deepseek': 'deepseek-model' } });
   });
 
-  it('reports only the AI providers that have a saved key', async () => {
-    expect(await configuredProviders()).toEqual({ 'openai': false, 'perplexity': false, 'deepseek': true, 'gemini': false });
+  it('lists every AI provider, configured only with both a key and a model', async () => {
+    expect(await listProviders()).toEqual([
+      { 'name': 'openai', 'label': 'OpenAI', 'configured': false },
+      { 'name': 'perplexity', 'label': 'Perplexity', 'configured': false },
+      { 'name': 'deepseek', 'label': 'DeepSeek', 'configured': true },
+      { 'name': 'gemini', 'label': 'Gemini', 'configured': false }
+    ]);
   });
 
-  it('refuses a provider without a key, and a name that is not a provider', async () => {
-    await expect(providerClient('openai')).rejects.toThrow('openai is not configured');
-    await expect(providerClient('constructor' as ProviderName)).rejects.toThrow('Unsupported AI provider');
+  it('refuses a name that is not a provider with 400, and a provider without a key or a model with 503', async () => {
+    await expect(providerClient({ 'name': 'constructor' as ProviderName })).rejects.toMatchObject({ 'statusCode': 400 });
+    await expect(providerClient({} as any)).rejects.toMatchObject({ 'statusCode': 400 });
+    await expect(providerClient({ 'name': 'openai' })).rejects.toMatchObject({ 'statusCode': 503 });
+    await expect(providerClient({ 'name': 'gemini' })).rejects.toMatchObject({ 'statusCode': 503 });
+    await expect(providerClient({ 'name': 'deepseek' })).resolves.toMatchObject({ 'model': 'deepseek-model' });
+  });
+
+  it('uses the saved model, whatever model the turn sends', async () => {
+    const costly = { 'name': 'deepseek', 'model': 'deepseek-costly' } as AIProvider;
+    await expect(providerClient(costly)).resolves.toMatchObject({ 'model': 'deepseek-model' });
+  });
+
+  it('answers a turn that names no provider with the first configured one, or 503 when there is none', async () => {
+    await expect(providerClient()).resolves.toMatchObject({ 'name': 'deepseek', 'model': 'deepseek-model' });
+    mocks.getKeys.mockResolvedValue({ 'gemini': 'gemini-key' });
+    await expect(providerClient()).rejects.toMatchObject({ 'statusCode': 503 });
   });
 });

@@ -3,6 +3,7 @@ import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
@@ -22,7 +23,7 @@ describe('UserProfileComponent', () => {
   beforeEach((() => {
     TestBed.configureTestingModule({
       imports: [RouterTestingModule, FormsModule, ReactiveFormsModule, RouterModule, MaterialModule, UsersProfileComponent],
-      providers: [CouchService, UserService, DialogsFormService, provideHttpClient(withInterceptorsFromDi())]
+      providers: [CouchService, UserService, DialogsFormService, provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]
     });
     userService = TestBed.inject(UserService);
     const couchService = TestBed.inject(CouchService);
@@ -57,5 +58,13 @@ describe('UserProfileComponent', () => {
 
     const backButton = fixture.debugElement.query(By.css('.km-profile-back-button'));
     expect(backButton).toBeNull();
+  });
+
+  it('shows the placeholder without requesting an image for a local user with no photo', () => {
+    component.userDetail = { name: 'member' };
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.profile-image-section planet-avatar')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.profile-image-section img').getAttribute('src')).toBe('assets/image.png');
   });
 });

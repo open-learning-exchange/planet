@@ -1,9 +1,10 @@
 import { Component, Inject, ViewChild, AfterViewInit, ChangeDetectorRef } from '@angular/core';
-import { MAT_DIALOG_DATA, MatDialogRef, MatDialogContent, MatDialogActions, MatDialogClose } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef, MatDialogContent, MatDialogActions } from '@angular/material/dialog';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { MatButton } from '@angular/material/button';
 
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
+import { guardDialogClose, leaveUnlessUnsaved } from '@shared/unsaved-changes/dialog-close-guard';
 
 import { ResourcesComponent } from './resources.component';
 import { ResourcesAddComponent } from './resources-add.component';
@@ -16,8 +17,7 @@ import { ResourcesAddComponent } from './resources-add.component';
     ResourcesComponent,
     ResourcesAddComponent,
     MatDialogActions,
-    MatButton,
-    MatDialogClose
+    MatButton
   ]
 })
 export class ResourcesPickerDialogComponent implements AfterViewInit {
@@ -27,21 +27,41 @@ export class ResourcesPickerDialogComponent implements AfterViewInit {
   view: 'resources' | 'resourcesAdd' = 'resources';
   linkInfo: any;
   okDisabled = true;
+  selectedCount = 0;
   updateResource = false;
   existingResource: any = {};
   isSubmitting = false;
+  private leave: () => void;
 
   constructor(
     public dialogRef: MatDialogRef<ResourcesPickerDialogComponent>,
     @Inject(MAT_DIALOG_DATA) public data: any,
     private dialogsLoadingService: DialogsLoadingService,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    private dialog: MatDialog
   ) {
+    this.leave = guardDialogClose(this.dialogRef, this.dialog, () => this.hasUnsavedChanges(), { onEscape: () => this.escape() });
     this.linkInfo = this.data.db ? { [this.data.db]: this.data.linkId } : undefined;
     if (this.data.resource) {
       this.updateResource = true;
       this.view = 'resourcesAdd';
       this.existingResource = { doc: this.data.resource, _id: this.data.resource._id, _rev: this.data.resource._rev };
+    }
+  }
+
+  hasUnsavedChanges() {
+    return this.view === 'resourcesAdd' && !this.resourcesAddComponent.canDeactivate();
+  }
+
+  cancel() {
+    this.leave();
+  }
+
+  escape() {
+    if (this.view === 'resourcesAdd' && !this.updateResource) {
+      this.toggleNewOrExisting();
+    } else {
+      this.cancel();
     }
   }
 
@@ -74,7 +94,12 @@ export class ResourcesPickerDialogComponent implements AfterViewInit {
   }
 
   submitNewResource() {
-    this.resourcesAddComponent.onSubmit();
+    this.resourcesAddComponent.formDirective.onSubmit(new Event('submit'));
+  }
+
+  submitFailed() {
+    this.isSubmitting = false;
+    this.dialogsLoadingService.stop();
   }
 
   addNewResource(resource) {
@@ -82,19 +107,26 @@ export class ResourcesPickerDialogComponent implements AfterViewInit {
   }
 
   toggleNewOrExisting() {
-    this.view = this.view === 'resources' ? 'resourcesAdd' : 'resources';
-    // Use setTimeout to wait for Angular building the component being switched to
-    setTimeout(() => this.initOkDisableChange());
+    leaveUnlessUnsaved(this.dialog, () => this.hasUnsavedChanges(), () => {
+      this.view = this.view === 'resources' ? 'resourcesAdd' : 'resources';
+      this.okDisabled = true;
+      this.selectedCount = 0;
+      // Use setTimeout to wait for Angular building the component being switched to
+      setTimeout(() => this.initOkDisableChange());
+    });
   }
 
   initOkDisableChange() {
     switch (this.view) {
       case 'resources':
-        this.resourcesComponent.selection.changed.subscribe((selection) => this.okDisabled = selection.source.selected.length === 0);
+        this.resourcesComponent.selection.changed.subscribe((selection) => {
+          this.selectedCount = selection.source.selected.length;
+          this.okDisabled = this.selectedCount === 0;
+        });
         break;
       case 'resourcesAdd':
-        this.resourcesAddComponent.resourceForm.valueChanges.subscribe(
-          () => this.okDisabled = !this.resourcesAddComponent.resourceForm.valid
+        this.resourcesAddComponent.resourceForm.statusChanges.subscribe(
+          (status) => this.okDisabled = status !== 'VALID'
         );
         break;
     }

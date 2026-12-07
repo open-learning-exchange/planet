@@ -25,10 +25,10 @@
     } @else {
       <div class="profile-container">
         <div>
-          @if (userDetail._attachments) {
-            <img class="profile-image-large" [src]="imageSrc">
+          @if (mayHaveAvatar(userDetail)) {
+            <planet-avatar class="profile-image-large" [username]="userDetail.name" [attachment]="userDetail._attachments?.img"></planet-avatar>
           } @else {
-            <img class="profile-image-large" src="assets/image.png">
+            <img class="profile-image-large" src="assets/image.png" alt="">
           }
         </div>
         <div class="info-container">
@@ -108,7 +108,7 @@
         @if (events.length > 0) {
           <h3 class="full-width examinations-header" i18n>Examinations</h3>
           <div class="full-width table-container" #examsTable>
-            <mat-table class="responsive-table" [dataSource]="eventTable">
+            <mat-table [dataSource]="eventTable">
                 @for (column of displayedColumns; track column) {
                   <ng-container [matColumnDef]="column" [sticky]="column === 'label'">
                     <mat-header-cell *matHeaderCellDef class="table-column" [ngClass]="{ 'cursor-pointer': column !== 'label' }" (click)="examClick(column)">

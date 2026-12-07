@@ -1,4 +1,5 @@
 import { Component, HostListener, OnInit, TemplateRef, ViewChild } from '@angular/core';
+import { NgClass } from '@angular/common';
 import {
   AbstractControl, FormControl, FormGroup, NonNullableFormBuilder, ValidatorFn, Validators, FormsModule, ReactiveFormsModule
 } from '@angular/forms';
@@ -20,18 +21,18 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 
 import { FileUploadComponent } from '@shared/forms/file-upload.component';
+import { avatarUrl } from '@shared/ui/avatar.component';
 import { UserService } from '@shared/auth/user.service';
 import { languages } from '@shared/language/languages';
 import { StateService } from '@shared/state.service';
-import { showFormErrors } from '@shared/tables/table.helpers';
 import { CanComponentDeactivate } from '@shared/unsaved-changes/unsaved-changes.guard';
 import { warningMsg } from '@shared/unsaved-changes/unsaved-changes-prompt.component';
 import { CouchService } from '@shared/database/couchdb.service';
 import { FormErrorMessagesComponent } from '@shared/forms/form-error-messages.component';
 import { PlanetNumberValidatorDirective } from '@shared/forms/planet-number-validator.directive';
 import { SubmitDirective } from '@shared/dialogs/submit.directive';
+import { genderOptions, parseGender } from '@shared/demographics/gender.constants';
 
-import { environment } from '../../../environments/environment';
 import { CustomValidators } from '../../validators/custom-validators';
 import { ValidatorService } from '../../validators/validator.service';
 import { educationLevel } from '../users.constants';
@@ -56,6 +57,7 @@ interface UsersUpdateFormGroup {
   templateUrl: './users-update.component.html',
   styleUrls: ['./users-update.scss'],
   imports: [
+    NgClass,
     MatToolbar,
     MatIconButton,
     MatIcon,
@@ -92,13 +94,12 @@ export class UsersUpdateComponent implements OnInit, CanComponentDeactivate {
   user: UserDocument = { name: '', roles: [] };
   initialFormValues: UsersUpdateFormValue | null = null;
   educationLevel = educationLevel;
+  genderOptions = genderOptions;
   readonly dbName = '_users'; // make database name a constant
   editForm: FormGroup<UsersUpdateFormGroup>;
-  currentImgKey: string | null = null;
   currentProfileImg = 'assets/image.png';
   previewSrc = 'assets/image.png';
   uploadImage = false;
-  urlPrefix = environment.couchAddress + '/' + this.dbName + '/';
   urlName = '';
   redirectUrl = '/';
   file: string | null = null;
@@ -130,7 +131,7 @@ export class UsersUpdateComponent implements OnInit, CanComponentDeactivate {
     private dialog: MatDialog
   ) {
     this.userData();
-    const nav = this.router.getCurrentNavigation();
+    const nav = this.router.currentNavigation();
     this.title = nav?.extras?.state?.['title'] || '';
   }
 
@@ -150,10 +151,8 @@ export class UsersUpdateComponent implements OnInit, CanComponentDeactivate {
         }
         this.editForm.patchValue(this.mapUserToFormValue(data));
         this.initialFormValues = { ...this.editForm.getRawValue() };
-        if (data._attachments) {
-          // If multiple attachments this could break? Entering the if-block as well
-          this.currentImgKey = Object.keys(data._attachments)[0];
-          this.currentProfileImg = this.urlPrefix + '/org.couchdb.user:' + this.urlName + '/' + this.currentImgKey;
+        if (data._attachments?.img) {
+          this.currentProfileImg = avatarUrl('_users', 'org.couchdb.user:' + this.urlName, data._attachments.img.digest);
           this.uploadImage = true;
           this.originalAttachments = { ...data._attachments };
         }
@@ -217,7 +216,6 @@ export class UsersUpdateComponent implements OnInit, CanComponentDeactivate {
     }
 
     if (!this.editForm.valid) {
-      showFormErrors(this.editForm.controls);
       return;
     }
     this.hasUnsavedChanges = this.getHasUnsavedChanges();
@@ -254,16 +252,14 @@ export class UsersUpdateComponent implements OnInit, CanComponentDeactivate {
     // Replacing start ['data:'] of content type string
     const contentType: string = imgDataArr[0].replace(/data:/, '');
     const data: string = imgDataArr[1];
-    // Create attachment object
-    const attachments: Record<string, UserAttachment> = {};
-    // Alter between two possible keys for image element to ensure database updates
-    const imgKey: string = this.currentImgKey === 'img' ? 'img_' : 'img';
-    attachments[imgKey] = {
-      content_type: contentType,
-      data
+    return {
+      _attachments: {
+        img: {
+          content_type: contentType,
+          data
+        }
+      }
     };
-
-    return { _attachments: attachments };
   }
 
   goBack() {
@@ -289,13 +285,11 @@ export class UsersUpdateComponent implements OnInit, CanComponentDeactivate {
   }
 
   deleteImageAttachment() {
-    if (!this.currentImgKey) {
+    if (!this.originalAttachments?.img) {
       return;
     }
 
-    if (this.user._attachments && this.user._attachments[this.currentImgKey]) {
-      delete this.user._attachments[this.currentImgKey];
-    }
+    delete this.user._attachments.img;
 
     this.currentProfileImg = 'assets/image.png';
     this.removeImageFile();
@@ -307,8 +301,7 @@ export class UsersUpdateComponent implements OnInit, CanComponentDeactivate {
   resetSelection() {
     if (this.attachmentDeleted && this.originalAttachments) {
       this.user._attachments = { ...this.originalAttachments };
-      this.currentImgKey = Object.keys(this.originalAttachments)[0];
-      this.currentProfileImg = this.urlPrefix + '/org.couchdb.user:' + this.urlName + '/' + this.currentImgKey;
+      this.currentProfileImg = avatarUrl('_users', 'org.couchdb.user:' + this.urlName, this.originalAttachments.img?.digest);
       this.uploadImage = true;
       this.attachmentDeleted = false;
       this.previewSrc = this.currentProfileImg;
@@ -386,7 +379,7 @@ export class UsersUpdateComponent implements OnInit, CanComponentDeactivate {
       birthDate: user.birthDate ?? null,
       birthYear: user.birthYear ?? null,
       age: user.age ?? null,
-      gender: user.gender ?? '',
+      gender: parseGender(user.gender) ?? '',
       level: user.level ?? '',
       betaEnabled: user.betaEnabled ?? false
     };

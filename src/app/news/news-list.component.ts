@@ -4,7 +4,7 @@ import {
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { ActivatedRoute, Router, NavigationEnd } from '@angular/router';
 import { forkJoin, of, Subject, Subscription, merge } from 'rxjs';
-import { debounceTime, distinctUntilChanged, filter, finalize, map, startWith, switchMap } from 'rxjs/operators';
+import { debounceTime, filter, finalize, map, startWith, switchMap } from 'rxjs/operators';
 import { NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatButton, MatIconButton } from '@angular/material/button';
@@ -12,8 +12,7 @@ import { MatDivider } from '@angular/material/list';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatPaginator } from '@angular/material/paginator';
 import { MatToolbar } from '@angular/material/toolbar';
-import { MatFormField, MatLabel, MatPrefix, MatSuffix } from '@angular/material/form-field';
-import { MatInput } from '@angular/material/input';
+import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { MatSelect, MatSelectTrigger } from '@angular/material/select';
 import { MatOption } from '@angular/material/core';
@@ -23,11 +22,13 @@ import { DialogsFormService } from '@shared/dialogs/dialogs-form.service';
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { UserService } from '@shared/auth/user.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
+import { ChallengesProgressService } from '@shared/challenges/challenges-progress.service';
 import { DialogsPromptComponent } from '@shared/dialogs/dialogs-prompt.component';
 import { DialogGuardService } from '@shared/dialogs/dialog-guard.service';
 import { AuthGuard } from '@shared/auth/auth.guard';
 import { trackById } from '@shared/tables/table.helpers';
 import { LabelComponent } from '@shared/ui/label.component';
+import { SearchFieldComponent } from '@shared/search/search-field.component';
 
 import { NewsService } from './news.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -51,16 +52,14 @@ import { NewsListItemComponent } from './news-list-item.component';
     MatToolbar,
     MatFormField,
     MatLabel,
-    MatPrefix,
-    MatSuffix,
-    MatInput,
     MatIcon,
     MatIconButton,
     MatSelect,
     MatSelectTrigger,
     MatOption,
     MatTooltip,
-    LabelComponent
+    LabelComponent,
+    SearchFieldComponent
   ]
 })
 export class NewsListComponent implements OnInit, OnChanges, AfterViewInit, OnDestroy {
@@ -120,10 +119,6 @@ export class NewsListComponent implements OnInit, OnChanges, AfterViewInit, OnDe
     return this.isTeamsFeed ? $localize`Search messages` : $localize`Search voice`;
   }
 
-  get clearSearchLabel(): string {
-    return this.isTeamsFeed ? $localize`Clear message search` : $localize`Clear voice search`;
-  }
-
   get pinTooltip(): string {
     if (this.isTeamsFeed) {
       return this.pinned ? $localize`Unpin Messages Toolbar` : $localize`Pin Messages Toolbar`;
@@ -149,7 +144,8 @@ export class NewsListComponent implements OnInit, OnChanges, AfterViewInit, OnDe
     private dialogGuard: DialogGuardService,
     private router: Router,
     private route: ActivatedRoute,
-    private authGuard: AuthGuard
+    private authGuard: AuthGuard,
+    private challengesProgressService: ChallengesProgressService
   ) {}
 
   ngOnInit() {
@@ -159,8 +155,7 @@ export class NewsListComponent implements OnInit, OnChanges, AfterViewInit, OnDe
         this.initNews();
       });
     this.searchSubscription = this.messageSearch$.pipe(
-      debounceTime(300),
-      distinctUntilChanged()
+      debounceTime(300)
     ).subscribe(searchValue => {
       this.messageSearch = searchValue;
       this.applyFilters();
@@ -399,20 +394,22 @@ export class NewsListComponent implements OnInit, OnChanges, AfterViewInit, OnDe
     const formGroup = { message: [ initialValue, CustomValidators.requiredMarkdown ] };
     this.dialogGuard.open('news-form', () => (news._id ? of(true) : this.authGuard.checkAuthenticationStatus()).pipe(map(() =>
       this.dialogsFormService.openDialogsForm(title, fields, formGroup, {
-        onSubmit: (newNews: any) => {
+        onSubmit: (newNews: any, _form, dialogRef) => {
           if (newNews) {
             this.postNews(
               { ...news, viewIn: news.viewIn.filter(view => view._id === this.viewableId).map(({ sharedDate, ...viewIn }) => viewIn) },
-              newNews
+              newNews,
+              dialogRef
             );
           }
         },
-        autoFocus: true
+        autoFocus: true,
+        confirmUnsavedChanges: true
       })
     ))).subscribe();
   }
 
-  postNews(oldNews, newNews) {
+  postNews(oldNews, newNews, dialogRef) {
     if (this.readOnly) {
       return;
     }
@@ -420,13 +417,16 @@ export class NewsListComponent implements OnInit, OnChanges, AfterViewInit, OnDe
       { ...oldNews, ...newNews },
       oldNews._id ? this.editSuccessMessage : $localize`Reply has been posted successfully.`
     ).subscribe(() => {
-      this.dialogsFormService.closeDialogsForm();
+      dialogRef.close();
       this.dialogsLoadingService.stop();
       const repliedTo = oldNews._id ? undefined : this.itemsById.get(oldNews.replyTo)?.doc;
       if (repliedTo) {
         const link = this.useReplyRoutes ? `/voices/${repliedTo._id}` : this.router.url.split(/[;?#]/)[0];
         const linkParams = this.useReplyRoutes ? undefined : { voice: repliedTo._id };
         this.notificationsService.sendReplyNotification(repliedTo, link, linkParams).subscribe();
+      }
+      if (!oldNews._id && this.viewableBy === 'community') {
+        this.challengesProgressService.record('voice_reply').subscribe();
       }
     });
   }

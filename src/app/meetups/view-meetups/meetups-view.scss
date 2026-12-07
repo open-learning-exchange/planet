@@ -7,9 +7,13 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas: "lt rt";
+    align-content: start;
     column-gap: 1rem;
-    max-height: 60vh;
-    overflow: auto;
+
+    &:not(.view-full-height) {
+      max-height: 60vh;
+      overflow: auto;
+    }
   }
   .meetup-detail {
     a {
@@ -18,14 +22,6 @@
 
     a[href] {
       text-decoration: underline;
-    }
-  }
-
-  .button-group-right {
-    display: flex;
-
-    button {
-      margin-right: 4px;
     }
   }
 

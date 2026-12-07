@@ -1,8 +1,8 @@
 import { Component, OnInit, HostListener } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormControl, FormGroup, NonNullableFormBuilder, Validators, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { interval, of, race, forkJoin } from 'rxjs';
-import { debounce, finalize } from 'rxjs/operators';
+import { interval, of, race } from 'rxjs';
+import { debounce, finalize, switchMap } from 'rxjs/operators';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconButton, MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -13,7 +13,6 @@ import { MatOption } from '@angular/material/autocomplete';
 import { MatDatepickerInput, MatDatepickerToggle, MatDatepicker } from '@angular/material/datepicker';
 
 import { UserService } from '@shared/auth/user.service';
-import { showFormErrors } from '@shared/tables/table.helpers';
 import { languages } from '@shared/language/languages';
 import { CanComponentDeactivate } from '@shared/unsaved-changes/unsaved-changes.guard';
 import { warningMsg } from '@shared/unsaved-changes/unsaved-changes-prompt.component';
@@ -85,6 +84,7 @@ export class HealthUpdateComponent implements OnInit, CanComponentDeactivate {
 
   profileForm: FormGroup<ProfileFormGroup>;
   healthForm: FormGroup<HealthFormGroup>;
+  healthUpdateForm: FormGroup<{ profile: FormGroup<ProfileFormGroup>, health: FormGroup<HealthFormGroup> }>;
   existingData: { _id?: string, _rev?: string, profile?: HealthFormValue } = {};
   languages = languages;
   minBirthDate: Date = this.userService.minBirthDate;
@@ -103,6 +103,7 @@ export class HealthUpdateComponent implements OnInit, CanComponentDeactivate {
   ) {
     this.initProfileForm();
     this.initHealthForm();
+    this.healthUpdateForm = this.fb.group({ profile: this.profileForm, health: this.healthForm });
   }
 
   ngOnInit() {
@@ -190,21 +191,18 @@ export class HealthUpdateComponent implements OnInit, CanComponentDeactivate {
   }
 
   onSubmit() {
-    if (!(this.profileForm.valid && this.healthForm.valid)) {
-      showFormErrors(this.profileForm.controls);
-      showFormErrors(this.healthForm.controls);
+    if (!this.healthUpdateForm.valid) {
       return;
     }
     const profileValue = this.profileForm.getRawValue();
     const healthValue = this.healthForm.getRawValue();
-    const save$ = forkJoin([
-      this.userService.updateUser({ ...this.userService.get(), ...profileValue }),
-      this.healthService.postHealthProfileData({
+    const save$ = this.userService.updateUser({ ...this.userService.get(), ...profileValue }).pipe(
+      switchMap(() => this.healthService.postHealthProfileData({
         _id: this.existingData._id || this.userService.get()._id,
         _rev: this.existingData._rev,
         profile: healthValue
-      })
-    ]);
+      }))
+    );
     this.dialogsLoadingService.start();
     save$.pipe(finalize(() => this.dialogsLoadingService.stop())).subscribe(() => {
       this.hasUnsavedChanges = false;

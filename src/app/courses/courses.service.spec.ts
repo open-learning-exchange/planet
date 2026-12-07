@@ -228,6 +228,20 @@ describe('CoursesService', () => {
     });
   });
 
+  it('keeps a pass held by a duplicate progress doc when merging a step', () => {
+    const service = new CoursesService(
+      {} as any, {} as any, { ratingsUpdated$: of(undefined) } as any, {} as any,
+      { couchStateListener: vi.fn().mockReturnValue(of(undefined)) } as any, {} as any, {} as any, {} as any
+    );
+    const docs = service.newProgressDocs(
+      [ { _id: 'planet', stepNum: 1, passed: false }, { _id: 'app', stepNum: 1, passed: true } ], { stepNum: 1, passed: false }
+    );
+
+    expect(docs).toEqual([
+      expect.objectContaining({ _id: 'planet', passed: true }), expect.objectContaining({ _id: 'app', _deleted: true })
+    ]);
+  });
+
   describe('storeMarkdownImages', () => {
     it('aggregates step exam and survey images into course images', () => {
       const markdownImagesService = new MarkdownImagesService();
@@ -261,6 +275,43 @@ describe('CoursesService', () => {
       expect(result.images).toEqual([
         { resourceId: 'res-1', filename: 'diagram.png', markdown: '![Diagram](/resources/res-1/diagram.png)' }
       ]);
+    });
+  });
+
+  describe('libraryStepResources', () => {
+    const createLookupService = (couchService: any) => new CoursesService(
+      couchService, {} as any, { ratingsUpdated$: of(undefined) } as any, {} as any,
+      { couchStateListener: () => of(undefined), configuration: { parentDomain: 'nation.example' } } as any,
+      {} as any, {} as any, {} as any
+    );
+    const course = { steps: [
+      { resources: [ { _id: 'with-file', _attachments: {} }, { _id: 'deleted', _attachments: {} } ] },
+      { resources: [ { _id: 'with-file', _attachments: {} } ] }
+    ] };
+
+    it('reads every step resource from the library in one request', () => {
+      const libraryDoc = { _id: 'with-file', title: 'Renamed', _attachments: {} };
+      const couchService = { post: vi.fn().mockReturnValue(of({ docs: [ libraryDoc ] })) };
+      let library: Map<string, any>;
+
+      createLookupService(couchService).libraryStepResources(course, true).subscribe(docs => library = docs);
+
+      const [ path, query, opts ] = couchService.post.mock.calls[0];
+      expect(couchService.post).toHaveBeenCalledTimes(1);
+      expect(path).toBe('resources/_find');
+      expect(query.selector._id.$in).toEqual([ 'with-file', 'deleted' ]);
+      expect(query.limit).toBe(2);
+      expect(opts.domain).toBe('nation.example');
+      expect([ ...library.entries() ]).toEqual([ [ 'with-file', libraryDoc ] ]);
+    });
+
+    it('falls back to the course\'s own copies when the library can\'t be read', () => {
+      const couchService = { post: vi.fn().mockReturnValue(throwError(() => new Error('offline'))) };
+      let library: Map<string, any>;
+
+      createLookupService(couchService).libraryStepResources(course).subscribe(docs => library = docs);
+
+      expect([ ...library.keys() ]).toEqual([ 'with-file', 'deleted' ]);
     });
   });
 });

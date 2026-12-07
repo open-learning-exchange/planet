@@ -1,0 +1,29 @@
+@use '../variables' as v;
+
+:host {
+  display: block;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1rem;
+}
+
+.submissions-results-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(28rem, calc((100% - 1rem) / 2))), 1fr));
+  gap: 1rem;
+}
+
+.submissions-results-question {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid v.$medium-grey;
+  border-radius: 4px;
+
+  h3 {
+    margin: 0;
+  }
+}
+
+.submissions-results-note {
+  color: v.$grey-text;
+}

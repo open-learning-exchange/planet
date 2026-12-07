@@ -1,12 +1,12 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { ActivatedRoute, ActivatedRouteSnapshot, ParamMap, Router, RouterLink, RouterStateSnapshot } from '@angular/router';
 import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
-import { Observable, Subject, defer } from 'rxjs';
-import { takeUntil, switchMap, take, filter, map, finalize } from 'rxjs/operators';
+import { Observable, Subject, combineLatest, defer, of } from 'rxjs';
+import { takeUntil, switchMap, take, filter, map, finalize, catchError } from 'rxjs/operators';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconButton, MatButton, MatAnchor } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { NgTemplateOutlet, NgClass } from '@angular/common';
+import { NgClass } from '@angular/common';
 import {
   MatExpansionPanel,
   MatExpansionPanelHeader,
@@ -17,8 +17,10 @@ import {
 import { MatDialog } from '@angular/material/dialog';
 
 import { UserService } from '@shared/auth/user.service';
+import { findDocuments } from '@shared/database/mango-queries';
 import { StateService } from '@shared/state.service';
-import { DeviceInfoService, DeviceType } from '@shared/ui/device-info.service';
+import { DeviceInfoService } from '@shared/ui/device-info.service';
+import { ViewActionsComponent } from '@shared/ui/view-actions.component';
 import { trackByIndex } from '@shared/tables/table.helpers';
 import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.component';
 import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
@@ -27,6 +29,7 @@ import { RatingService } from '@shared/ratings/rating.service';
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 
 import { CoursesService } from '../courses.service';
+import { blockingStepIndex, openableResources, stepHasExam, stepLocked, stepProgress } from '../courses.utils';
 import { SubmissionsService } from '../../submissions/submissions.service';
 import { CoursesProgressBarComponent } from '../progress-courses/courses-progress-bar.component';
 import { CoursesViewDetailComponent } from './courses-view-detail.component';
@@ -39,7 +42,6 @@ import { ResourcesMenuComponent } from '../../resources/view-resources/resources
   imports: [
     MatToolbar,
     MatIcon,
-    NgTemplateOutlet,
     MatIconButton,
     MatMenuTrigger,
     MatMenu,
@@ -58,7 +60,8 @@ import { ResourcesMenuComponent } from '../../resources/view-resources/resources
     MatAnchor,
     RouterLink,
     MatMenuItem,
-    PlanetLoadingSpinnerComponent
+    PlanetLoadingSpinnerComponent,
+    ViewActionsComponent
   ]
 })
 export class CoursesViewComponent implements OnInit, OnDestroy {
@@ -67,7 +70,7 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
   courseDetail: any = { steps: [] };
   parent = this.route.snapshot.data.parent;
   isUserEnrolled = false;
-  progress = [ { stepNum: 1 } ];
+  progress: any[] = [ { stepNum: 1 } ];
   fullView = 'on';
   currentView: string;
   courseId: string;
@@ -76,9 +79,7 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
   currentUser = this.userService.get();
   planetConfiguration = this.stateService.configuration;
   examText: 'retake' | 'take' = 'take';
-  readonly deviceType = this.deviceInfoService.deviceType;
   readonly isMobile = this.deviceInfoService.isMobile;
-  deviceTypes: typeof DeviceType = DeviceType;
   courseIcons = courseIcons;
   trackByFn = trackByIndex;
   constructor(
@@ -97,24 +98,44 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
   ngOnInit() {
     this.isLoading = true;
     this.coursesService.courseUpdated$.pipe(
-      switchMap(({ course, progress = [ { stepNum: 0 } ] }: { course: any, progress: any }) => {
-        this.courseDetail = course;
+      switchMap(({ course, progress = [ { stepNum: 0 } ] }: { course: any, progress: any }) =>
+        this.coursesService.libraryStepResources(course, this.parent).pipe(map(library => ({ course, progress, library })))
+      ),
+      switchMap(({ course, progress, library }) => {
+        // A new object, because course is the service's cache and the step page reads its steps
+        this.courseDetail = {
+          ...course,
+          steps: course.steps.map((step, index) => {
+            const { resources, unavailableResources } = openableResources(step, library);
+            return {
+              ...step,
+              resources: resources.sort(this.coursesService.stepResourceSort),
+              unavailableResources,
+              progress: stepProgress(progress, index + 1)
+            };
+          })
+        };
         this.isLoading = false;
         this.coursesService.courseActivity('visit', course);
-        this.courseDetail.steps = this.courseDetail.steps.map((step, index) => ({
-          ...step,
-          resources: step.resources.filter(res => res._attachments).sort(this.coursesService.stepResourceSort),
-          progress: progress.find((p: any) => p.stepNum === (index + 1))
-        }));
         this.progress = progress;
         this.isUserEnrolled = this.checkMyCourses(course._id);
         this.canManage = this.coursesService.canManageCourse(this.courseDetail, { readOnly: this.parent });
-        return this.stateService.getCouchState('exams', 'local');
+        return combineLatest([
+          this.stateService.getCouchState('exams', 'local'),
+          this.getUngradedExamParentIds(course)
+        ]);
       }),
       takeUntil(this.onDestroy$)
-    ).subscribe((exams) => {
+    ).subscribe(([ exams, ungradedIds ]: [ any[], Set<string> ]) => {
       const stepExam = (step) => step.exam && exams.find(exam => exam._id === step.exam._id) || step.exam;
-      this.courseDetail.steps = this.courseDetail.steps.map(step => ({ ...step, exam: stepExam(step) }));
+      this.courseDetail.steps = this.courseDetail.steps.map(step => {
+        const exam = stepExam(step);
+        return {
+          ...step,
+          exam,
+          requiresGrading: !step.progress?.passed && !!exam?._id && ungradedIds.has(`${exam._id}@${this.courseDetail._id}`)
+        };
+      });
     }, () => this.isLoading = false);
     this.coursesService.courseTagsListener$(this.parent).pipe(
       filter(({ courseId }) => courseId === this.courseDetail._id),
@@ -132,14 +153,31 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
     this.onDestroy$.complete();
   }
 
+  private getUngradedExamParentIds(course: any): Observable<Set<string>> {
+    const userName = this.userService.get()?.name;
+    const parentIds = (course?.steps || [])
+      .filter(step => step.exam?._id)
+      .map(step => `${step.exam._id}@${course._id}`);
+    if (this.parent || !this.isUserEnrolled || !userName || parentIds.length === 0 || !this.submissionsService?.getSubmissions) {
+      return of(new Set<string>());
+    }
+    return this.submissionsService.getSubmissions(findDocuments(
+      { type: 'exam', status: 'requires grading', 'user.name': userName, parentId: { $in: parentIds } },
+      [ 'parentId' ]
+    )).pipe(
+      map((docs: any[]) => new Set(docs.map(doc => doc.parentId))),
+      catchError(() => of(new Set<string>()))
+    );
+  }
+
   setStepButtonStatus(step, stepNum, stepClickedNum = stepNum, getPrevious = true) {
     if (stepNum > 0 && getPrevious) {
       const previousStep = this.courseDetail.steps[stepNum - 1];
-      this.setStepButtonStatus(previousStep, stepNum - 1, stepClickedNum, previousStep.exam === undefined);
+      this.setStepButtonStatus(previousStep, stepNum - 1, stepClickedNum, !stepHasExam(previousStep));
     }
-    if (step.exam && step.submission === undefined) {
+    if (stepHasExam(step) && step.submission === undefined) {
       this.getStepSubmission(step).subscribe((submissionStatus: { examText, submission, attempts }) => {
-        this.courseDetail.steps[stepNum] = { ...step, ...submissionStatus };
+        this.courseDetail.steps[stepNum] = { ...this.courseDetail.steps[stepNum], ...submissionStatus };
         this.setIsPreviousTestTaken(step, stepNum, stepClickedNum, submissionStatus.attempts);
       });
       return;
@@ -165,13 +203,22 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
 
   setIsPreviousTestTaken(step, stepNum, stepClickedNum, attempts) {
     const stepClicked = this.courseDetail.steps[stepClickedNum];
-    const isTestTaken = attempts > 0 || (stepNum === 0 && step.exam === undefined);
+    // A saved pass counts with no attempt here (another app saved it); a content step's visit pass doesn't
+    const hasPassed = stepHasExam(step) && (this.progress || []).some(p => p.stepNum === stepNum + 1 && p.passed);
+    const isTestTaken = attempts > 0 || hasPassed || (stepNum === 0 && !stepHasExam(step));
     stepClicked.isPreviousTestTaken = (stepNum !== stepClickedNum && isTestTaken) || stepClicked.isPreviousTestTaken;
   }
 
+  isStepLocked(stepIndex: number): boolean {
+    return !this.canManage && !this.parent && stepLocked(this.courseDetail.steps, this.progress, stepIndex);
+  }
+
   viewStep() {
-    const latestStep = this.progress.reduce((stepNum, prog) => prog.stepNum > stepNum ? prog.stepNum : stepNum, 1);
-    this.router.navigate([ './step/' + latestStep ], { relativeTo: this.route });
+    const latestReached = (this.progress || []).reduce((stepNum: number, prog: any) =>
+      prog.stepNum > stepNum ? prog.stepNum : stepNum, 1);
+    const blocking = this.canManage || this.parent ? -1 : blockingStepIndex(this.courseDetail.steps, this.progress);
+    const targetStep = blocking > -1 ? Math.min(latestReached, blocking + 1) : latestReached;
+    this.router.navigate([ './step/' + targetStep ], { relativeTo: this.route });
   }
 
   goToSurvey(stepNum, preview = false) {
@@ -278,6 +325,10 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
   // By segments because step links are absolute even under myCourses, and progress/enrolled are siblings of view
   private isOwnRoute(url = '') {
     const segments = this.router.parseUrl(url).root.children.primary?.segments.map(({ path }) => path) || [];
+    const [ first, second, resourceId ] = segments;
+    if (first === 'resources' && second === 'view') {
+      return this.courseDetail.steps.some(step => step.resources.some(resource => resource._id === resourceId));
+    }
     return segments.some((segment, index) =>
       [ 'view', 'progress', 'enrolled' ].includes(segment) && segments[index + 1] === this.courseDetail._id
     );

@@ -9,10 +9,11 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { MatCard, MatCardContent, MatCardActions } from '@angular/material/card';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
-import { MatFormField, MatLabel, MatSuffix, MatPrefix, MatError } from '@angular/material/form-field';
+import { MatFormField, MatLabel, MatSuffix, MatError } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatDatepicker, MatDatepickerInput, MatDatepickerToggle } from '@angular/material/datepicker';
 import { FormsModule } from '@angular/forms';
+import type { ChartDataset } from 'chart.js';
 
 import { DialogsFormService } from '@shared/dialogs/dialogs-form.service';
 import { CouchService } from '@shared/database/couchdb.service';
@@ -25,11 +26,14 @@ import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { AttachmentInputState } from '@shared/forms/file-upload.component';
 import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
 import { filterSpecificFieldsHybrid } from '@shared/tables/table.helpers';
+import { PlanetChartComponent } from '@shared/charts/planet-chart.component';
+import { styleVariables } from '@shared/utils';
+import { SearchFieldComponent } from '@shared/search/search-field.component';
 
 import { CustomValidators } from '../../validators/custom-validators';
 import { TeamsService } from '../teams.service';
 import { TeamsReportsDialogComponent } from './teams-reports-dialog.component';
-import { convertUtcDate } from '../teams.utils';
+import { convertUtcDate, financeChartOptions } from '../teams.utils';
 import { fullLabel } from '../../manager-dashboard/reports/reports.utils';
 import { TeamsAttachmentsService } from '../teams-attachments.service';
 import { PdfImageSection, TeamsTablePdfExportService } from '../teams-table-pdf-export.service';
@@ -60,6 +64,7 @@ interface NewReportForm {
     MatIcon,
     MatTooltip,
     PlanetLoadingSpinnerComponent,
+    PlanetChartComponent,
     MatCard,
     MatCardContent,
     MatCardActions,
@@ -69,7 +74,6 @@ interface NewReportForm {
     MatFormField,
     MatLabel,
     MatSuffix,
-    MatPrefix,
     MatError,
     MatInput,
     MatDatepicker,
@@ -77,7 +81,8 @@ interface NewReportForm {
     MatDatepickerToggle,
     FormsModule,
     DatePipe,
-    CurrencyPipe
+    CurrencyPipe,
+    SearchFieldComponent
   ]
 })
 export class TeamsReportsComponent implements OnChanges, OnDestroy {
@@ -94,6 +99,9 @@ export class TeamsReportsComponent implements OnChanges, OnDestroy {
   startDate: Date | undefined;
   endDate: Date | undefined;
   labelFilter = '';
+  showCharts = false;
+  reportsChart: { labels: (string | string[])[], datasets: ChartDataset[] };
+  reportsChartOptions = financeChartOptions(this.localeId, this.curCode, '1.0-2');
   private onDestroy$ = new Subject<void>();
 
   get hasActiveFilters(): boolean {
@@ -151,11 +159,29 @@ export class TeamsReportsComponent implements OnChanges, OnDestroy {
     this.filteredCards = start > end ? [] : this.reportCards.filter(card =>
       card.report.startDate <= end && card.report.endDate >= start && (!searchText || matchesFilter(card, searchText))
     );
+    this.setReportsChart();
   }
 
-  clearLabelFilter() {
-    this.labelFilter = '';
-    this.applyFilters();
+  private setReportsChart() {
+    const oldestFirst = [ ...this.filteredCards ].reverse();
+    this.reportsChart = {
+      labels: oldestFirst.map(({ report }) => {
+        const month = formatDate(report.startDate, 'MMM y', this.localeId, '+0000');
+        return report.label ? [ month, report.label ] : month;
+      }),
+      datasets: [
+        // Chart.js draws the first dataset on top, so the net line goes first to stay over the bars
+        {
+          type: 'line',
+          label: $localize`Net (Profit / Loss)`,
+          data: oldestFirst.map(card => card.net),
+          borderColor: styleVariables.primary,
+          backgroundColor: styleVariables.primary
+        },
+        { label: $localize`Credit`, data: oldestFirst.map(card => card.income), backgroundColor: styleVariables.planetGreen },
+        { label: $localize`Debit`, data: oldestFirst.map(card => card.expenses), backgroundColor: styleVariables.warn }
+      ]
+    };
   }
 
   clearAllFilters() {
@@ -245,9 +271,10 @@ export class TeamsReportsComponent implements OnChanges, OnDestroy {
         this.addFormInitialValues(oldReport, { startDate: lastMonthStart, endDate: lastMonthEnd }),
         {
           disableIfInvalid: true,
-          onSubmit: (newReport) => this.updateReport(oldReport, newReport).subscribe({
+          confirmUnsavedChanges: true,
+          onSubmit: (newReport, _form, dialogRef) => this.updateReport(oldReport, newReport).subscribe({
             next: (result: any) => {
-              this.dialogsFormService.closeDialogsForm();
+              dialogRef.close();
               const action = isEdit ? $localize`:@@report-edited:edited` : $localize`:@@report-added:added`;
               this.planetMessageService.showMessage($localize`Report ${action}`);
               if (result?.skippedAttachments?.length) {
@@ -256,7 +283,7 @@ export class TeamsReportsComponent implements OnChanges, OnDestroy {
             },
             error: () => {
               this.dialogsLoadingService.stop();
-              this.dialogsFormService.showErrorMessage($localize`There was a problem saving the report.`);
+              this.dialogsFormService.showErrorMessage(dialogRef, $localize`There was a problem saving the report.`);
             }
           })
         }

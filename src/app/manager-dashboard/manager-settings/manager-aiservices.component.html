@@ -1,95 +1,62 @@
 <mat-toolbar>
-  <button mat-icon-button routerLink="/manager">
+  <button mat-icon-button routerLink="/manager" aria-label="Back" i18n-aria-label>
     <mat-icon>arrow_back</mat-icon>
   </button>
   <span i18n>AI Configurations</span>
 </mat-toolbar>
 
 <form class="container" [formGroup]="configForm">
+  <planet-manager-keys class="card" service="ai" heading="API Keys" i18n-heading [labels]="labels"></planet-manager-keys>
+
   <mat-card class="card">
     <mat-card-header>
-      <mat-card-title i18n>API Keys</mat-card-title>
+      <mat-card-title i18n>Models</mat-card-title>
     </mat-card-header>
-    @if (configuration.keys) {
-      <mat-card-content>
-        <mat-list>
-          @for (apiKey of configuration.keys | keyvalue; track apiKey.key) {
+    <mat-card-content>
+      @if (discovery.state === 'loaded') {
+        <mat-list formGroupName="models">
+          @for (provider of discovery.providers; track provider.name) {
             <mat-list-item>
               <div matListItemTitle class="list-item-content">
-                <span>{{ apiKey.key | titlecase }}</span>
+                <span>{{ provider.label }}</span>
                 <mat-form-field>
-                  <mat-label i18n></mat-label>
-                  <input
-                    matInput
-                    [type]="hideKey[apiKey.key] ? 'password' : 'text'"
-                    [formControlName]="'keys_' + apiKey.key"
-                    />
-                  <button mat-icon-button matIconSuffix (click)="toggleHideKey(apiKey.key)">
-                    <mat-icon>{{ hideKey[apiKey.key] ? 'visibility_off' : 'visibility' }}</mat-icon>
-                  </button>
-                  <button mat-icon-button matIconSuffix (click)="copyKey(apiKey.key)">
-                    <mat-icon>content_copy</mat-icon>
-                  </button>
+                  <mat-label i18n>Enter model</mat-label>
+                  <input matInput [formControlName]="provider.name" />
                 </mat-form-field>
               </div>
             </mat-list-item>
           }
         </mat-list>
-      </mat-card-content>
-    }
+        <p class="hint" i18n>Chat offers a provider only once it has both a key and a model.</p>
+      } @else if (discovery.state === 'failed') {
+        <p class="hint" i18n>The AI providers could not be loaded from the chat server.</p>
+        <button mat-button type="button" class="km-providers-retry" (click)="retry()" i18n>Try again</button>
+      } @else {
+        <planet-loading-spinner text="Loading AI providers..." i18n-text></planet-loading-spinner>
+      }
+    </mat-card-content>
   </mat-card>
-
-
-  <mat-card class="card">
-    <mat-card-header>
-      <mat-card-title i18n>Models</mat-card-title>
-      </mat-card-header>
-      @if (configuration.models) {
-        <mat-card-content>
-          <mat-list>
-            @for (model of configuration.models | keyvalue; track model.key) {
-              <mat-list-item>
-                <div matListItemTitle class="list-item-content">
-                  <span>{{ model.key | titlecase }}</span>
-                  <mat-form-field>
-                    <mat-label i18n>Enter model</mat-label>
-                      <input matInput [formControlName]="'models_' + model.key" />
-                    </mat-form-field>
-                  </div>
-                </mat-list-item>
-              }
-            </mat-list>
-          </mat-card-content>
-        }
-      </mat-card>
 
       <mat-card class="card">
         <mat-card-header>
-          <mat-card-title i18n>Assistant Configuration</mat-card-title>
-          </mat-card-header>
-          @if (configuration.assistant) {
-            <mat-card-content>
-              <mat-list>
-                <mat-list-item>
-                  <div matListItemTitle class="list-item-content">
-                    <span i18n>Name:</span>
-                      <mat-form-field>
-                        <mat-label i18n>Assistant name</mat-label>
-                          <input matInput formControlName="assistantName" />
-                        </mat-form-field>
-                      </div>
-                    </mat-list-item>
-                  </mat-list>
-                  <div class="list-item-content instructions">
-                    <span i18n>Instructions:</span>
-                      <mat-form-field>
-                        <mat-label i18n>Assistant instructions</mat-label>
-                          <textarea matInput formControlName="assistantInstructions"></textarea>
-                        </mat-form-field>
-                      </div>
-                    </mat-card-content>
-                  }
-                </mat-card>
+          <mat-card-title i18n>Chat Prompt</mat-card-title>
+        </mat-card-header>
+          <mat-card-content>
+            <div class="instructions">
+              <mat-form-field class="full-width">
+                <mat-label i18n>General chat prompt</mat-label>
+                <textarea matInput formControlName="generalChatPrompt"></textarea>
+                <mat-hint i18n>Leave blank to use the default prompt</mat-hint>
+              </mat-form-field>
+              <mat-expansion-panel class="mat-elevation-z0">
+                <mat-expansion-panel-header>
+                  <mat-panel-title i18n>Default prompt</mat-panel-title>
+                </mat-expansion-panel-header>
+                <p class="default-prompt">{{ defaultPrompt }}</p>
+              </mat-expansion-panel>
+            </div>
+          </mat-card-content>
+        </mat-card>
 
                 <mat-card class="card">
                   <mat-card-header>

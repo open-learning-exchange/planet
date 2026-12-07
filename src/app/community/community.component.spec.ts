@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { FormBuilder } from '@angular/forms';
 import { convertToParamMap } from '@angular/router';
 import { BehaviorSubject, EMPTY, Subject, Subscription, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -44,6 +45,59 @@ describe('CommunityComponent custom labels', () => {
   });
 });
 
+describe('CommunityComponent description', () => {
+  const storedDoc = { _id: 'local@parent', _rev: '2-current', parentCode: 'parent', type: 'services', customVoiceLabels: [ 'Event' ] };
+
+  const submitDescription = (stored$: any) => {
+    const component = Object.create(CommunityComponent.prototype) as CommunityComponent;
+    const teamsService = {
+      ensureServicesDoc: vi.fn(() => stored$),
+      updateTeam: vi.fn((team: any) => of({ ...team, _rev: '3-saved' }))
+    };
+    const planetMessageService = { showMessage: vi.fn(), showAlert: vi.fn() };
+    const dialogRef = { close: vi.fn() };
+    let submit: any;
+    Object.assign(component, {
+      planetCode: null,
+      team: { _id: 'local@parent', _rev: '1-stale', type: 'services' },
+      fb: new FormBuilder().nonNullable,
+      teamsService,
+      planetMessageService,
+      dialogsFormService: { openDialogsForm: vi.fn((_title, _fields, _form, options) => submit = options.onSubmit) },
+      dialogsLoadingService: { stop: vi.fn() }
+    });
+
+    component.openDescriptionDialog();
+    submit({ description: ' About us ' }, undefined, dialogRef);
+    return { component, teamsService, planetMessageService, dialogRef };
+  };
+
+  it('saves the description onto the stored services doc, not the copy loaded with the page', () => {
+    const { component, teamsService, dialogRef } = submitDescription(of(storedDoc));
+
+    expect(teamsService.updateTeam).toHaveBeenCalledWith({ ...storedDoc, description: 'About us' });
+    expect(component.team).toEqual({ ...storedDoc, description: 'About us', _rev: '3-saved' });
+    expect(dialogRef.close).toHaveBeenCalled();
+  });
+
+  it('refuses to overwrite a description saved since the dialog opened', () => {
+    const changedDoc = { ...storedDoc, description: 'Written by another leader' };
+    const { component, teamsService, planetMessageService, dialogRef } = submitDescription(of(changedDoc));
+
+    expect(teamsService.updateTeam).not.toHaveBeenCalled();
+    expect(planetMessageService.showAlert).toHaveBeenCalled();
+    expect(component.team).toEqual(changedDoc);
+    expect(dialogRef.close).not.toHaveBeenCalled();
+  });
+
+  it('keeps the dialog open and alerts when the save fails', () => {
+    const { planetMessageService, dialogRef } = submitDescription(throwError({ status: 500 }));
+
+    expect(planetMessageService.showAlert).toHaveBeenCalled();
+    expect(dialogRef.close).not.toHaveBeenCalled();
+  });
+});
+
 describe('CommunityComponent remote exchange behavior', () => {
   const createComponent = (
     localPlanetType: 'center' | 'nation' = 'nation',
@@ -73,14 +127,16 @@ describe('CommunityComponent remote exchange behavior', () => {
     const newsService = { newsUpdated$: EMPTY, requestNews: vi.fn(() => new Subscription()) };
     const teamsService = { getTeamMembers: vi.fn(() => of([])) };
     const couchService = {
-      findAll: vi.fn(() => of([])),
-      get: vi.fn(() => of({ _id: 'remote@local', description: '' }))
+      findAll: vi.fn((_db: unknown, _query: unknown) => of([])),
+      get: vi.fn(() => of({ _id: 'remote@local', description: '' })),
+      updateDocument: vi.fn((_db: string, _doc: unknown) => of({}))
     };
     const userChange$ = new Subject<any>();
     const currentUser: any = { value: user };
     const userService = { get: vi.fn(() => currentUser.value), userChange$ };
     const usersService = { usersListener: vi.fn(() => EMPTY), requestUsers: vi.fn() };
     const deviceInfoService = { deviceType: signal(DeviceType.DESKTOP) };
+    const challengesService: any = { getActiveChallenge: vi.fn(() => of(undefined)), announceOnce: vi.fn(() => EMPTY) };
     const component = new CommunityComponent(
       dialog as any,
       router as any,
@@ -98,14 +154,34 @@ describe('CommunityComponent remote exchange behavior', () => {
       deviceInfoService as any,
       {} as any,
       { checkConfiguration: vi.fn(() => of(undefined)) } as any,
-      { getActiveChallenge: vi.fn(() => of(undefined)), activeChallengeIn: vi.fn() } as any
+      challengesService
     );
 
     return {
       component, couchService, dialog, dialogsFormService, newsService, routeParamMap, router, stateService, teamsService, userChange$,
-      currentUser
+      currentUser, challengesService
     };
   };
+
+  it.each([
+    [ 'unfinished', true, 1 ],
+    [ 'finished, or its progress didn\'t load', false, 0 ]
+  ])('reminds a learner once the announcement closes with the challenge %s', (_, needsReminder, reminders) => {
+    const { component, couchService, challengesService } = createComponent('nation', null);
+    const closed = new Subject<void>();
+    const announcement = { needsReminder: () => needsReminder, challenge: { _id: 'reto' } };
+    challengesService.announceOnce = vi.fn(() => of({ afterClosed: () => closed, componentInstance: announcement }));
+    challengesService.createChallengeNotification = vi.fn((userId, challenge) => ({ _id: `challenge:${challenge._id}:${userId}` }));
+
+    component.communityChallenge();
+    expect(couchService.updateDocument).not.toHaveBeenCalled();
+    closed.next();
+
+    expect(couchService.updateDocument).toHaveBeenCalledTimes(reminders);
+    if (reminders) {
+      expect(couchService.updateDocument).toHaveBeenCalledWith('notifications', { _id: 'challenge:reto:user' });
+    }
+  });
 
   it('treats a missing team doc as a community without one', () => {
     const { component, couchService } = createComponent();
@@ -233,7 +309,7 @@ describe('CommunityComponent remote exchange behavior', () => {
     const { component, dialog, dialogsFormService } = createComponent();
 
     component.openAddMessageDialog();
-    component.postMessage({ message: 'Voice' });
+    component.postMessage({ message: 'Voice' }, undefined, undefined);
     component.openAddLinkDialog();
     component.openDeleteLinkDialog({});
     component.confirmDeleteDescription();
@@ -250,7 +326,7 @@ describe('CommunityComponent remote exchange behavior', () => {
     const { component, couchService, routeParamMap } = createComponent();
     const firstRequest = new BehaviorSubject<any[]>([]);
     const secondRequest = new BehaviorSubject<any[]>([]);
-    couchService.findAll.mockImplementation((_db, query) =>
+    couchService.findAll.mockImplementation((_db, query: any) =>
       query.selector.code === 'remote' ? firstRequest : secondRequest
     );
 

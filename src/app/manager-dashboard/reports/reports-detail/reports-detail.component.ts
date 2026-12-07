@@ -10,32 +10,38 @@ import type { Chart as ChartJs, ChartConfiguration } from 'chart.js';
 import { MatToolbar, MatToolbarRow } from '@angular/material/toolbar';
 import { MatIconButton, MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { MatFormField, MatLabel, MatSuffix, MatError } from '@angular/material/form-field';
+import { MatFormField, MatLabel, MatSuffix } from '@angular/material/form-field';
 import { MatSelect } from '@angular/material/select';
 import { MatOption, MatOptgroup } from '@angular/material/autocomplete';
 import { MatButtonToggleGroup, MatButtonToggle } from '@angular/material/button-toggle';
 import { MatInput } from '@angular/material/input';
-import { MatDatepickerInput, MatDatepickerToggle, MatDatepicker } from '@angular/material/datepicker';
+import {
+  MatDatepickerInput, MatDatepickerToggle, MatDatepicker, MatDateRangeInput, MatStartDate, MatEndDate, MatDateRangePicker
+} from '@angular/material/datepicker';
 import { MatTooltip } from '@angular/material/tooltip';
 import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
 import { MatTabGroup, MatTab } from '@angular/material/tabs';
-import { MatGridList, MatGridTile } from '@angular/material/grid-list';
+import {
+  MatExpansionPanel, MatExpansionPanelHeader, MatExpansionPanelTitle, MatExpansionPanelDescription
+} from '@angular/material/expansion';
 import {
   MatTable, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCellDef, MatCell, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow
 } from '@angular/material/table';
 
 import { loadChart } from '@shared/charts/chart.utils';
 import { StateService } from '@shared/state.service';
-import { styleVariables, formatDate } from '@shared/utils';
+import { styleVariables, formatDate, parseDate } from '@shared/utils';
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { CsvService } from '@shared/export/csv.service';
 import { DialogsFormService } from '@shared/dialogs/dialogs-form.service';
 import { CouchService } from '@shared/database/couchdb.service';
 import { AppSourceFilter, appSourceLabel, appSources } from '@shared/android/app-source';
 import { findDocuments } from '@shared/database/mango-queries';
-import { DeviceInfoService, DeviceType } from '@shared/ui/device-info.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
+import { DeviceInfoService } from '@shared/ui/device-info.service';
 import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
+import { ListToolbarComponent, ActiveFilter } from '@shared/tables/list-toolbar.component';
+import { reportGenderOptions, ReportGenderValue } from '@shared/demographics/gender.constants';
 
 import { ReportsService } from '../reports.service';
 import { CustomValidators } from '../../../validators/custom-validators';
@@ -63,6 +69,7 @@ interface DateFilterForm {
   styleUrls: ['reports-detail.scss'],
   encapsulation: ViewEncapsulation.None,
   imports: [
+    ListToolbarComponent,
     MatToolbar,
     MatToolbarRow,
     NgTemplateOutlet,
@@ -83,15 +90,20 @@ interface DateFilterForm {
     MatDatepickerToggle,
     MatSuffix,
     MatDatepicker,
-    MatError,
+    MatDateRangeInput,
+    MatStartDate,
+    MatEndDate,
+    MatDateRangePicker,
     MatTooltip,
     MatMenuTrigger,
     MatMenu,
     MatMenuItem,
     MatTabGroup,
     MatTab,
-    MatGridList,
-    MatGridTile,
+    MatExpansionPanel,
+    MatExpansionPanelHeader,
+    MatExpansionPanelTitle,
+    MatExpansionPanelDescription,
     PlanetLoadingSpinnerComponent,
     MatTable,
     MatColumnDef,
@@ -138,9 +150,7 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
   dateFilterForm: FormGroup<DateFilterForm>;
   teams: any;
   selectedTeam: any = 'All';
-  showFiltersRow = false;
-  readonly deviceType = this.deviceInfoService.deviceType;
-  deviceTypes: typeof DeviceType = DeviceType;
+  activeFilters: ActiveFilter[] = [];
   dateQueryParams = {
     startDate: null,
     endDate: null
@@ -161,6 +171,8 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
   comparisonLoading = false;
   comparisonTableData: any[] = [];
   comparisonColumns = ['metric', 'week1', 'week2', 'change'];
+  reportGenderOptions = reportGenderOptions;
+  readonly isTabletOrSmaller = this.deviceInfoService.isTabletOrSmaller;
   week1Label = $localize`Week 1`;
   week2Label = $localize`Week 2`;
   comparisonData1: any = {};
@@ -185,8 +197,8 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
     private dialog: MatDialog,
     private usersProfileDialogService: UsersProfileDialogService,
     private fb: NonNullableFormBuilder,
-    private deviceInfoService: DeviceInfoService,
     private planetMessageService: PlanetMessageService,
+    private deviceInfoService: DeviceInfoService,
     @Inject(LOCALE_ID) private localeId: string
   ) {
     this.initDateFilterForm();
@@ -205,13 +217,6 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
             return;
           }
           const planets = attachNamesToPlanets((planetState && planetState.newData) || []);
-          const parseDate = (dateStr) => {
-            if (!dateStr) {
-              return null;
-            }
-            const [ y, m, d ] = dateStr.split('-').map(Number);
-            return new Date(y, m - 1, d);
-          };
           this.dateQueryParams = {
             startDate: parseDate(queryParams['startDate']),
             endDate: parseDate(queryParams['endDate']) || this.today
@@ -231,6 +236,7 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
           this.planetCode = this.codeParam || this.stateService.configuration.code;
           this.parentCode = params.get('parentCode') || this.stateService.configuration.parentCode;
           this.planetName = codeToPlanetName(this.codeParam, this.stateService.configuration, planets);
+          this.setActiveFilters();
           this.initializeData(!this.codeParam);
         });
     });
@@ -247,6 +253,7 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
 
   onFilterChange(filterValue: AppSourceFilter) {
     this.filter.app = filterValue;
+    this.setActiveFilters();
     this.filterData();
   }
 
@@ -505,6 +512,7 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
       this.filterData();
     };
     this.selectedTeam = filterValue;
+    this.setActiveFilters();
     if (filterValue === 'All') {
       filterMembers([]);
       return;
@@ -521,7 +529,8 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
     });
     const labels = months.map(month => monthDataLabels(month, this.localeId));
 
-    const genderFilter = (gender: string) =>
+    // `data` is expected to have already passed through normalizeGender in the reports service.
+    const genderFilter = (gender: ReportGenderValue) =>
       months.map((month) => data.find((datum: any) => datum.gender === gender && datum.date === month) || { date: month, unique: [] });
     const monthlyObj = (month) => {
       const monthlyData = data.filter((datum: any) => datum.date === month);
@@ -534,9 +543,9 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
     return ({
       data: {
         datasets: [
-          datasetObject($localize`Male`, xyChartData(genderFilter('male'), unique), styleVariables.primaryLighter),
-          datasetObject($localize`Female`, xyChartData(genderFilter('female'), unique), styleVariables.accentLighter),
-          datasetObject($localize`Did not specify`, xyChartData(genderFilter(undefined), unique), styleVariables.grey),
+          ...this.reportGenderOptions.map((genderOption) =>
+            datasetObject(genderOption.label, xyChartData(genderFilter(genderOption.value), unique), genderOption.color)
+          ),
           datasetObject($localize`Total`, xyChartData(totals(), unique), styleVariables.primary)
         ]
       },
@@ -597,12 +606,13 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
         $localize`Select Date Range for Resources Overview`;
 
       this.dialogsFormService.openDialogsForm(title, exportFields, exportFormGroup , {
-        onSubmit: (formValue: any) => {
+        onSubmit: (formValue: any, _form, dialogRef) => {
           if (reportType === 'coursesOverview') {
             this.exportCourseOverview(formValue.startDate, formValue.endDate);
           } else {
             this.exportResourceOverview(formValue.startDate, formValue.endDate);
           }
+          dialogRef.close();
         }
       });
       return;
@@ -632,16 +642,16 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
       sortBy: sortingOptions && sortingOptions.length > 0 ? sortingOptions[0].value : null
     };
     this.dialogsFormService.openDialogsForm($localize`Select Date Range for Data Export`, fields, formGroup, {
-      onSubmit: (formValue: any) => {
+      onSubmit: (formValue: any, _form, dialogRef) => {
         this.getTeamMembers(formValue.team).subscribe(members => {
           this.exportCSV(reportType, { startDate: formValue.startDate, endDate: formValue.endDate }, members, formValue.sortBy);
+          dialogRef.close();
         });
       }
     });
   }
 
   exportCourseOverview(startDate: Date, endDate: Date) {
-    this.dialogsLoadingService.start();
     const dateRange = { startDate, endDate };
     const filteredCourseData = filterByDate(
       this.courseActivities?.total?.data,
@@ -708,12 +718,10 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
       title: $localize`Courses Overview`
     });
 
-    this.dialogsFormService.closeDialogsForm();
     this.dialogsLoadingService.stop();
   }
 
   exportResourceOverview(startDate: Date, endDate: Date) {
-    this.dialogsLoadingService.start();
     const dateRange = { startDate, endDate };
     const filteredResourceData = filterByDate(
       this.resourceActivities?.total?.data || [],
@@ -750,7 +758,6 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
       data: csvData,
       title: $localize`Resources Overview`
     });
-    this.dialogsFormService.closeDialogsForm();
     this.dialogsLoadingService.stop();
   }
 
@@ -813,7 +820,6 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
         this.exportChatData(dateRange, members, sortBy);
         break;
     }
-    this.dialogsFormService.closeDialogsForm();
     this.dialogsLoadingService.stop();
   }
 
@@ -828,10 +834,10 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
       ...demographicsForCsv(demographics(activity)),
       [$localize`AI Provider`]: activity.aiProvider || '',
       [$localize`Timestamp`]: formatLocaleDate(activity.createdDate, 'medium', this.localeId),
-      [$localize`Chat Responses`]: activity.conversations?.length || 0,
+      [$localize`Chat Responses`]: activity.turns,
       [$localize`Assistant`]: activity.assistant ? $localize`Yes` : $localize`No`,
       [$localize`Shared`]: activity.shared ? $localize`Yes` : $localize`No`,
-      [$localize`Has Attachments`]: activity.context?.resource?.attachments?.length > 0 ? $localize`Yes` : $localize`No`
+      [$localize`Has Attachments`]: activity.hasAttachments ? $localize`Yes` : $localize`No`
     }));
     this.csvService.exportCSV({
       data: exportData,
@@ -968,6 +974,7 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
 
   onTimeFilterChange(timeFilter: string) {
     this.selectedTimeFilter = timeFilter;
+    this.setActiveFilters();
     const { startDate, endDate, showCustomDateFields } = this.activityService.getDateRange(timeFilter, this.minDate);
     this.showCustomDateFields = showCustomDateFields;
 
@@ -991,6 +998,16 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
     this.selectedTeam = 'All';
     this.filter.members = [];
     this.onTimeFilterChange('3m');
+  }
+
+  private setActiveFilters() {
+    const time = this.timeFilterOptions.find(option => option.value === this.selectedTimeFilter);
+    const source = this.appSources.find(option => option.value === this.filter.app);
+    this.activeFilters = [
+      ...(this.selectedTimeFilter !== '3m' ? [ { label: time.label, clear: () => this.onTimeFilterChange('3m') } ] : []),
+      ...(this.selectedTeam !== 'All' ? [ { label: this.selectedTeam.name, clear: () => this.onTeamsFilterChange('All') } ] : []),
+      ...(source ? [ { label: source.label, clear: () => this.onFilterChange('') } ] : [])
+    ];
   }
 
   onHealthLoadingChange(loading: boolean) {
@@ -1181,7 +1198,5 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
       data,
       title: `${this.planetName || $localize`Reports`}_Comparison_${formatDate(new Date())}`
     });
-
-    this.planetMessageService.showMessage($localize`Comparison table downloaded as CSV`);
   }
 }

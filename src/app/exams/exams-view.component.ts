@@ -18,13 +18,14 @@ import { UserService } from '@shared/auth/user.service';
 import { CouchService } from '@shared/database/couchdb.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
-import { ChallengesService } from '@shared/challenges/challenges.service';
+import { ChallengesProgressService } from '@shared/challenges/challenges-progress.service';
 import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.component';
 import { PlanetMarkdownTextboxComponent } from '@shared/markdown/planet-markdown-textbox.component';
 import { CanComponentDeactivate } from '@shared/unsaved-changes/unsaved-changes.guard';
 import { UnsavedChangesPromptComponent } from '@shared/unsaved-changes/unsaved-changes-prompt.component';
 
 import { CoursesService } from '../courses/courses.service';
+import { blockingStepIndex } from '../courses/courses.utils';
 import { SubmissionsService } from '../submissions/submissions.service';
 import { Exam, ExamQuestion } from './exams.model';
 import { ExamsQuestionFrameComponent } from './exams-question-frame.component';
@@ -121,8 +122,8 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
     private dialog: MatDialog,
     private dialogsLoadingService: DialogsLoadingService,
     private formBuilder: FormBuilder,
-    private challengesService: ChallengesService,
     private location: Location,
+    private challengesProgressService: ChallengesProgressService,
   ) {
     this.examForm = this.formBuilder.group({
       answer: this.formBuilder.control<ExamAnswerValue>(null, { validators: examAnswerValidator })
@@ -213,7 +214,7 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
   // Only questionNum may differ between two views of one test, so any other change of destination
   // -- a different submission, mode or test id -- still counts as leaving
   isSameExamDestination(): boolean {
-    const destination = this.router.getCurrentNavigation()?.finalUrl;
+    const destination = this.router.currentNavigation()?.finalUrl;
     const identity = (url: string) => {
       const [ path, ...params ] = url.split(';');
       return [ path, ...params.filter(param => !param.startsWith('questionNum=')).sort() ].join(';');
@@ -258,7 +259,7 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
     this.fromSubmission = false;
     this.initialLoad = true;
     this.isLoading = true;
-    const recordingSurvey = this.router.getCurrentNavigation()?.extras.state?.['recordingSurvey'] || history.state?.recordingSurvey;
+    const recordingSurvey = this.router.currentNavigation()?.extras.state?.['recordingSurvey'] || history.state?.recordingSurvey;
     const survey$ = this.couchService.get(`exams/${surveyId}`).pipe(catchError(error => {
       if (error.status !== 404) {
         return throwError(error);
@@ -316,8 +317,9 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
       } else {
         this.routeToNext(nextQuestion, previousStatus);
         if (isFinish) {
-          this.challengesService.openChallengeDialogOnce(this.dialog, this.challengesService.getActiveChallengeForCourse(this.courseId))
-            .subscribe();
+          this.challengesProgressService.recordThenAnnounce(
+            this.courseId, 'survey_complete', 'exam_pass', 'course_step', 'course_complete'
+          ).subscribe();
         }
       }
     }, () => this.planetMessageService.showAlert($localize`Your answer could not be saved`));
@@ -380,13 +382,16 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
       ], { relativeTo: this.route });
       this.location.replaceState(this.router.serializeUrl(currentQuestion), '', history.state);
     }
-    this.router.navigate([ { ...this.questionRouteParams(), questionNum: this.questionNum + direction } ], { relativeTo: this.route });
+    this.router.navigate(
+      [ { ...this.questionRouteParams(), questionNum: this.questionNum + direction } ],
+      { relativeTo: this.route, queryParamsHandling: 'preserve' }
+    );
     this.isNewQuestion = true;
   }
 
   questionRouteParams() {
     const params = this.route.snapshot.params;
-    return params.surveyId && this.submissionId ?
+    return params.surveyId && !params.submissionId && this.submissionId ?
       { ...params, submissionId: this.submissionId, status: 'pending' } :
       params;
   }
@@ -411,7 +416,7 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
     this.router.navigate([ this.route.snapshot.params.snap ? '../../' : '../',
       this.mode === 'take' ? {} :
       { type: this.mode === 'grade' ? 'exam' : 'survey', ...(surveyid ? { surveyid } : {}) }
-    ], { relativeTo: this.route });
+    ], { relativeTo: this.route, queryParamsHandling: 'preserve' });
     this.isNewQuestion = true;
   }
 
@@ -457,6 +462,12 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
           this.planetMessageService.showAlert($localize`This test is not available`);
           this.isInternalNavigation = true;
           this.goBack();
+          return EMPTY;
+        }
+        const blocking = this.previewMode || this.coursesService.canManageCourse(course) ? -1 : blockingStepIndex(course.steps, progress);
+        if (blocking > -1 && this.stepNum - 1 > blocking) {
+          this.isInternalNavigation = true;
+          this.router.navigate([ '/courses/view', course._id, 'step', blocking + 1 ], { replaceUrl: true });
           return EMPTY;
         }
         this.title = step.stepTitle;

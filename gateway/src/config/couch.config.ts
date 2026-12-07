@@ -15,6 +15,16 @@ const withCredentials = (url: string, user: string, pass: string) => {
   return parsedUrl.toString().replace(/\/$/, '');
 };
 
+const withoutCredentials = (url: string) => {
+  const parsedUrl = new URL(url);
+  parsedUrl.username = '';
+  parsedUrl.password = '';
+  return parsedUrl.toString().replace(/\/$/, '');
+};
+
+// Session checks must reach CouchDB as the member, never with the gateway's admin credentials
+const couchBaseUrl = withoutCredentials(couchUrl || defaultCouchUrl);
+
 const couchHost = couchUser && couchPass
   ? withCredentials(couchUrl || defaultCouchUrl, couchUser, couchPass)
   : (couchUrl || defaultCouchUrl);
@@ -24,7 +34,8 @@ const chatDB = db.use('chat_history');
 const resourceDB = db.use('resources');
 const configurationDB = db.use('configurations');
 const examsDB = db.use('exams');
+const keysDB = db.use('keys');
 const submissionsDB = db.use('submissions');
 const teamsDB = db.use('teams');
 
-export { chatDB, configurationDB, examsDB, resourceDB, submissionsDB, teamsDB };
+export { chatDB, configurationDB, couchBaseUrl, examsDB, keysDB, resourceDB, submissionsDB, teamsDB };

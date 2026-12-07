@@ -1,4 +1,4 @@
-import { of, throwError } from 'rxjs';
+import { firstValueFrom, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { IMAGE_MAX_FALLBACK_BYTES } from '@shared/utils';
@@ -52,7 +52,6 @@ describe('TeamsService membership writes', () => {
 
   const enrichedFields = {
     name: 'Alex',
-    avatar: '/avatar',
     status: 'active',
     userDoc: { doc: { derived_key: 'secret', salt: 'secret-salt' } },
     attachmentDoc: { _attachments: { img: {} } },
@@ -634,11 +633,19 @@ describe('TeamsService membership writes', () => {
 
 describe('TeamsService cover image handling', () => {
   afterEach(() => vi.restoreAllMocks());
+  // JSDOM never settles an image load, so fail it and take the raw-file fallback
+  beforeEach(() => vi.stubGlobal('Image', class {
+    set src(_value: string) {
+      setTimeout(() => this.onerror());
+    }
+
+    onerror: () => void = () => {};
+  }));
+  afterEach(() => vi.unstubAllGlobals());
 
   const createService = () => {
     const couchService = {
       updateDocument: vi.fn((db, doc) => of({ id: doc._id || 'new-id', rev: '2-rev' })),
-      putAttachment: vi.fn(),
       get: vi.fn()
     };
     const service = new TeamsService(
@@ -695,7 +702,6 @@ describe('TeamsService cover image handling', () => {
       coverFileName: 'cover.png',
       _attachments: { 'cover.png': { content_type: 'image/png', data: btoa('data') } }
     });
-    expect(couchService.putAttachment).not.toHaveBeenCalled();
     expect(couchService.get).not.toHaveBeenCalled();
     expect(savedTeam._id).toBe('new-id');
     expect(savedTeam._attachments).toEqual({ 'cover.png': { content_type: 'image/png', length: 4, stub: true } });
@@ -720,6 +726,62 @@ describe('TeamsService cover image handling', () => {
     await expect(save(service, teamWithCover, { retained: [], removed: [], added: [ { file: tooLarge } ] })).rejects.toThrow();
 
     expect(couchService.updateDocument).not.toHaveBeenCalled();
+  });
+});
+
+describe('TeamsService.ensureServicesDoc', () => {
+  const servicesDoc = { _id: 'local@parent', _rev: '1-services', type: 'services', parentCode: 'parent' };
+
+  const ensure = (get: any, updateDocument = vi.fn().mockReturnValue(of({ id: 'local@parent', rev: '1-services' }))) => {
+    const couchService = { get, updateDocument, datePlaceholder: {} };
+    const stateService = { configuration: { code: 'local', parentCode: 'parent' } };
+    const service = new TeamsService(couchService as any, {} as any, {} as any, {} as any, {} as any, stateService as any, {} as any);
+    const next = vi.fn();
+    const error = vi.fn();
+    service.ensureServicesDoc().subscribe({ next, error });
+    return { couchService, next, error };
+  };
+
+  it('returns the stored doc without writing', () => {
+    const { couchService, next } = ensure(vi.fn().mockReturnValue(of(servicesDoc)));
+
+    expect(couchService.get).toHaveBeenCalledWith('teams/local@parent');
+    expect(couchService.updateDocument).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledWith(servicesDoc);
+  });
+
+  it('creates the full shape when the doc is missing and returns it as stored', () => {
+    const get = vi.fn().mockReturnValueOnce(throwError({ status: 404 })).mockReturnValueOnce(of(servicesDoc));
+    const { couchService, next } = ensure(get);
+
+    expect(couchService.updateDocument).toHaveBeenCalledWith('teams', {
+      _id: 'local@parent',
+      createdDate: couchService.datePlaceholder,
+      teamPlanetCode: 'local',
+      parentCode: 'parent',
+      description: '',
+      requests: [],
+      teamType: 'sync',
+      type: 'services'
+    });
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(next).toHaveBeenCalledWith(servicesDoc);
+  });
+
+  it('returns the doc another session created first', () => {
+    const get = vi.fn().mockReturnValueOnce(throwError({ status: 404 })).mockReturnValueOnce(of(servicesDoc));
+    const { next, error } = ensure(get, vi.fn().mockReturnValue(throwError({ status: 409 })));
+
+    expect(error).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledWith(servicesDoc);
+  });
+
+  it('does not create the doc when the read fails for another reason', () => {
+    const { couchService, next, error } = ensure(vi.fn().mockReturnValue(throwError({ status: 500 })));
+
+    expect(couchService.updateDocument).not.toHaveBeenCalled();
+    expect(next).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith({ status: 500 });
   });
 });
 
@@ -750,5 +812,22 @@ describe('TeamsService.getTeamResources', () => {
     service.getTeamResources(linkDocs).subscribe(res => (result = res));
 
     expect(result.map(({ resource }) => resource._id)).toEqual([ 'res-2', 'res-1' ]);
+  });
+});
+
+describe('TeamsService.getTeamMembers', () => {
+  it('finds an associated account\'s photo under its home account', async () => {
+    const homeCopy = { _id: 'org.couchdb.user:admin@community', _attachments: { img: { digest: 'md5-home' } } };
+    const rows = [
+      { _id: 'added', docType: 'membership', userId: 'org.couchdb.user:admin@community', userPlanetCode: 'community' },
+      { _id: 'joined', docType: 'membership', userId: 'org.couchdb.user:admin@community', userPlanetCode: 'nation' }
+    ];
+    const couchService = { findAll: vi.fn((db: string) => of(db === 'attachments' ? [ homeCopy ] : db === 'teams' ? rows : [])) };
+    const usersService = { requestUserData: vi.fn(), usersListener: () => of([]) };
+    const service = new TeamsService(couchService as any, {} as any, {} as any, {} as any, usersService as any, {} as any, {} as any);
+
+    const members: any[] = await firstValueFrom(service.getTeamMembers({ _id: 'team-1', teamPlanetCode: 'nation' }));
+
+    expect(members.map(member => member.attachmentDoc)).toEqual([ homeCopy, homeCopy ]);
   });
 });

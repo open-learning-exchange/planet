@@ -20,22 +20,30 @@ export interface Conversation {
   context?: any;
 }
 
+export type ConversationChange = { title: string } | { shared: true };
+
 export interface Message {
   id: string;
   query: string;
   response: string;
 }
 
-export type ProviderName = 'openai' | 'perplexity' | 'deepseek' | 'gemini';
+export type ChatStreamMessage =
+  | { type: 'partial', response: string }
+  | { type: 'final', completionText: string, couchDBResponse: { id: string, rev: string } };
+
+export type ProviderName = string;
 
 export interface AIProvider {
   name: ProviderName;
-  model?: string;
+  label?: string;
 }
 
-export interface AIServices {
-  openai: boolean;
-  perplexity: boolean;
-  deepseek: boolean;
-  gemini: boolean;
+export interface AIServiceStatus {
+  name: ProviderName;
+  label: string;
+  configured: boolean;
 }
+
+export type ProviderDiscovery =
+  { state: 'loading' } | { state: 'loaded', providers: AIServiceStatus[] } | { state: 'failed' };
