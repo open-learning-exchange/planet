@@ -2,7 +2,7 @@ import { Component, OnInit, OnDestroy } from '@angular/core';
 import { ActivatedRoute, ActivatedRouteSnapshot, ParamMap, Router, RouterLink, RouterStateSnapshot } from '@angular/router';
 import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
 import { Observable, Subject, combineLatest, defer, of } from 'rxjs';
-import { takeUntil, switchMap, take, filter, map, finalize, catchError } from 'rxjs/operators';
+import { takeUntil, switchMap, take, filter, map, finalize, catchError, startWith } from 'rxjs/operators';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconButton, MatButton, MatAnchor } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -133,7 +133,7 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
         return {
           ...step,
           exam,
-          requiresGrading: !step.progress?.passed && !!exam?._id && ungradedIds.has(`${exam._id}@${this.courseDetail._id}`)
+          requiresGrading: !!exam?._id && ungradedIds.has(`${exam._id}@${this.courseDetail._id}`)
         };
       });
     }, () => this.isLoading = false);
@@ -154,19 +154,19 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
   }
 
   private getUngradedExamParentIds(course: any): Observable<Set<string>> {
-    const userName = this.userService.get()?.name;
-    const parentIds = (course?.steps || [])
+    const parentIds = course.steps
       .filter(step => step.exam?._id)
       .map(step => `${step.exam._id}@${course._id}`);
-    if (this.parent || !this.isUserEnrolled || !userName || parentIds.length === 0 || !this.submissionsService?.getSubmissions) {
+    if (this.parent || !this.isUserEnrolled || parentIds.length === 0) {
       return of(new Set<string>());
     }
     return this.submissionsService.getSubmissions(findDocuments(
-      { type: 'exam', status: 'requires grading', 'user.name': userName, parentId: { $in: parentIds } },
+      { type: 'exam', status: 'requires grading', 'user.name': this.userService.get().name, parentId: { $in: parentIds } },
       [ 'parentId' ]
     )).pipe(
       map((docs: any[]) => new Set(docs.map(doc => doc.parentId))),
-      catchError(() => of(new Set<string>()))
+      catchError(() => of(new Set<string>())),
+      startWith(new Set<string>())
     );
   }
 
