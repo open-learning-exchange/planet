@@ -29,7 +29,7 @@ import { RatingService } from '@shared/ratings/rating.service';
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 
 import { CoursesService } from '../courses.service';
-import { blockingStepIndex, openableResources, stepHasExam, stepLocked, stepProgress } from '../courses.utils';
+import { blockingStepIndex, openableResources, stepHasExam, stepLocked, stepProgress, surveyButtonText } from '../courses.utils';
 import { SubmissionsService } from '../../submissions/submissions.service';
 import { CoursesProgressBarComponent } from '../progress-courses/courses-progress-bar.component';
 import { CoursesViewDetailComponent } from './courses-view-detail.component';
@@ -121,28 +121,25 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
         this.isUserEnrolled = this.checkMyCourses(course._id);
         this.canManage = this.coursesService.canManageCourse(this.courseDetail, { readOnly: this.parent });
         return combineLatest([
-          this.stateService.getCouchState('exams', 'local'),
-          this.getUngradedExamParentIds(course)
+          // The local exams can hold another revision of the parent course's tests and surveys
+          this.parent ? of([]) : this.stateService.getCouchState('exams', 'local'),
+          this.getUngradedExamParentIds(course),
+          this.getSurveyResponses(course)
         ]);
       }),
       takeUntil(this.onDestroy$)
-    ).subscribe(([ exams, ungradedIds ]: [ any[], Set<string> ]) => {
+    ).subscribe(([ exams, ungradedIds, surveyResponses ]: [ any[], Set<string>, any[] ]) => {
       const latestDoc = (doc) => doc && exams.find(exam => exam._id === doc._id) || doc;
-      this.courseDetail.steps = this.courseDetail.steps.map((step, index) => {
+      this.courseDetail.steps = this.courseDetail.steps.map(step => {
         const exam = latestDoc(step.exam);
         const survey = latestDoc(step.survey);
-        const surveyChanged = step.survey?._id !== survey?._id || step.survey?._rev !== survey?._rev;
-        const nextStep = {
+        return {
           ...step,
           exam,
           survey,
           requiresGrading: !step.progress?.passed && !!exam?._id && ungradedIds.has(`${exam._id}@${this.courseDetail._id}`),
-          ...(surveyChanged ? { surveyText: undefined, surveyStatusRev: undefined } : {})
+          surveyText: survey && surveyButtonText(surveyResponses, `${survey._id}@${this.courseDetail._id}`, survey._rev)
         };
-        if (surveyChanged && step.surveyStatusRev !== undefined && survey?.questions?.length) {
-          this.loadStepSurveyStatus(nextStep, index);
-        }
-        return nextStep;
       });
     }, () => this.isLoading = false);
     this.coursesService.courseTagsListener$(this.parent).pipe(
@@ -178,13 +175,21 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
     );
   }
 
+  private getSurveyResponses(course: any): Observable<any[]> {
+    const parentIds = course.steps.filter(step => step.survey?._id).map(step => `${step.survey._id}@${course._id}`);
+    if (this.parent || !this.isUserEnrolled || parentIds.length === 0) {
+      return of([]);
+    }
+    return this.submissionsService.getSubmissions(findDocuments(
+      { 'user.name': this.userService.get().name, parentId: { $in: parentIds } },
+      [ 'parentId', 'parent._rev', 'status', 'answers' ]
+    )).pipe(catchError(() => of([])));
+  }
+
   setStepButtonStatus(step, stepNum, stepClickedNum = stepNum, getPrevious = true) {
     if (stepNum > 0 && getPrevious) {
       const previousStep = this.courseDetail.steps[stepNum - 1];
       this.setStepButtonStatus(previousStep, stepNum - 1, stepClickedNum, !stepHasExam(previousStep));
-    }
-    if (stepNum === stepClickedNum && step?.survey?.questions?.length && step.surveyStatusRev !== step.survey._rev) {
-      this.loadStepSurveyStatus(step, stepNum);
     }
     if (stepHasExam(step) && step.submission === undefined) {
       this.getStepSubmission(step).subscribe((submissionStatus: { examText, submission, attempts }) => {
@@ -194,20 +199,6 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
       return;
     }
     this.setIsPreviousTestTaken(step, stepNum, stepClickedNum, step.attempts);
-  }
-
-  loadStepSurveyStatus(step, stepNum: number) {
-    const surveyId = step.survey._id;
-    const surveyRev = step.survey._rev;
-    this.courseDetail.steps[stepNum] = { ...this.courseDetail.steps[stepNum], surveyStatusRev: surveyRev };
-    this.submissionsService.getSurveyButtonStatus(`${surveyId}@${this.courseDetail._id}`, surveyRev, this.userService.get().name)
-      .pipe(takeUntil(this.onDestroy$))
-      .subscribe((surveyText) => {
-        const current = this.courseDetail.steps[stepNum];
-        if (current?.survey?._id === surveyId && current?.survey?._rev === surveyRev) {
-          this.courseDetail.steps[stepNum] = { ...current, surveyText, surveyStatusRev: surveyRev };
-        }
-      });
   }
 
   getStepSubmission(step) {
