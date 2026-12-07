@@ -1,5 +1,5 @@
 import { FormBuilder } from '@angular/forms';
-import { Observable, Subject, of } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { CustomValidators } from '../validators/custom-validators';
@@ -11,16 +11,17 @@ describe('CommunityLinkDialogComponent', () => {
     const data = { link, teamId: 'local@parent', excludeIds: [], getLinks: vi.fn(getLinks) };
     const teamsService = { updateServicesLink: vi.fn(() => of({})), createServicesLink: vi.fn(() => of({})) };
     const dialogsLoadingService = { start: vi.fn(), stop: vi.fn() };
+    const planetMessageService = { showMessage: vi.fn(), showAlert: vi.fn() };
     const component = new CommunityLinkDialogComponent(
       dialogRef as any,
       data,
       new FormBuilder().nonNullable,
       teamsService as any,
-      { showMessage: vi.fn(), showAlert: vi.fn() } as any,
+      planetMessageService as any,
       { isUnique$: vi.fn(() => of(null)) } as any,
       dialogsLoadingService as any
     );
-    return { component, data, dialogRef, teamsService, dialogsLoadingService };
+    return { component, data, dialogRef, teamsService, dialogsLoadingService, planetMessageService };
   };
 
   it('opens an enterprise link on Enterprises with its team already picked', () => {
@@ -56,5 +57,14 @@ describe('CommunityLinkDialogComponent', () => {
     reload.complete();
     expect(dialogRef.close).toHaveBeenCalled();
     expect(dialogsLoadingService.stop).toHaveBeenCalled();
+  });
+
+  it('closes after a saved link even when the reload fails, and says to reload', () => {
+    const { component, dialogRef, planetMessageService } = createComponent(undefined, () => throwError(() => new Error('offline')));
+
+    component.linkSubmit();
+
+    expect(dialogRef.close).toHaveBeenCalled();
+    expect(planetMessageService.showAlert).toHaveBeenCalledWith(expect.stringContaining('Reload the page'));
   });
 });

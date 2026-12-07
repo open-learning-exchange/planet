@@ -1,7 +1,8 @@
 import { Component, Inject } from '@angular/core';
 import { NonNullableFormBuilder, FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatDialogRef, MAT_DIALOG_DATA, MatDialogTitle, MatDialogContent, MatDialogActions } from '@angular/material/dialog';
-import { finalize, switchMap } from 'rxjs/operators';
+import { of } from 'rxjs';
+import { catchError, finalize, map, switchMap } from 'rxjs/operators';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { MatFormField, MatLabel, MatError } from '@angular/material/form-field';
 import { MatSelect, MatSelectTrigger } from '@angular/material/select';
@@ -153,14 +154,20 @@ export class CommunityLinkDialogComponent {
 
     this.dialogsLoadingService.start();
     request$.pipe(
-      switchMap(() => this.data.getLinks()),
+      switchMap(() => this.data.getLinks().pipe(map(() => true), catchError(() => of(false)))),
       finalize(() => this.dialogsLoadingService.stop())
     ).subscribe({
-      next: () => {
+      next: (reloaded: boolean) => {
         this.dialogRef.close();
-        this.planetMessageService.showMessage(
-          this.isEditMode ? $localize`Updated link: ${linkTitle}` : $localize`Added link: ${linkTitle}`
-        );
+        if (reloaded) {
+          this.planetMessageService.showMessage(
+            this.isEditMode ? $localize`Updated link: ${linkTitle}` : $localize`Added link: ${linkTitle}`
+          );
+        } else {
+          this.planetMessageService.showAlert(
+            $localize`There was a problem refreshing the links. Reload the page to see the updated links.`
+          );
+        }
       },
       error: () => {
         this.planetMessageService.showAlert(
