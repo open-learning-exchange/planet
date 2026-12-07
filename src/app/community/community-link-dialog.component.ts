@@ -1,7 +1,7 @@
 import { Component, Inject } from '@angular/core';
 import { NonNullableFormBuilder, FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatDialogRef, MAT_DIALOG_DATA, MatDialogTitle, MatDialogContent, MatDialogActions } from '@angular/material/dialog';
-import { finalize } from 'rxjs/operators';
+import { finalize, switchMap } from 'rxjs/operators';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { MatFormField, MatLabel, MatError } from '@angular/material/form-field';
 import { MatSelect, MatSelectTrigger } from '@angular/material/select';
@@ -22,7 +22,6 @@ import { TeamsComponent } from '../teams/teams.component';
 interface CommunityLinkForm {
   title: FormControl<string>;
   route: FormControl<string>;
-  linkId: FormControl<string>;
   teamType: FormControl<string>;
   icon: FormControl<string>;
   platform: FormControl<string>;
@@ -103,18 +102,18 @@ export class CommunityLinkDialogComponent {
   ) {
     const editLink = this.data?.link;
     const isSocialEdit = editLink?.teamType === 'social';
-    const initialPlatform = isSocialEdit ? (editLink.icon === 'web' ? 'website' : (editLink.icon || 'website')) : '';
+    const initialPlatform = isSocialEdit ? (editLink.icon || 'website') : '';
+    const selectors = { teamId: this.data.teamId, docType: 'link', ...(editLink ? { _id: { $ne: editLink._id } } : {}) };
 
     this.linkForm = this.fb.group({
       title: this.fb.control(editLink?.title || '', {
         validators: [CustomValidators.required],
         asyncValidators: [ac => this.validatorService.isUnique$('teams', 'title', ac, {
           exceptions: editLink ? [ editLink.title ] : [],
-          selectors: editLink?._id ? { _id: { $ne: editLink._id } } : {}
+          selectors
         })]
       }),
       route: this.fb.control(editLink?.route || '', { validators: [CustomValidators.required] }),
-      linkId: this.fb.control(editLink?.linkId || ''),
       teamType: this.fb.control(editLink?.teamType || ''),
       icon: this.fb.control(editLink?.icon || ''),
       platform: this.fb.control(initialPlatform)
@@ -134,24 +133,13 @@ export class CommunityLinkDialogComponent {
     return !!this.data?.link;
   }
 
-  onLinkTypeChange(selection: CommunityLinkSelection) {
-    const currentTitle = this.linkForm.controls.title.value;
-    this.linkForm.patchValue({
-      title: currentTitle,
-      route: '',
-      linkId: '',
-      teamType: selection.db === 'social' ? 'social' : '',
-      icon: '',
-      platform: ''
-    });
-    const routeCtrl = this.linkForm.controls.route;
-    routeCtrl.setAsyncValidators([]);
-    routeCtrl.updateValueAndValidity();
+  clearTarget() {
+    this.linkForm.controls.route.setAsyncValidators([]);
+    this.linkForm.patchValue({ route: '', teamType: '', icon: '', platform: '' });
   }
 
   teamSelect({ mode, teamId, teamType }: TeamSelectionEvent) {
     this.linkForm.controls.route.setValue(this.teamsService.teamLinkRoute(mode, teamId));
-    this.linkForm.controls.linkId.setValue(teamId);
     this.linkForm.controls.teamType.setValue(teamType);
     this.linkForm.controls.icon.setValue(mode === 'team' ? 'groups' : 'work');
   }
@@ -165,6 +153,7 @@ export class CommunityLinkDialogComponent {
 
     this.dialogsLoadingService.start();
     request$.pipe(
+      switchMap(() => this.data.getLinks()),
       finalize(() => this.dialogsLoadingService.stop())
     ).subscribe({
       next: () => {
@@ -172,11 +161,6 @@ export class CommunityLinkDialogComponent {
         this.planetMessageService.showMessage(
           this.isEditMode ? $localize`Updated link: ${linkTitle}` : $localize`Added link: ${linkTitle}`
         );
-        this.data.getLinks().subscribe({
-          error: () => this.planetMessageService.showAlert(
-            $localize`There was a problem refreshing the links. Reload the page to see the updated links.`
-          )
-        });
       },
       error: () => {
         this.planetMessageService.showAlert(

@@ -12,6 +12,7 @@ import {
   MatNavList, MatListSubheaderCssMatStyler, MatListItem, MatListItemIcon, MatListItemTitle, MatListItemMeta
 } from '@angular/material/list';
 import { MatTooltip } from '@angular/material/tooltip';
+import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 
 import { StateService } from '@shared/state.service';
 import { DialogsFormService } from '@shared/dialogs/dialogs-form.service';
@@ -74,6 +75,9 @@ interface CommunityDescriptionForm {
     MatListItemIcon,
     MatListItemTitle,
     MatListItemMeta,
+    MatMenu,
+    MatMenuItem,
+    MatMenuTrigger,
     NgTemplateOutlet,
     CommunityListComponent,
     TeamsViewFinancesComponent,
@@ -95,7 +99,6 @@ export class CommunityComponent implements OnInit, OnDestroy {
   communityDataLoading = false;
   councillors: any[] = [];
   reports: any[] = [];
-  reorderingLinks = false;
   onDestroy$ = new Subject<void>();
   communityDataRequest$ = new Subject<boolean>();
   newsRequestSubscription?: Subscription;
@@ -104,6 +107,7 @@ export class CommunityComponent implements OnInit, OnDestroy {
   shareTarget: string;
   servicesDescriptionLabel: 'Add' | 'Edit';
   readonly deviceType = this.deviceInfoService.deviceType;
+  readonly isMobile = this.deviceInfoService.isMobile;
   deviceTypes = DeviceType;
   newsLoading = true;
   teamLoading = true;
@@ -482,7 +486,7 @@ export class CommunityComponent implements OnInit, OnDestroy {
     );
   }
 
-  openAddLinkDialog(link?: any) {
+  openLinkDialog(link?: any) {
     if (this.isRemoteExchange) {
       return;
     }
@@ -492,6 +496,7 @@ export class CommunityComponent implements OnInit, OnDestroy {
       maxHeight: '90vh',
       data: {
         link,
+        teamId: this.teamId,
         getLinks: () => this.getLinks().pipe(tap(res => this.setLinksAndFinances(res))),
         excludeIds: this.links
           .filter(item => !link || item._id !== link._id)
@@ -500,51 +505,27 @@ export class CommunityComponent implements OnInit, OnDestroy {
     });
   }
 
-  moveLink(sectionLinks: any[], index: number, direction: -1 | 1) {
-    const targetIndex = index + direction;
-    if (this.isRemoteExchange || this.reorderingLinks || targetIndex < 0 || targetIndex >= sectionLinks.length) {
+  moveLink(section: any[], index: number, direction: -1 | 1) {
+    if (this.isRemoteExchange) {
       return;
     }
-    const reordered = [ ...sectionLinks ];
-    [ reordered[index], reordered[targetIndex] ] = [ reordered[targetIndex], reordered[index] ];
-    const updated = reordered.map((item, idx) => ({ ...item, order: idx }));
-    const updatedDocs = updated.filter((item, idx) => sectionLinks.find(orig => orig._id === item._id)?.order !== idx);
-    if (updatedDocs.length === 0) {
-      return;
-    }
-
-    const previousOrderById = new Map(sectionLinks.map(item => [ item._id, item.order ]));
-    const updatedById = new Map(updated.map(item => [ item._id, item ]));
-    this.links = this.sortLinks(this.links.map(item => updatedById.get(item._id) || item));
-    this.reorderingLinks = true;
-    this.couchService.bulkDocs('teams', updatedDocs).pipe(
-      switchMap((results: any) => {
-        const entries = Array.isArray(results) ? results : [];
-        const revById = new Map(entries.filter(r => r?.ok && r.id && r.rev).map(r => [ r.id, r.rev ]));
-        if (revById.size > 0) {
-          this.links = this.links.map(item => revById.has(item._id) ? { ...item, _rev: revById.get(item._id) } : item);
-        }
-        if (entries.some(r => r?.error)) {
-          this.planetMessageService.showAlert($localize`There was an error reordering links`);
-        }
-        return this.getLinks().pipe(
-          catchError(() => {
-            this.planetMessageService.showAlert(
-              $localize`There was a problem refreshing the links. Reload the page to see the updated links.`
-            );
-            return EMPTY;
-          })
-        );
-      }),
-      finalize(() => this.reorderingLinks = false)
+    const reordered = [ ...section ];
+    [ reordered[index], reordered[index + direction] ] = [ reordered[index + direction], reordered[index] ];
+    const docs = reordered.flatMap((link, order) => link.order === order ? [] : [ { ...link, order } ]);
+    this.dialogsLoadingService.start();
+    this.couchService.bulkDocs('teams', docs).pipe(
+      finalize(() => this.dialogsLoadingService.stop())
     ).subscribe({
-      next: (res) => this.setLinksAndFinances(res),
-      error: () => {
-        this.links = this.sortLinks(this.links.map(item =>
-          previousOrderById.has(item._id) ? { ...item, order: previousOrderById.get(item._id) } : item
-        ));
-        this.planetMessageService.showAlert($localize`There was an error reordering links`);
-      }
+      next: ({ res }) => {
+        if (res.some(result => result.error)) {
+          this.planetMessageService.showAlert($localize`There was an error reordering links`);
+          this.dataChanged();
+          return;
+        }
+        const saved = docs.map(doc => ({ ...doc, _rev: res.find(result => result.id === doc._id).rev }));
+        this.links = this.sortLinks(this.links.map(link => saved.find(doc => doc._id === link._id) || link));
+      },
+      error: () => this.planetMessageService.showAlert($localize`There was an error reordering links`)
     });
   }
 
