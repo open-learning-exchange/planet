@@ -29,13 +29,13 @@ import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner
 import { AuthorizedRolesDirective } from '@shared/auth/authorized-roles.directive';
 import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.component';
 import { PlanetCalendarComponent } from '@shared/calendar/planet-calendar.component';
+import { avatarCopyId } from '@shared/ui/avatar.component';
 
 import { NewsService } from '../news/news.service';
 import { CommunityLinkDialogComponent } from './community-link-dialog.component';
 import { TeamsService } from '../teams/teams.service';
 import { UsersService } from '../users/users.service';
 import { CustomValidators } from '../validators/custom-validators';
-import { environment } from '../../environments/environment';
 import { ConfigurationCheckService } from '../configuration/configuration-check.service';
 import { NewsListComponent } from '../news/news-list.component';
 import { TeamsMemberComponent } from '../teams/teams-member.component';
@@ -453,19 +453,16 @@ export class CommunityComponent implements OnInit, OnDestroy {
     const planetCode = this.planetCode ? this.planetCode : this.stateService.configuration.code;
     const councillorUsers = users
       .filter(user => planetCode === user.doc.planetCode && (user.doc.isUserAdmin || user.doc.roles.indexOf('leader')) !== -1);
-    const attachmentIds = councillorUsers
-      .map(user => `org.couchdb.user:${user.doc.name}@${user.doc.planetCode}`)
+    const attachmentIds = planetCode === this.stateService.configuration.code ? [] : councillorUsers
+      .map(user => avatarCopyId(`org.couchdb.user:${user.doc.name}`, user.doc.planetCode))
       .filter(id => !!id);
 
     this.fetchMissingAttachments(attachmentIds).pipe(take(1)).subscribe(() => {
       this.councillors = councillorUsers.map(user => {
         const { _id: userId, planetCode: userPlanetCode, name } = user.doc;
-        const attachmentId = `org.couchdb.user:${name}@${userPlanetCode}`;
+        const attachmentId = avatarCopyId(`org.couchdb.user:${name}`, userPlanetCode);
         const attachmentDoc: any = this.attachmentMap[attachmentId];
-        const avatar = attachmentDoc ?
-          `${environment.couchAddress}/attachments/${attachmentId}/${Object.keys(attachmentDoc._attachments)[0]}` :
-          (user.imageSrc || 'assets/image.png');
-        return { avatar, userDoc: user, userId, name: user.doc.name, userPlanetCode: user.doc.planetCode, ...user };
+        return { attachmentDoc, userDoc: user, userId, name: user.doc.name, userPlanetCode: user.doc.planetCode, ...user };
       });
     });
   }
@@ -491,6 +488,7 @@ export class CommunityComponent implements OnInit, OnDestroy {
     }
     this.dialog.open(CommunityLinkDialogComponent, {
       width: '50vw',
+      panelClass: 'fit-screen-dialog',
       maxHeight: '90vh',
       data: {
         link,

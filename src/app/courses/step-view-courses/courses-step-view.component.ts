@@ -75,7 +75,7 @@ export class CoursesStepViewComponent implements OnInit, OnDestroy {
   parent = false;
   canManage = false;
   countActivity = true;
-  isGridView = true;
+  isGridView = !this.deviceInfoService.isMobile();
   showChat = false;
   hasAIProvider = false;
   isLoading = true;
@@ -149,6 +149,7 @@ export class CoursesStepViewComponent implements OnInit, OnDestroy {
         this.attempts = attempts;
         // A stored pass stands even when no attempt here passes (another app saved it), and progress never un-passes
         this.examPassed = !!this.progress.passed || passed;
+        // Progress only syncs up and myPlanet doesn't upload test passes, so a pass graded elsewhere arrives only as its attempt
         if (!this.parent && passed && !this.progress.passed) {
           this.coursesService.updateProgress({ courseId: this.courseId, stepNum: this.stepNum, passed: true });
         }
@@ -309,6 +310,7 @@ export class CoursesStepViewComponent implements OnInit, OnDestroy {
 
   openReviewDialog() {
     this.dialog.open(CoursesStepAttemptsDialogComponent, {
+      width: '600px',
       minWidth: '500px',
       maxWidth: '90vw',
       maxHeight: '90vh',

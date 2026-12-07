@@ -1,36 +1,37 @@
-import express, { Request, Response } from 'express';
+import express, { NextFunction, Request, Response } from 'express';
 import dotenv from 'dotenv';
 import http from 'http';
 import WebSocket from 'ws';
 
-import { authenticateUpgrade, OpenRoute, requireSessionExcept } from './middleware/auth';
+import { authenticateUpgrade, OpenRoute, requireManager, requireSessionExcept } from './middleware/auth';
 import { respondWithError } from './middleware/errors';
 import { browserCors } from './middleware/origin';
 import { registerChatApiRoutes, registerChatApiWebSocket } from './modules/chatapi/register';
 import { registerPublicRoutes } from './modules/public/register';
 import { registerCurrencyRoutes } from './modules/currency/register';
 import { registerKeyRoutes } from './modules/keys/register';
-import { getConfiguration } from './services/config.service';
+import { getConfiguration, reloadConfiguration } from './services/config.service';
 import { getKeys } from './services/keys.service';
 
 dotenv.config();
 
 const app = express();
 const server = http.createServer(app);
-const wss = new WebSocket.Server({ 'noServer': true });
+const wss = new WebSocket.Server({ 'noServer': true, 'path': '/api/chat' });
+const api = express.Router();
 
 const openRoutes: OpenRoute[] = [
-  { 'methods': [ 'GET', 'HEAD' ], 'path': /^\/$/ },
-  { 'methods': [ 'GET', 'HEAD' ], 'path': /^\/checkproviders\/?$/i },
-  { 'methods': [ 'GET', 'HEAD', 'POST' ], 'path': /^\/public\/surveys\//i }
+  { 'methods': [ 'GET', 'HEAD' ], 'path': /^\/api\/?$/i },
+  { 'methods': [ 'GET', 'HEAD' ], 'path': /^\/api\/chat\/providers\/?$/i },
+  { 'methods': [ 'GET', 'HEAD', 'POST' ], 'path': /^\/api\/public\//i }
 ];
 
 app.use(browserCors);
 app.use(requireSessionExcept(openRoutes));
 // Parse JSON bodies (as sent by API clients)
-app.use(express.json());
+app.use(express.json({ 'limit': '10MB' }));
 
-app.get('/', (req: Request, res: Response) => {
+api.get('/', (req: Request, res: Response) => {
   void req;
   res.status(200).json({
     'status': 'Success',
@@ -38,11 +39,16 @@ app.get('/', (req: Request, res: Response) => {
   });
 });
 
-registerChatApiRoutes(app);
-registerPublicRoutes(app);
+api.post('/configuration/reload', requireManager, (req: Request, res: Response, next: NextFunction) => {
+  reloadConfiguration().then(() => res.status(204).end(), next);
+});
+
+registerChatApiRoutes(api);
+registerPublicRoutes(api);
 registerChatApiWebSocket(wss);
-registerCurrencyRoutes(app);
-registerKeyRoutes(app);
+registerCurrencyRoutes(api);
+registerKeyRoutes(api);
+app.use('/api', api);
 server.on('upgrade', authenticateUpgrade(wss));
 
 app.use(respondWithError);

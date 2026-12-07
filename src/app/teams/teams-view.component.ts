@@ -7,7 +7,7 @@ import { takeUntil, switchMap, finalize, map, tap, catchError, distinctUntilChan
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconAnchor, MatIconButton, MatButton, MatAnchor } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { NgTemplateOutlet, NgClass, DatePipe } from '@angular/common';
+import { NgClass, DatePipe } from '@angular/common';
 import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
 import { MatChipSet, MatChip } from '@angular/material/chips';
 import { MatCard, MatCardContent } from '@angular/material/card';
@@ -23,7 +23,8 @@ import { DialogsFormService } from '@shared/dialogs/dialogs-form.service';
 import { findDocuments } from '@shared/database/mango-queries';
 import { StateService } from '@shared/state.service';
 import { TablesAddDialogComponent } from '@shared/tables/tables-add-dialog.component';
-import { DeviceInfoService, DeviceType } from '@shared/ui/device-info.service';
+import { DeviceInfoService } from '@shared/ui/device-info.service';
+import { ViewActionsComponent } from '@shared/ui/view-actions.component';
 import { AuthorizedRolesDirective } from '@shared/auth/authorized-roles.directive';
 import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
 import { PlanetCalendarComponent } from '@shared/calendar/planet-calendar.component';
@@ -35,7 +36,6 @@ import { TeamsService } from './teams.service';
 import { NewsService } from '../news/news.service';
 import { ReportsService } from '../manager-dashboard/reports/reports.service';
 import { ResourcesPickerDialogComponent } from '../resources/resources-picker-dialog.component';
-import { environment } from '../../environments/environment';
 import { TasksService } from '../tasks/tasks.service';
 import { ResourcesViewerDialogComponent } from '../resources/view-resources/resources-viewer-dialog.component';
 import { CustomValidators } from '../validators/custom-validators';
@@ -60,7 +60,6 @@ import { assigneeMatches, isTaskAssignedTo } from '../tasks/tasks.utils';
     MatToolbar,
     MatIconAnchor,
     MatIcon,
-    NgTemplateOutlet,
     MatIconButton,
     MatMenuTrigger,
     MatMenu,
@@ -90,7 +89,8 @@ import { assigneeMatches, isTaskAssignedTo } from '../tasks/tasks.utils';
     SurveysComponent,
     DatePipe,
     TruncateTextPipe,
-    ResourcesIconComponent
+    ResourcesIconComponent,
+    ViewActionsComponent
   ]
 })
 export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
@@ -114,6 +114,7 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
   newsLoading = true;
   resources: any[] = [];
   visibleCourses: any[] = [];
+  enrolledCourseIds = new Set<string>(this.userService.shelf.courseIds);
   visits: any = {};
   leader: any = {};
   planetCode: string;
@@ -132,9 +133,7 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
   reportsCount = 0;
   financesCount = 0;
   configuration = this.stateService.configuration;
-  readonly deviceType = this.deviceInfoService.deviceType;
   readonly isMobile = this.deviceInfoService.isMobile;
-  deviceTypes: typeof DeviceType = DeviceType;
 
   get requestBadgeDescription(): string {
     return $localize`Pending join requests: ${this.requests.length}:count:`;
@@ -318,17 +317,7 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
     }
     this.teamDataLoading = true;
     return this.teamsService.getTeamMembers(this.team, true).pipe(switchMap((docs: any[]) => {
-      const src = (member) => {
-        const { attachmentDoc, userId, userPlanetCode, userDoc } = member;
-        if (member.attachmentDoc) {
-          return `${environment.couchAddress}/attachments/${userId}@${userPlanetCode}/${Object.keys(attachmentDoc._attachments)[0]}`;
-        }
-        if (member.userDoc && member.userDoc.doc._attachments) {
-          return `${environment.couchAddress}/_users/${userId}/${Object.keys(userDoc.doc._attachments)[0]}`;
-        }
-        return 'assets/image.png';
-      };
-      const docsWithName = docs.map(mem => ({ ...mem, name: mem.userId && mem.userId.split(':')[1], avatar: src(mem) }));
+      const docsWithName = docs.map(mem => ({ ...mem, name: mem.userId && mem.userId.split(':')[1] }));
       this.leader = docsWithName.find(mem => mem.isLeader) || { userId: this.team.createdBy, userPlanetCode: this.team.teamPlanetCode };
       this.members = docsWithName.filter(mem => mem.docType === 'membership').sort((a, b) => memberSort(a, b, this.leader));
       this.requests = docsWithName.filter(mem => mem.docType === 'request').sort(requestDateCompare);

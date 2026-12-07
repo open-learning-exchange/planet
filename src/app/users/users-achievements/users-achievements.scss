@@ -133,19 +133,3 @@
 .margin-r-1 {
   margin-right: 1rem
 }
-
-@media (max-width: v.$screen-sm) {
-  .responsive-toolbar {
-    flex-direction: column;
-    height: auto;
-    padding-bottom: 0.5rem;
-  }
-
-  .auto-adjust-buttons a {
-    flex-grow: 1;
-  }
-
-  .margin-r-1 {
-    margin-right: 0.2rem;
-  }
-}

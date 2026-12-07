@@ -92,7 +92,7 @@ describe('CoursesComponent', () => {
         { provide: StateService, useValue: stateServiceMock },
         { provide: DialogsLoadingService, useValue: { start: vi.fn(), stop: vi.fn() } },
         { provide: DialogGuardService, useValue: { open: vi.fn(), isActive: vi.fn().mockReturnValue(false) } },
-        { provide: TagsService, useValue: { updateManyTags: vi.fn().mockReturnValue(of({})) } },
+        { provide: TagsService, useValue: { updateManyTags: vi.fn().mockReturnValue(of({})), getTags: vi.fn().mockReturnValue(of([])) } },
         { provide: SearchService, useValue: { recordSearch: vi.fn() } },
         DeviceInfoService,
         { provide: CertificationsService, useValue: certificationsServiceMock },
@@ -124,6 +124,24 @@ describe('CoursesComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('reports a failed course load until a later load succeeds', () => {
+    const updates = new Subject<any>();
+    stateServiceMock.couchStateListener.mockReturnValueOnce(updates);
+    const showAlert = vi.spyOn(TestBed.inject(PlanetMessageService), 'showAlert');
+    component.ngOnInit();
+
+    updates.next({ planetField: 'local', failed: true });
+    expect(component.loadFailed).toBe(false);
+
+    updates.next({ planetField: 'parent', failed: true });
+    updates.next({ planetField: 'parent', failed: true });
+    expect(component.loadFailed).toBe(true);
+    expect(showAlert).toHaveBeenCalledOnce();
+
+    updates.next({ planetField: 'parent' });
+    expect(component.loadFailed).toBe(false);
   });
 
   it('creates a single-course leave request only after confirmation', () => {
