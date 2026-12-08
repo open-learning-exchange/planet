@@ -12,6 +12,15 @@ planet-list-actions {
   }
 }
 
+planet-list-actions.list-actions-wrap mat-toolbar {
+  --mat-toolbar-standard-height: auto;
+  --mat-toolbar-mobile-height: auto;
+  flex-wrap: wrap;
+  min-height: 64px;
+  row-gap: 4px;
+  padding-block: 4px;
+}
+
 // Courses and resources put their Change Collections field in the selection menu, so its button is made to read as a menu row
 .list-actions-menu .mat-mdc-menu-content {
   --mat-button-outlined-label-text-size: var(--mat-menu-item-label-text-size, 16px);
