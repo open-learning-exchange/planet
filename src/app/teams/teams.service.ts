@@ -536,6 +536,20 @@ export class TeamsService {
     return this.couchService.bulkDocs('teams', links);
   }
 
+  // Other planets' teams may still have their own copy of the resource.
+  // Tombstones keep their fields so the teams replicator still matches them.
+  removeResourceLinks(resourceIds: string[]) {
+    const selector = { docType: 'resourceLink', resourceId: { $in: resourceIds }, teamPlanetCode: this.stateService.configuration.code };
+    return this.couchService.findAll(this.dbName, findDocuments(selector)).pipe(
+      switchMap(links => this.couchService.post(`${this.dbName}/_bulk_docs`, { docs: links.map(link => ({ ...link, _deleted: true })) })),
+      map((rows: any[]) => {
+        if (rows.some(row => !row.ok)) {
+          throw new Error('Some resource links were not removed');
+        }
+      })
+    );
+  }
+
   updateSendDocs(resources, sendTo) {
     this.couchService.bulkDocs('send_items', resources.map(resource => ({ db: 'resources', sendTo, item: resource }))).subscribe();
   }

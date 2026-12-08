@@ -317,8 +317,7 @@
             ],
             "exclude": [
               "src/**/notifications.component.spec.ts",
-              "src/**/login.component.spec.ts",
-              "src/**/resources.component.spec.ts"
+              "src/**/login.component.spec.ts"
             ]
           }
         },
