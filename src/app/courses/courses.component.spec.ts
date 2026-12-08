@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
@@ -27,13 +27,6 @@ import { CoursesService } from './courses.service';
 describe('CoursesComponent', () => {
   let component: CoursesComponent;
   let fixture: ComponentFixture<CoursesComponent>;
-  let couchService;
-  let getSpy: any;
-  let deleteSpy: any;
-  let de;
-  let coursedata1;
-  let coursedata2;
-  let coursearray;
 
   const completionService = new CertificationsService({} as any);
   const certificationsServiceMock = {
@@ -113,13 +106,6 @@ describe('CoursesComponent', () => {
     });
     fixture = TestBed.createComponent(CoursesComponent);
     component = fixture.componentInstance;
-    de = fixture.debugElement;
-    couchService = fixture.debugElement.injector.get(CouchService);
-    coursedata1 = {
-      _id: '1', _rev: 'd5857e866c', doc: { title: 'OLE Test 1', description: 'English Language Test', createdDate: 1, steps: [] }
-    };
-    coursedata2 = { _id: '2', _rev: '66756fa21', doc: { title: 'Git Quiz', description: 'Git Operation Test', createdDate: 2, steps: [] } };
-    coursearray = { rows: [ { doc: coursedata1.doc }, { doc: coursedata2.doc } ] };
   });
 
   it('should create', () => {
@@ -196,58 +182,19 @@ describe('CoursesComponent', () => {
     expect((component.courses.data[0] as { admission: boolean }).admission).toBe(true);
   });
 
-  // TODO: Update tests to use vitest spies
-  // test getCourses()
-  /*
-  it('should make a get request to couchService', () => {
-    getSpy = spyOn(couchService, 'get').and.returnValue(of(coursedata1).map).and.callThrough();
-    component.getCourses();
-    fixture.whenStable().then(() => {
-      fixture.detectChanges();
-      expect(getSpy).toHaveBeenCalledWith('courses/_all_docs?include_docs=true');
-    });
+  it('filters the list by course title and shows every course again once the search is cleared', () => {
+    component.ngOnInit();
+    component.courses.data = [
+      { _id: '1', doc: { courseTitle: 'OLE Test 1' }, tags: [] },
+      { _id: '2', doc: { courseTitle: 'Git Quiz' }, tags: [] }
+    ];
+
+    component.titleSearch = 'git';
+    expect(component.courses.filteredData.map((course: any) => course._id)).toEqual([ '2' ]);
+
+    component.titleSearch = '';
+    expect(component.courses.filteredData.map((course: any) => course._id)).toEqual([ '1', '2' ]);
   });
-
-  // test ngAfterViewInit()
-  it('should ngAfterViewInit', () => {
-    component.ngAfterViewInit();
-    expect(component.courses.sort).toEqual(component.sort);
-    expect(component.courses.paginator).toEqual(component.paginator);
-  });
-
-  // searchFilter()
-  it('should searchFilter', () => {
-    component.searchFilter('OLE');
-    expect(component.courses.filter).toEqual('OLE'.trim().toLowerCase());
-  });
-
-  // deleteCourse()
-
-  it('should make a delete request to couchService', () => {
-    component.deleteCourse(coursedata1);
-    fixture.whenStable().then(() => {
-      fixture.detectChanges();
-      expect(deleteSpy).toHaveBeenCalledWith('courses/' + coursedata1._id + '?rev=' + coursedata1._rev);
-    });
-  });
-
-  it('should deleteCourse', () => {
-    deleteSpy = spyOn(couchService, 'delete').and.returnValue(of(coursearray));
-    component.deleteCourse(coursedata1);
-    fixture.whenStable().then(() => {
-      fixture.detectChanges();
-      expect(component.courses.data).toBe(component.courses.data.filter((coursedata1)));
-    });
-  });
-
-  it('should show There was an error message deleting course', () => {
-    deleteSpy = spyOn(couchService, 'delete').and.returnValue(Rx.Observable.throw({ Error }));
-    component.deleteCourse(coursedata1);
-    fixture.whenStable().then(() => {
-      fixture.detectChanges();
-      expect(component.deleteDialog.componentInstance.message).toBe('There was a problem deleting this course');
-    });
-  });*/
 
   it('sets completion and certification flags using distinct passed steps', () => {
     component.certifications = [ { courseIds: [ 'c1' ] } ];
@@ -303,5 +250,35 @@ describe('CoursesComponent', () => {
 
     expect(dialogMock.open.mock.lastCall[1].data.extraMessage).toBe('Could not check whether certifications require this.');
     dialogMock.open.mockReturnValue(dialogRefMock);
+  });
+
+  it('removes a deleted course from the list and alerts when the delete fails', () => {
+    (TestBed.inject(DialogGuardService) as any).open.mockImplementation((key, work) => work());
+    const deleteDialogRef = { afterClosed: () => of(undefined), close: vi.fn() };
+    dialogMock.open.mockReturnValueOnce(deleteDialogRef).mockReturnValueOnce(deleteDialogRef);
+    certificationsServiceMock.certificationsRequiring.mockReturnValueOnce(of([])).mockReturnValueOnce(of([]));
+    const planetMessageService = TestBed.inject(PlanetMessageService);
+    const showMessage = vi.spyOn(planetMessageService, 'showMessage');
+    const showAlert = vi.spyOn(planetMessageService, 'showAlert');
+    const httpMock = TestBed.inject(HttpTestingController);
+    component.courses.data = [ { _id: 'c1', doc: {} }, { _id: 'c2', doc: {} } ];
+
+    component.deleteClick({ _id: 'c1', _rev: '1', courseTitle: 'Course' });
+    let { okClick } = dialogMock.open.mock.lastCall[1].data;
+    okClick.request.subscribe(okClick.onNext, okClick.onError);
+    httpMock.expectOne(req => req.method === 'DELETE' && req.url.endsWith('/courses/c1?rev=1')).flush({ id: 'c1' });
+
+    expect(component.courses.data.map((course: any) => course._id)).toEqual([ 'c2' ]);
+    expect(showMessage).toHaveBeenCalledWith('Course deleted: Course');
+
+    component.deleteClick({ _id: 'c2', _rev: '1', courseTitle: 'Other' });
+    ({ okClick } = dialogMock.open.mock.lastCall[1].data);
+    okClick.request.subscribe(okClick.onNext, okClick.onError);
+    httpMock.expectOne(req => req.method === 'DELETE' && req.url.endsWith('/courses/c2?rev=1'))
+      .flush(null, { status: 500, statusText: 'Server Error' });
+
+    expect(component.courses.data.map((course: any) => course._id)).toEqual([ 'c2' ]);
+    expect(showAlert).toHaveBeenCalledWith('There was a problem deleting this course.');
+    httpMock.verify();
   });
 });
