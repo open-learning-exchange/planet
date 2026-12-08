@@ -1,8 +1,9 @@
 import { Injectable } from '@angular/core';
 import { switchMap, map, tap } from 'rxjs/operators';
-import { of, Observable, Subject, BehaviorSubject, forkJoin } from 'rxjs';
+import { of, Observable, Subject, BehaviorSubject, forkJoin, throwError } from 'rxjs';
 
 import { CouchService } from '@shared/database/couchdb.service';
+import { PouchAuthService } from '@shared/database/pouch-auth.service';
 import { findDocuments } from '@shared/database/mango-queries';
 import { addToArray, removeFromArray, dedupeShelfReduce } from '@shared/utils';
 import { StateService } from '@shared/state.service';
@@ -59,7 +60,8 @@ export class UserService {
 
   constructor(
     private couchService: CouchService,
-    private stateService: StateService
+    private stateService: StateService,
+    private pouchAuthService: PouchAuthService
   ) {}
 
   set(user: any): any {
@@ -79,10 +81,19 @@ export class UserService {
     return this.user;
   }
 
+  // Not a GET: the browser can answer it with a copy cached from an anonymous or another member's read,
+  // which has only the public fields, and saving that copy back drops the rest
+  findUserDoc(name: string): Observable<any> {
+    return this.couchService.post(`${this.usersDb}/_find`, { selector: { _id: `org.couchdb.user:${name}` } })
+      .pipe(map(({ docs }) => docs[0]));
+  }
+
   setUserAndShelf(user: any) {
-    // Not a GET: the browser can reuse its copy from before login, which has no password fields
-    return this.couchService.post(`${this.usersDb}/_find`, { selector: { _id: `org.couchdb.user:${user.name}` } })
-      .pipe(switchMap(({ docs: [ userData ] }) => {
+    return this.findUserDoc(user.name)
+      .pipe(switchMap((userData) => {
+        if (userData?.isArchived) {
+          return this.pouchAuthService.logout().pipe(switchMap(() => throwError(() => ({ isArchived: true }))));
+        }
         if (userData) {
           this.credentials = this.getCredentials(userData);
           this.user = this.getUserProperties(userData);
@@ -210,31 +221,33 @@ export class UserService {
 
   updateUser(userInfo) {
     const planetConfiguration = this.stateService.configuration;
-    const newUserInfo = {
-      ...this.credentials,
-      ...userInfo,
-      // Fix for Health & Achievements forms which can initialize middle name to undefined
-      middleName: userInfo.middleName || '',
-      roles: userInfo.roles.filter(role => role.indexOf('_') === -1)
-    };
-    // ...is the rest syntax for object destructuring
-    return this.couchService.put(this.usersDb + '/org.couchdb.user:' + userInfo.name, { ...newUserInfo, type: 'user' }).pipe(
-      switchMap(() => userInfo._id === this.user._id ? this.resetUserData(userInfo._id) : of({})),
-      switchMap(() => {
-        const profile = this.getUserProperties(newUserInfo);
-        if (newUserInfo.name !== this.get().name) {
-          this.userChange.next(profile);
-        }
-        if (planetConfiguration.adminName === newUserInfo.name + '@' + planetConfiguration.code) {
-          return this.updateConfigurationContact(newUserInfo, planetConfiguration);
-        }
-        return of({ ok: true });
-      })
-    );
+    return this.findUserDoc(userInfo.name).pipe(switchMap((savedDoc) => {
+      // Credentials come from the saved doc: the caller's copy may lack them, and the logged-in user's must never land on another member
+      const newUserInfo = {
+        ...userInfo,
+        ...this.getCredentials(savedDoc),
+        // Fix for Health & Achievements forms which can initialize middle name to undefined
+        middleName: userInfo.middleName || '',
+        roles: userInfo.roles.filter(role => role.indexOf('_') === -1)
+      };
+      return this.couchService.put(this.usersDb + '/org.couchdb.user:' + userInfo.name, { ...newUserInfo, type: 'user' }).pipe(
+        switchMap(() => userInfo._id === this.user._id ? this.resetUserData(userInfo.name) : of({})),
+        switchMap(() => {
+          const profile = this.getUserProperties(newUserInfo);
+          if (newUserInfo.name !== this.get().name) {
+            this.userChange.next(profile);
+          }
+          if (planetConfiguration.adminName === newUserInfo.name + '@' + planetConfiguration.code) {
+            return this.updateConfigurationContact(newUserInfo, planetConfiguration);
+          }
+          return of({ ok: true });
+        })
+      );
+    }));
   }
 
-  resetUserData(userId: string) {
-    return this.couchService.get(`${this.usersDb}/${userId}`).pipe(tap(newUser => {
+  resetUserData(name: string) {
+    return this.findUserDoc(name).pipe(tap(newUser => {
       const profile = this.getUserProperties(newUser);
       if (this.user.roles.indexOf('_admin') !== -1) {
         profile.roles.push('_admin');
