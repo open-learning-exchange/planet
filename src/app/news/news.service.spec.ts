@@ -175,4 +175,20 @@ describe('NewsService delete', () => {
 
     expect(newsUpdated.mock.calls[0][0].map(item => item._id)).toEqual([ 'kept', 'reply' ]);
   });
+
+  it('hides a chain of placeholders once no live reply is left under it, and keeps it while one is', () => {
+    const chain = [ { _id: 'a', deletedDate: 2, user: {} }, { _id: 'b', replyTo: 'a', deletedDate: 2, user: {} } ];
+    const emptied = setup({ docs: chain });
+    const live = setup({ docs: [ ...chain, { _id: 'c', replyTo: 'b', user: {} } ] });
+    const emptiedUpdated = vi.fn();
+    const liveUpdated = vi.fn();
+    emptied.service.newsUpdated$.subscribe(emptiedUpdated);
+    live.service.newsUpdated$.subscribe(liveUpdated);
+
+    emptied.service.requestNews({ selectors: {}, viewId: 'planet-1' });
+    live.service.requestNews({ selectors: {}, viewId: 'planet-1' });
+
+    expect(emptiedUpdated.mock.calls[0][0]).toEqual([]);
+    expect(liveUpdated.mock.calls[0][0].map(item => item._id)).toEqual([ 'a', 'b', 'c' ]);
+  });
 });

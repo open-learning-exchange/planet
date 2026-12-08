@@ -39,8 +39,7 @@ export class NewsService {
         )
       )
     ).subscribe(({ newsItems, avatarMap }) => {
-      const repliedToIds = new Set(newsItems.map((item: any) => item.replyTo));
-      this.newsUpdated$.next(newsItems.filter((item: any) => !item.deletedDate || repliedToIds.has(item._id)).map((item: any) => (
+      this.newsUpdated$.next(this.withoutEmptyPlaceholders(newsItems).map((item: any) => (
         {
           doc: item,
           sharedDate: this.findShareDate(item, viewId),
@@ -49,6 +48,18 @@ export class NewsService {
         }
       )));
     });
+  }
+
+  // repeats so a placeholder whose only replies are emptied placeholders goes too
+  private withoutEmptyPlaceholders(newsItems: any[]) {
+    let items = newsItems;
+    let previousLength;
+    do {
+      previousLength = items.length;
+      const repliedToIds = new Set(items.map(item => item.replyTo));
+      items = items.filter(item => !item.deletedDate || repliedToIds.has(item._id));
+    } while (items.length < previousLength);
+    return items;
   }
 
   findAvatarAttachment(user: any, attachments: Map<string, any>) {
