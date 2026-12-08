@@ -6,26 +6,30 @@ import {
   MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, MatNoDataRow
 } from '@angular/material/table';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
-import { takeUntil } from 'rxjs/operators';
+import { take, takeUntil } from 'rxjs/operators';
 import { Subject, Subscription, zip } from 'rxjs';
 import { NgClass, DatePipe, KeyValuePipe } from '@angular/common';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconButton, MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
+import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatFormField, MatLabel, MatSuffix } from '@angular/material/form-field';
 import { MatSelect } from '@angular/material/select';
 import { MatOption } from '@angular/material/autocomplete';
 import { MatButtonToggleGroup, MatButtonToggle } from '@angular/material/button-toggle';
 import { MatChipSet, MatChip } from '@angular/material/chips';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NonNullableFormBuilder } from '@angular/forms';
 import { MatDateRangeInput, MatStartDate, MatEndDate, MatDatepickerToggle, MatDateRangePicker } from '@angular/material/datepicker';
 
 import { composeFilterFunctions, filterDropdowns, dropdownsFill, filterSpecificFieldsHybrid } from '@shared/tables/table.helpers';
 import { appSourceLabel } from '@shared/android/app-source';
+import { AiChatService } from '@shared/ai/ai-chat.service';
 import { UserService } from '@shared/auth/user.service';
 import { CouchService } from '@shared/database/couchdb.service';
 import { findDocuments } from '@shared/database/mango-queries';
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
+import { DialogsFormService } from '@shared/dialogs/dialogs-form.service';
+import { CsvService } from '@shared/export/csv.service';
 import { StateService } from '@shared/state.service';
 import { ListToolbarComponent, ActiveFilter } from '@shared/tables/list-toolbar.component';
 import { ListActionsComponent } from '@shared/tables/list-actions.component';
@@ -34,8 +38,9 @@ import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { SearchFieldComponent } from '@shared/search/search-field.component';
 import { formatDate, parseDate } from '@shared/utils';
 
-import { SubmissionsService, submissionTeamId } from './submissions.service';
-import { SubmissionsResultsComponent } from './submissions-results.component';
+import { SubmissionsService, SurveyPdfOptions, submissionTeamId } from './submissions.service';
+import { SubmissionsResultsComponent, chartableTypes } from './submissions-results.component';
+import { SubmissionsDataComponent } from './submissions-data.component';
 import { CoursesService } from '../courses/courses.service';
 import { endOfDay, startOfDay } from '../manager-dashboard/reports/reports.utils';
 
@@ -63,6 +68,9 @@ const surveyResultsColumns = [ 'name', 'team', 'docSource', 'status', 'user', 'l
     MatIconButton,
     MatButton,
     MatIcon,
+    MatMenu,
+    MatMenuItem,
+    MatMenuTrigger,
     MatFormField,
     MatLabel,
     MatSuffix,
@@ -97,6 +105,7 @@ const surveyResultsColumns = [ 'name', 'team', 'docSource', 'status', 'user', 'l
     MatDatepickerToggle,
     MatDateRangePicker,
     SubmissionsResultsComponent,
+    SubmissionsDataComponent,
     SearchFieldComponent
   ]
 })
@@ -112,6 +121,7 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   @Output() backClick = new EventEmitter<void>();
   @ViewChild(MatPaginator) paginator: MatPaginator;
   @ViewChild(MatSort) sort: MatSort;
+  @ViewChild(SubmissionsDataComponent) dataView: SubmissionsDataComponent;
   submissions = new MatTableDataSource();
   onDestroy$ = new Subject<void>();
   statusOptions: any = [
@@ -127,7 +137,7 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   activeFilters: ActiveFilter[] = [];
   defaultType = 'exam';
   surveyId: string | null = null;
-  surveyView: 'responses' | 'charts' = 'responses';
+  surveyView: 'responses' | 'charts' | 'data' = 'responses';
   surveyFilter: { from: Date | null, to: Date | null, teamId: string } = { from: null, to: null, teamId: '' };
   teamNames = new Map<string, string>();
   copyCount = 0;
@@ -146,7 +156,11 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
     private stateService: StateService,
     private dialogsLoadingService: DialogsLoadingService,
     private couchService: CouchService,
-    private planetMessageService: PlanetMessageService
+    private planetMessageService: PlanetMessageService,
+    private dialogsFormService: DialogsFormService,
+    private chatService: AiChatService,
+    private fb: NonNullableFormBuilder,
+    private csvService: CsvService
   ) {
     this.dialogsLoadingService.start();
     this.surveyId = this.route.snapshot.paramMap.get('surveyId');
@@ -415,11 +429,52 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
     ];
   }
 
-  showSurveyView(view: 'responses' | 'charts') {
+  showSurveyView(view: SubmissionsComponent['surveyView']) {
     this.surveyView = view;
-    if (view === 'charts' && !this.surveyRequest) {
+    if (view !== 'responses' && !this.surveyRequest) {
       this.loadSurvey();
     }
+  }
+
+  // The Data tab's sort when it's open, otherwise the page's order
+  downloadCsv() {
+    const { columns, rows } = this.submissionsService.surveyTable(this.survey, this.submissions.filteredData, this.teamNames);
+    this.csvService.downloadTable({
+      rows: this.dataView?.table.sortedRows() ?? rows,
+      columns,
+      title: `${$localize`Survey`} - ${this.survey.name} (${rows.length})`
+    });
+  }
+
+  exportPdf() {
+    this.chatService.listAIProviders().pipe(take(1)).subscribe(providers => {
+      const chatDisabled = providers.length === 0;
+      const hasCharts = this.survey.questions.some(question => chartableTypes.includes(question.type));
+      this.dialogsFormService.openDialogsForm<SurveyPdfOptions>(
+        $localize`Export PDF`,
+        [
+          { name: 'includeCharts', placeholder: $localize`Include Charts`, type: 'checkbox', disabled: !hasCharts },
+          { name: 'includeResponses', placeholder: $localize`Include every response, one section each`, type: 'checkbox' },
+          {
+            name: 'includeAnalysis',
+            placeholder: $localize`Include AI Analysis (can take several minutes on a large survey)`,
+            type: 'checkbox',
+            planetBeta: true,
+            disabled: chatDisabled,
+            tooltip: chatDisabled && $localize`AI analysis is disabled, contact community admin`
+          }
+        ],
+        this.fb.group({ includeCharts: hasCharts, includeResponses: false, includeAnalysis: false }),
+        {
+          autoFocus: true,
+          onSubmit: (options: SurveyPdfOptions, _form, dialogRef) => {
+            dialogRef.close();
+            const filterLabel = this.activeFilters.map(filter => filter.label).join(' · ');
+            this.submissionsService.exportSurveyPdf(this.survey, this.submissions.filteredData, options, filterLabel, this.teamNames);
+          }
+        }
+      );
+    });
   }
 
   goBack() {

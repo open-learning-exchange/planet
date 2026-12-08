@@ -156,18 +156,6 @@
               </button>
             </div>
           }
-          @if (currentFilter.viewMode !== 'adopt') {
-            <div [matTooltip]="getActionTooltip(element, 'export')">
-              <button mat-raised-button color="primary" [disabled]="!element.taken" [matMenuTriggerFor]="exportMenu">
-                <mat-icon>move_to_inbox</mat-icon>
-                <label i18n> Export</label>
-              </button>
-              <mat-menu #exportMenu="matMenu">
-                <button mat-menu-item (click)="exportCSV(element)" i18n>Excel (CSV)</button>
-                <button mat-menu-item (click)="exportPdf(element)" i18n>Print (PDF)</button>
-              </mat-menu>
-            </div>
-          }
           </div>
         </mat-cell>
       </ng-container>

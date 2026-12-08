@@ -19,7 +19,7 @@ interface QuestionChart {
   isMultiSelect: boolean;
 }
 
-const chartableTypes = [ 'select', 'selectMultiple', 'ratingScale' ];
+export const chartableTypes = [ 'select', 'selectMultiple', 'ratingScale' ];
 
 @Component({
   selector: 'planet-submissions-results',

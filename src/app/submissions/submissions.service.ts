@@ -1,6 +1,7 @@
 import { Inject, Injectable, LOCALE_ID } from '@angular/core';
-import { EMPTY, Observable, Subject, of, forkJoin } from 'rxjs';
-import { catchError, map, switchMap, tap } from 'rxjs/operators';
+import { formatDate as formatLocaleDate } from '@angular/common';
+import { Observable, Subject, of, firstValueFrom } from 'rxjs';
+import { map, switchMap } from 'rxjs/operators';
 import type { ChartConfiguration } from 'chart.js';
 
 import { findDocuments } from '@shared/database/mango-queries';
@@ -9,9 +10,9 @@ import { CouchService } from '@shared/database/couchdb.service';
 import { StateService } from '@shared/state.service';
 import { UserService } from '@shared/auth/user.service';
 import { ageFromUser, dedupeShelfReduce, normalizeMarkdownWhitespace, toProperCase } from '@shared/utils';
-import { CsvService } from '@shared/export/csv.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
+import { DialogFormValueMap } from '@shared/dialogs/dialogs-form.service';
 import { AiChatService } from '@shared/ai/ai-chat.service';
 import { surveyAnalysisPrompt } from '@shared/ai/ai-prompts.constants';
 import { loadChart, createChartCanvas, renderNoDataPlaceholder, chartColors } from '@shared/charts/chart.utils';
@@ -24,6 +25,12 @@ import { attemptPasses, questionMarks } from '../courses/courses.utils';
 import { ManagerService } from '../manager-dashboard/manager.service';
 import { attachNamesToPlanets, codeToPlanetName, fullLabel } from '../manager-dashboard/reports/reports.utils';
 import { environment } from '../../environments/environment';
+
+export interface SurveyPdfOptions extends DialogFormValueMap {
+  includeCharts: boolean;
+  includeResponses: boolean;
+  includeAnalysis: boolean;
+}
 
 export const submissionTeamId = (submission): string | null => submission.team?._id ?? submission.parent?.teamId ?? null;
 
@@ -48,7 +55,6 @@ export class SubmissionsService {
     private stateService: StateService,
     private courseService: CoursesService,
     private userService: UserService,
-    private csvService: CsvService,
     private planetMessageService: PlanetMessageService,
     private dialogsLoadingService: DialogsLoadingService,
     private managerService: ManagerService,
@@ -299,18 +305,6 @@ export class SubmissionsService {
     );
   }
 
-  getSubmissionsExport(exam, type: 'exam' | 'survey') {
-    return forkJoin([
-      this.getSubmissionsIncludingDerived(exam._id, type, 'complete'),
-      this.couchService.currentTime(),
-      of(exam.questions.map(question => question.body))
-    ]);
-  }
-
-  private localizedSubmissionType(type: 'exam' | 'survey') {
-    return type === 'exam' ? $localize`Exam` : $localize`Survey`;
-  }
-
   private notAvailable() {
     return $localize`N/A`;
   }
@@ -328,73 +322,54 @@ export class SubmissionsService {
     }
   }
 
-  private filterSurveySubmissionsByTeam(submissions: any[], teamId?: string) {
-    return teamId ? submissions.filter(submission => submissionTeamId(submission) === teamId) : submissions;
+  // A response may carry only parent.teamId; the page has already looked up that team's name
+  private groupName(submission, teamNames: Map<string, string>) {
+    return submission.team?.name || teamNames.get(submissionTeamId(submission)) || '';
   }
 
-  exportSubmissionsCsv(exam, type: 'exam' | 'survey', team?: string) {
-    return this.getSubmissionsExport(exam, type).pipe(
-      map(([ submissions, time, questionTexts ]: [any[], number, string[]]) => {
-        const normalizedSubmissions = submissions.map(sub => ({
-          ...sub,
-          parent: {
-            ...sub.parent,
-            questions: Array.isArray(sub.parent.questions) ? sub.parent.questions : exam.questions
-          }
-        }));
-        const filteredSubmissions = this.filterSurveySubmissionsByTeam(normalizedSubmissions, team);
-        const submissionsWithTeamInfo = filteredSubmissions.map(submission => ({
-          ...submission,
-          teamInfo: submission.team ? { name: submission.team.name, type: submission.team.type } : null
-        }));
-        return [submissionsWithTeamInfo, time, questionTexts] as [any[], number, string[]];
-      }),
-      tap(([ updatedSubmissions, time, questionTexts ]: [any[], number, string[]]) => {
-        const title = `${this.localizedSubmissionType(type)} - ${exam.name} (${updatedSubmissions.length})`;
-        const data = updatedSubmissions.map(submission => {
-          const answerIndexes = this.answerIndexes(questionTexts, submission);
-          return {
-            [$localize`Gender`]: getGenderLabel(submission.user.gender),
-            [$localize`Age (years)`]: ageFromUser(time, submission.user) ?? this.notAvailable(),
-            [$localize`Planet`]: submission.source,
-            [$localize`Source`]: appSourceLabel(submission),
-            [$localize`Date`]: fullLabel(submission.lastUpdateTime, this.localeId),
-            [$localize`Group`]: submission.teamInfo?.name || this.notAvailable(),
-            [$localize`Group Type`]: this.localizedGroupType(submission.teamInfo?.type) || this.notAvailable(),
-            ...questionTexts.reduce((answerObj, text, index) => ({
-              ...answerObj,
-              [`${$localize`Question`} ${index + 1}: ${this.markdownRenderer.toPlainText(text)}`]:
-                this.getAnswerText(submission.answers, index, answerIndexes)
-            }), {})
-          };
-        });
-        this.csvService.exportCSV({ data, title });
-      })
-    );
+  surveyTable(survey, submissions: any[], teamNames: Map<string, string>): { columns: string[], rows: Array<Record<string, any>> } {
+    const columns = [
+      $localize`Submitted by`,
+      $localize`Submitted by: gender`,
+      $localize`Submitted by: age`,
+      $localize`Planet`,
+      $localize`Source`,
+      $localize`Date`,
+      $localize`Group`,
+      $localize`Group Type`,
+      // One line, number only: spreadsheets wrap multi-line headers, and not every survey is in English
+      ...survey.questions.map((question, index) =>
+        `${index + 1}: ${this.markdownRenderer.toPlainText(question.body).replace(/\s+/g, ' ')}`
+      )
+    ];
+    const rows = submissions.map(submission => {
+      const values = [
+        this.submissionName(submission.user),
+        getGenderLabel(submission.user.gender),
+        ageFromUser(submission.lastUpdateTime, submission.user) ?? this.notAvailable(),
+        submission.source,
+        appSourceLabel(submission),
+        // Sorts as text in the table and reads as a date in a spreadsheet
+        formatLocaleDate(submission.lastUpdateTime, 'yyyy-MM-dd HH:mm', this.localeId),
+        this.groupName(submission, teamNames) || this.notAvailable(),
+        this.localizedGroupType(submission.team?.type) || this.notAvailable(),
+        ...survey.questions.map((_, index) => this.markdownRenderer.toPlainText(this.getAnswerText(submission.answers, index)))
+      ];
+      return Object.fromEntries(columns.map((column, index) => [ column, values[index] ]));
+    });
+    return { columns, rows };
   }
 
-  answerIndexes(questionTexts: string[], submission: any) {
-    if (!submission || !submission.parent || !Array.isArray(submission.parent.questions) || !questionTexts) {
-      return questionTexts.map(() => -1);
-    }
-    return questionTexts.map(text => submission.parent.questions.findIndex(question => question.body === text));
-  }
-
-  getAnswerText(answers: any[], index, answerIndexes: number[]) {
-    const answer = answerIndexes[index] > -1 && answers[index] ? answers[index].value : undefined;
+  getAnswerText(answers: any[], index: number) {
+    const answer = answers[index]?.value;
     return answer && (
       Array.isArray(answer) ? answer.reduce((ans, v) => ans + v.text + ',', '').slice(0, -1) : answer.text || answer
     );
   }
 
-  getPDFAnswerText(submission: any, index, answerIndexes: number[]) {
-    const answerText = this.getAnswerText(submission.answers, index, answerIndexes);
-    if (!submission.parent || !Array.isArray(submission.parent.questions) || !submission.parent.questions[index]) {
-      return answerText;
-    }
-    return submission.parent.questions[index] && submission.parent.questions[index].type !== 'textarea' ?
-      '<pre>'.concat(answerText, '</pre>') :
-      answerText;
+  getPDFAnswerText(survey, submission, index: number) {
+    const answerText = this.getAnswerText(submission.answers, index) ?? '';
+    return survey.questions[index].type !== 'textarea' ? `<pre>${answerText}</pre>` : answerText;
   }
 
   // Page breaks go on content, not on empty spacer nodes: a spacer that doesn't fit on a full page leaves an empty page
@@ -486,141 +461,88 @@ export class SubmissionsService {
     });
   }
 
-  buildInitialSubmissionPDF(exam, updatedSubmissions, questionTexts, exportOptions) {
-    const submissionHtml = this.preparePDF(exam, updatedSubmissions, questionTexts, exportOptions);
-    return [
-      { text: exam.name, style: 'title', margin: [ 0, 10, 0, 10 ] },
-      { markdown: exam.description || '' },
-      { text: '\n' },
-      { text: $localize`Number of Submissions: ${updatedSubmissions.length}`, alignment: 'center' },
-      ...submissionHtml.map(html => ({ html, pageBreak: 'before' }))
-    ];
-  }
-
-  async exportSubmissionsPdf(
-    exam,
-    type: 'exam' | 'survey',
-    exportOptions: { includeQuestions, includeAnswers, includeCharts, includeAnalysis },
-    team?: string
+  async exportSurveyPdf(
+    survey, submissions: any[], { includeCharts, includeResponses, includeAnalysis }: SurveyPdfOptions, filterLabel: string,
+    teamNames: Map<string, string>
   ) {
-    forkJoin([
-      this.getSubmissionsExport(exam, type),
-      this.managerService.getChildPlanets(true)
-    ])
-      .pipe(
-        catchError((error) => {
-          this.dialogsLoadingService.stop();
-          this.planetMessageService.showAlert($localize`Error exporting PDF: ${error.message}`);
-          return EMPTY;
-        }),
-        map(([ submissionsTuple, planets ]: [ [ any[], number, string[] ], any[] ]) => {
-          const [ submissions, time, questionTexts ] = submissionsTuple;
-          const normalizedSubmissions = submissions.map(sub => ({
-            ...sub,
-            parent: {
-              ...sub.parent,
-              questions: Array.isArray(sub.parent.questions) ? sub.parent.questions : exam.questions
-            }
-          }));
-          const filteredSubmissions = this.filterSurveySubmissionsByTeam(normalizedSubmissions, team);
-          if (!filteredSubmissions.length) {
-            this.dialogsLoadingService.stop();
-            this.planetMessageService.showMessage($localize`There is no survey response`);
-            return null;
+    try {
+      const docContent: any[] = [
+        { text: survey.name, style: 'title', margin: [ 0, 10, 0, 10 ] },
+        { markdown: survey.description || '' },
+        { text: '\n' },
+        { text: $localize`Number of Submissions: ${submissions.length}`, alignment: 'center' },
+        ...(filterLabel ? [ { text: $localize`Filtered by: ${filterLabel}`, alignment: 'center' } ] : [])
+      ];
+      if (includeCharts) {
+        await this.buildChartSection(survey, submissions, docContent);
+      }
+      if (includeAnalysis) {
+        await this.buildAnalysisSection(survey, submissions, docContent);
+      }
+      if (includeResponses) {
+        const planets = attachNamesToPlanets(await firstValueFrom(this.managerService.getChildPlanets(true)));
+        docContent.push(...submissions.map((submission, index) => ({
+          html: this.responseHtml(survey, submission, index, planets, teamNames),
+          pageBreak: 'before'
+        })));
+      }
+      await this.pdfService.download({
+        content: docContent,
+        styles: {
+          title: {
+            fontSize: 24,
+            bold: true,
+            alignment: 'center',
+          },
+          header: {
+            fontSize: 20,
+            bold: true
+          },
+          chartTitle: {
+            fontSize: 12,
+            bold: true,
+            alignment: 'center'
           }
-          const planetsWithName = attachNamesToPlanets(planets);
-          const submissionsWithPlanetName = filteredSubmissions.map(submission => ({
-            ...submission,
-            planetName: codeToPlanetName(submission.source, this.stateService.configuration, planetsWithName),
-            teamInfo: submission.team ? { name: submission.team.name, type: submission.team.type } : null
-          }));
-          return [submissionsWithPlanetName, time, questionTexts] as [any[], number, string[]];
-        })
-      ).subscribe(async tuple => {
-        if (!tuple) {
-          return;
         }
-        try {
-          const [ updatedSubmissions, time, questionTexts ] = tuple as [any[], number, string[]];
-          const docContent = this.buildInitialSubmissionPDF(exam, updatedSubmissions, questionTexts, exportOptions);
-          if (exportOptions.includeCharts) {
-            await this.buildChartSection(exam, updatedSubmissions, docContent);
-          }
-          if (exportOptions.includeAnalysis) {
-            await this.buildAnalysisSection(exam, updatedSubmissions, docContent);
-          }
-          await this.pdfService.download({
-            content: docContent,
-            styles: {
-              title: {
-                fontSize: 24,
-                bold: true,
-                alignment: 'center',
-              },
-              header: {
-                fontSize: 20,
-                bold: true
-              },
-              chartTitle: {
-                fontSize: 12,
-                bold: true,
-                alignment: 'center'
-              }
-            }
-          }, `${this.localizedSubmissionType(type)} - ${exam.name}.pdf`);
-        } catch {
-          this.planetMessageService.showAlert($localize`Error exporting PDF`);
-        } finally {
-          this.dialogsLoadingService.stop();
-        }
-      });
-  }
-
-  preparePDF(exam, submissions, questionTexts, { includeQuestions, includeAnswers }) {
-    return (includeAnswers ? submissions : [ { parent: exam } ]).map((submission, index) => {
-      const answerIndexes = this.answerIndexes(questionTexts, submission);
-      return this.surveyHeader(includeAnswers, exam, index, submission) +
-        questionTexts.map(this.questionOutput(submission, answerIndexes, includeQuestions, includeAnswers)).join('  \n');
-    });
-  }
-
-  surveyHeader(responseHeader: boolean, exam, index: number, submission): string {
-    if (responseHeader) {
-      const shortDate = fullLabel(submission.lastUpdateTime, this.localeId);
-      const userAge = ageFromUser(submission.lastUpdateTime, submission.user);
-      const userGender = getGenderLabel(submission.user.gender, { fallback: '' });
-      const communityOrNation = submission.planetName;
-      const planetSource = appSourceLabel(submission);
-      const teamType = this.localizedGroupType(submission.teamInfo?.type);
-      const teamName = submission.teamInfo?.name || '';
-      const teamInfo = teamType && teamName ? `<strong>${teamType}</strong>: ${teamName}` : '';
-      return [
-        `<h3>${$localize`Submission`} ${index + 1}</h3>`,
-        '<ul>',
-        `<li><strong>Planet ${communityOrNation}</strong></li>`,
-        `<li><strong>${$localize`Source:`}</strong> ${planetSource}</li>`,
-        `<li><strong>${$localize`Date:`}</strong> ${shortDate}</li>`,
-        teamInfo ? `<li>${teamInfo}</li>` : '',
-        userGender ? `<li><strong>${$localize`Gender:`}</strong> ${userGender}</li>` : '',
-        userAge !== null ? `<li><strong>${$localize`Age:`}</strong> ${userAge}</li>` : '',
-        '</ul>',
-        '<hr>'
-      ].filter(Boolean).join('\n');
-    } else {
-      return `<h3>${exam.name} ${$localize`Questions`}</h3>`;
+      }, `${$localize`Survey`} - ${survey.name}.pdf`);
+    } catch {
+      this.planetMessageService.showAlert($localize`Error exporting PDF`);
+    } finally {
+      this.dialogsLoadingService.stop();
     }
   }
 
-  questionOutput(submission, answerIndexes, includeQuestions, includeAnswers) {
-    const exportText = (text, index, label: 'Question' | 'Response') => {
-      const alignment = label === 'Response' ? 'right' : 'left';
-      const localizedLabel = label === 'Question' ? $localize`Question` : $localize`Response`;
-      const renderedText = this.markdownRenderer.render(normalizeMarkdownWhitespace(text), this.imageHost);
-      return `<div class="markdown-align-${alignment}"><div><strong>${localizedLabel} ${index + 1}:</strong></div>${renderedText}</div>`;
-    };
-    return (question, questionIndex) =>
-      (includeQuestions ? exportText(question, questionIndex, 'Question') : '') +
-      (includeAnswers ? exportText(this.getPDFAnswerText(submission, questionIndex, answerIndexes), questionIndex, 'Response') : '');
+  responseHtml(survey, submission, index: number, planets: any[], teamNames: Map<string, string>) {
+    return this.responseHeader(submission, index, planets, teamNames) +
+      survey.questions.map((question, questionIndex) =>
+        this.responseText(question.body, 'left', `<div><strong>${questionIndex + 1}:</strong></div>`) +
+        this.responseText(this.getPDFAnswerText(survey, submission, questionIndex), 'right')
+      ).join('  \n');
+  }
+
+  private responseHeader(submission, index: number, planets: any[], teamNames: Map<string, string>): string {
+    const submitter = [
+      getGenderLabel(submission.user.gender, { fallback: '' }),
+      ageFromUser(submission.lastUpdateTime, submission.user)
+    ].filter(detail => detail !== '' && detail !== null).join(', ');
+    const teamName = this.groupName(submission, teamNames);
+    const teamInfo = teamName ? `<strong>${this.localizedGroupType(submission.team?.type) || $localize`Group`}</strong>: ${teamName}` : '';
+    return [
+      `<h3>${$localize`Submission`} ${index + 1}</h3>`,
+      '<ul>',
+      `<li><strong>${$localize`Planet:`}</strong> ${codeToPlanetName(submission.source, this.stateService.configuration, planets)}</li>`,
+      `<li><strong>${$localize`Source:`}</strong> ${appSourceLabel(submission)}</li>`,
+      `<li><strong>${$localize`Date:`}</strong> ${fullLabel(submission.lastUpdateTime, this.localeId)}</li>`,
+      teamInfo ? `<li>${teamInfo}</li>` : '',
+      `<li><strong>${$localize`Submitted by:`}</strong> ${this.submissionName(submission.user)}${submitter ? ` (${submitter})` : ''}</li>`,
+      '</ul>',
+      '<hr>'
+    ].filter(Boolean).join('\n');
+  }
+
+  private responseText(text, alignment: 'left' | 'right', heading = '') {
+    const renderedText = this.markdownRenderer.render(normalizeMarkdownWhitespace(text), this.imageHost);
+    return `<div class="markdown-align-${alignment}">${heading}${renderedText}</div>`;
   }
 
   async generateChartImage(data: any): Promise<string> {

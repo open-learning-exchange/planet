@@ -16,6 +16,10 @@ describe('SubmissionsComponent', () => {
     { configuration: {} } as any,
     { start: vi.fn() } as any,
     {} as any,
+    {} as any,
+    {} as any,
+    {} as any,
+    {} as any,
     {} as any
   );
 
@@ -74,6 +78,10 @@ describe('SubmissionsComponent', () => {
     { configuration: {} } as any,
     { start: vi.fn() } as any,
     { get: () => new Subject(), findAll: () => new Subject() } as any,
+    {} as any,
+    {} as any,
+    {} as any,
+    {} as any,
     {} as any
   );
 
@@ -133,6 +141,10 @@ describe('SubmissionsComponent', () => {
       { configuration: {} } as any,
       { start: vi.fn(), stop: vi.fn() } as any,
       { get: () => new Subject(), findAll } as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
       {} as any
     );
     component.ngOnInit();
