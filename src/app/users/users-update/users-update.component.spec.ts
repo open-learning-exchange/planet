@@ -74,6 +74,14 @@ describe('UserUpdateProfileComponent', () => {
     expect(component.currentProfileImg).toMatch(/\/_users\/org\.couchdb\.user%3Atestuser\/img\?v=md5-current$/);
   });
 
+  it('leaves the form empty for a member who no longer exists', () => {
+    component.user = { name: '', roles: [] };
+    userServiceMock.findUserDoc.mockReturnValueOnce(of(undefined));
+
+    expect(() => component.ngOnInit()).not.toThrow();
+    expect(component.user).toEqual({ name: '', roles: [] });
+  });
+
   it('always writes profile images under the stable img attachment key', () => {
     expect(component.createAttachmentObj('data:image/webp;base64,avatar-data')).toEqual({
       _attachments: { img: { content_type: 'image/webp', data: 'avatar-data' } }

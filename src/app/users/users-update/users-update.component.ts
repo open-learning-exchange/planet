@@ -144,6 +144,9 @@ export class UsersUpdateComponent implements OnInit, CanComponentDeactivate {
     this.urlName = this.route.snapshot.paramMap.get('name') || '';
     this.userService.findUserDoc(this.urlName)
       .subscribe((data: UserDocument) => {
+        if (!data) {
+          return;
+        }
         this.user = data;
         if (this.user.gender || this.user.name !== this.userService.get().name) {
           this.redirectUrl = '../../profile/' + this.user.name;
