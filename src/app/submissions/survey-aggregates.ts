@@ -1,0 +1,150 @@
+// Every survey figure comes from here, so the charts, the PDF and the AI analysis agree.
+// Answers are read at the position of the survey's own questions, team copies included.
+
+export interface Count {
+  label: string;
+  count: number;
+}
+
+interface QuestionAggregateBase {
+  index: number;
+  answered: number;
+  counts: Count[];
+}
+
+export interface ChoiceAggregate extends QuestionAggregateBase {
+  type: 'select' | 'selectMultiple';
+  selections: number;
+}
+
+export interface RatingAggregate extends QuestionAggregateBase {
+  type: 'ratingScale';
+  mean: number | null;
+}
+
+export interface TextAggregate extends QuestionAggregateBase {
+  type: 'input' | 'textarea';
+}
+
+export type QuestionAggregate = ChoiceAggregate | RatingAggregate | TextAggregate;
+
+export interface ScorecardRun {
+  scaleMax: number;
+  questions: number[];
+}
+
+export interface SurveyAggregates {
+  respondents: number;
+  questions: QuestionAggregate[];
+  scorecards: ScorecardRun[];
+}
+
+export const isChartable = (aggregate: QuestionAggregate): aggregate is ChoiceAggregate | RatingAggregate =>
+  aggregate.type !== 'input' && aggregate.type !== 'textarea';
+
+const oneDecimal = (value: number) => parseFloat(value.toFixed(1));
+
+export const percent = (count: number, total: number) => total > 0 ? oneDecimal((count / total) * 100) : 0;
+
+const scaleMaxOf = question => question.scaleMax ?? 9;
+
+const sumOf = (counts: Count[]) => counts.reduce((total, { count }) => total + count, 0);
+
+const choicePicker = (question): (answer) => string[] => {
+  const other = $localize`Other`;
+  const texts = new Set<string>(question.choices.map(choice => choice.text));
+  const textById = new Map<string, string>(question.choices.filter(choice => choice.id).map(choice => [ choice.id, choice.text ]));
+  const label = selection => {
+    // myPlanet saves a single choice's Other answer as the typed text alone
+    const isMyPlanetOther = question.hasOtherOption && typeof selection === 'string' && !texts.has(selection);
+    const isOther = isMyPlanetOther || selection.isOther || selection.id === 'other';
+    // myPlanet Lite saves a translated label with the original choice id
+    return isOther ? other : textById.get(selection.id) ?? selection.text ?? selection;
+  };
+  return answer => {
+    const value = answer?.value;
+    const selections = question.type === 'selectMultiple' ? value ?? [] : value ? [ value ] : [];
+    return [ ...new Set<string>(selections.map(label)) ];
+  };
+};
+
+const choiceAggregate = (question, index: number, submissions: any[]): ChoiceAggregate => {
+  const pick = choicePicker(question);
+  const counts = new Map<string, number>(question.choices.map(choice => [ choice.text, 0 ]));
+  if (question.hasOtherOption) {
+    counts.set($localize`Other`, 0);
+  }
+  let answered = 0;
+  submissions.forEach(submission => {
+    const picked = pick(submission.answers[index]);
+    picked.filter(label => counts.has(label)).forEach(label => counts.set(label, counts.get(label) + 1));
+    if (picked.length) {
+      answered++;
+    }
+  });
+  const choiceCounts = [ ...counts ].map(([ label, count ]) => ({ label, count }));
+  return { index, type: question.type, answered, selections: sumOf(choiceCounts), counts: choiceCounts };
+};
+
+const ratingAggregate = (question, index: number, submissions: any[]): RatingAggregate => {
+  const counts = Array.from({ length: scaleMaxOf(question) }, (_, point) => ({ label: `${point + 1}`, count: 0 }));
+  let answered = 0;
+  let sum = 0;
+  submissions.forEach(submission => {
+    const value = submission.answers[index]?.value?.toString();
+    const point = counts.find(({ label }) => label === value);
+    if (point) {
+      point.count++;
+      answered++;
+      sum += Number(point.label);
+    }
+  });
+  return { index, type: 'ratingScale', answered, mean: answered ? oneDecimal(sum / answered) : null, counts };
+};
+
+const textAggregate = (question, index: number, submissions: any[]): TextAggregate => {
+  const counts = new Map<string, number>();
+  submissions.forEach(submission => {
+    const text = `${submission.answers[index]?.value ?? ''}`.trim();
+    if (text) {
+      counts.set(text, (counts.get(text) ?? 0) + 1);
+    }
+  });
+  const textCounts = [ ...counts ].map(([ label, count ]) => ({ label, count })).sort((a, b) => b.count - a.count);
+  return { index, type: question.type, answered: sumOf(textCounts), counts: textCounts };
+};
+
+const aggregateQuestion = (question, index: number, submissions: any[]): QuestionAggregate => {
+  switch (question.type) {
+    case 'select':
+    case 'selectMultiple':
+      return choiceAggregate(question, index, submissions);
+    case 'ratingScale':
+      return ratingAggregate(question, index, submissions);
+    default:
+      return textAggregate(question, index, submissions);
+  }
+};
+
+// A scorecard is two or more rating questions in a row on the same scale
+const scorecardRuns = (questions: any[]): ScorecardRun[] => {
+  const runs: ScorecardRun[] = [];
+  questions.forEach((question, index) => {
+    if (question.type !== 'ratingScale') {
+      return;
+    }
+    const last = runs.at(-1);
+    if (last?.scaleMax === scaleMaxOf(question) && last.questions.at(-1) === index - 1) {
+      last.questions.push(index);
+    } else {
+      runs.push({ scaleMax: scaleMaxOf(question), questions: [ index ] });
+    }
+  });
+  return runs.filter(run => run.questions.length > 1);
+};
+
+export const aggregateSurvey = (questions: any[], submissions: any[]): SurveyAggregates => ({
+  respondents: submissions.length,
+  questions: questions.map((question, index) => aggregateQuestion(question, index, submissions)),
+  scorecards: scorecardRuns(questions)
+});
