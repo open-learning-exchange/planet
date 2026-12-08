@@ -175,7 +175,7 @@ describe('SurveysComponent', () => {
   it('explains question-dependent actions when a survey has no questions', () => {
     const survey = { _id: 'survey-1', questions: [], taken: 1 };
 
-    for (const action of [ 'send', 'record', 'public', 'submissions' ] as const) {
+    for (const action of [ 'send', 'record', 'public' ] as const) {
       expect(component.getActionTooltip(survey, action)).toBe('Survey has no questions');
     }
   });

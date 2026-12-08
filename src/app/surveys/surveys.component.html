@@ -139,14 +139,14 @@
                 </button>
               </div>
             }
-            @if (!teamId) {
-              <div [matTooltip]="getActionTooltip(element, 'submissions')">
-                <button mat-raised-button color="primary" (click)="viewSurveySubmissions(element)" [disabled]="!element.questions?.length || !element.taken">
-                  <mat-icon>insert_drive_file</mat-icon>
-                  <label i18n> Submissions</label>
-                </button>
-              </div>
-            }
+          }
+          @if (!teamId && currentFilter.viewMode !== 'adopt') {
+            <div [matTooltip]="getActionTooltip(element, 'submissions')">
+              <button mat-raised-button color="primary" (click)="viewSurveySubmissions(element)" [disabled]="!element.taken">
+                <mat-icon>insert_drive_file</mat-icon>
+                <label i18n> Submissions</label>
+              </button>
+            </div>
           }
           @if (routeTeamId && currentFilter.viewMode === 'adopt') {
             <div [matTooltip]="getActionTooltip(element, 'adopt')">

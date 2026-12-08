@@ -44,7 +44,7 @@ import { ExamsService } from '../exams/exams.service';
 type SurveyAction = 'select' | 'edit' | 'send' | 'record' | 'archive' | 'submissions' | 'public' | 'revoke' | 'adopt';
 
 const archiveBlockedActions: SurveyAction[] = [ 'edit', 'send', 'record', 'public', 'revoke' ];
-const questionBlockedActions: SurveyAction[] = [ 'send', 'record', 'public', 'submissions' ];
+const questionBlockedActions: SurveyAction[] = [ 'send', 'record', 'public' ];
 
 @Component({
   selector: 'planet-surveys',

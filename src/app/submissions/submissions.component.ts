@@ -6,7 +6,7 @@ import {
   MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, MatNoDataRow
 } from '@angular/material/table';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
-import { take, takeUntil } from 'rxjs/operators';
+import { catchError, map, take, takeUntil } from 'rxjs/operators';
 import { Subject, Subscription, zip } from 'rxjs';
 import { NgClass, DatePipe, KeyValuePipe } from '@angular/common';
 import { MatToolbar } from '@angular/material/toolbar';
@@ -249,8 +249,13 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
     }
   }
 
+  // A survey sent by the parent planet has no exams doc here, only the copy each of its responses carries
   private loadSurvey() {
-    this.surveyRequest = this.couchService.get(`exams/${this.surveyId}`).subscribe(
+    this.surveyRequest = this.couchService.get(`exams/${this.surveyId}`).pipe(
+      catchError(() => this.couchService.post('submissions/_find', findDocuments({ 'parent._id': this.surveyId }, [ 'parent' ], 0, 1)).pipe(
+        map(({ docs: [ submission ] }) => submission.parent)
+      ))
+    ).subscribe(
       survey => this.survey = survey,
       () => {
         this.surveyRequest = undefined;
