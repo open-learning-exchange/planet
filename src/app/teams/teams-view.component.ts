@@ -180,7 +180,7 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
 
   ngAfterViewChecked() {
     const activeTab: MatTab = this.getActiveTab(this.initTab);
-    if (activeTab && activeTab.position !== 0) {
+    if (activeTab) {
       setTimeout(() => {
         this.tabSelectedIndex = this.tabSelectedIndex + activeTab.position;
         this.initTab = '';

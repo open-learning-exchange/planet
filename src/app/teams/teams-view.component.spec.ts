@@ -105,7 +105,7 @@ describe('TeamsViewComponent task projections', () => {
     expect((addMembers.mock.calls[0] as any[])[2].map(doc => doc._id)).toEqual([ 'r1', 'r2' ]);
   });
 
-  it('opens a linked tab once, so a later tab click stays put', () => {
+  it('opens a linked tab once, even if already on it, so a later tab click stays put', () => {
     vi.useFakeTimers();
     const component: any = Object.create(TeamsViewComponent.prototype);
     component.applicantTab = { position: 2 };
@@ -120,6 +120,12 @@ describe('TeamsViewComponent task projections', () => {
     component.ngAfterViewChecked();
     vi.runAllTimers();
     expect(component.tabSelectedIndex).toBe(0);
+
+    component.applicantTab = { position: 0 };
+    component.initTab = 'applicantTab';
+    component.ngAfterViewChecked();
+    vi.runAllTimers();
+    expect(component.initTab).toBe('');
     vi.useRealTimers();
   });
 
