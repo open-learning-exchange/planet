@@ -1,0 +1,22 @@
+<div class="question-list-header">
+  <span i18n>Questions</span>
+  @if (grading) {
+    <span class="question-list-count" i18n>{{ answeredCount }} of {{ questions.length }} graded</span>
+  } @else {
+    <span class="question-list-count" i18n>{{ answeredCount }} of {{ questions.length }} answered</span>
+  }
+</div>
+<nav i18n-aria-label aria-label="Questions">
+  @for (question of questions; track $index) {
+    <button type="button" class="question-list-item" [class.current]="$index === current" [disabled]="$index > lastPickable"
+      [attr.aria-current]="$index === current ? 'step' : null" (click)="selected.emit($index)">
+      <span class="question-list-number">{{ $index + 1 }}</span>
+      <span class="question-list-label">{{ label(question) }}</span>
+      @if (answered[$index]) {
+        <mat-icon class="question-list-answered" aria-hidden="false" i18n-aria-label aria-label="Done">check</mat-icon>
+      } @else if (current === -1) {
+        <span class="question-list-empty" i18n>No answer</span>
+      }
+    </button>
+  }
+</nav>

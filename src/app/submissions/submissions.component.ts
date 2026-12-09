@@ -439,8 +439,17 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
       this.router.navigate([
         './exam',
         { submissionId: submission._id, questionNum: 1, status: submission.status, mode: this.surveyMode(this.mode, submission) }
-      ], { relativeTo: this.route, queryParamsHandling: 'preserve' });
+      ], {
+        relativeTo: this.route, queryParamsHandling: 'preserve',
+        state: this.isSurveyResultsRoute ? { responseIds: this.shownResponses().map((row: any) => row._id) } : undefined
+      });
     }
+  }
+
+  // filteredData is in load order, so a response's next and previous follow the table's sort only once it is applied
+  private shownResponses() {
+    const rows = this.submissions.filteredData.slice();
+    return this.submissions.sort ? this.submissions.sortData(rows, this.submissions.sort) : rows;
   }
 
   surveyMode(listMode, submission) {

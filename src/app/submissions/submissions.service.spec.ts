@@ -78,6 +78,15 @@ describe('SubmissionsService survey exports', () => {
     expect(couchService.post).not.toHaveBeenCalled();
   });
 
+  it('moves to the next question in order, and past the last one back to the first still missing', () => {
+    const submission = { answers: [ undefined, { passed: true }, { passed: true } ], parent: { questions: [ {}, {}, {}, {} ] } };
+
+    expect(service.nextQuestion(submission, 0, 'passed')).toBe(1);
+    expect(service.nextQuestion(submission, 3, 'passed')).toBe(0);
+    const answered = { ...submission, answers: [ 1, 2, 3, 4 ].map(() => ({ passed: true })) };
+    expect(service.nextQuestion(answered, 1, 'passed', false)).toBe(2);
+  });
+
   describe('opening a test', () => {
     const testCopy = (_rev: string, marks: (number | string)[] = [ 10 ], passingPercentage: number | string = 80) =>
       ({ _rev, questions: marks.map(m => ({ marks: m })), passingPercentage });

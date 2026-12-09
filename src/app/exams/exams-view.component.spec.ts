@@ -39,7 +39,8 @@ describe('ExamsViewComponent', () => {
       dialogsLoadingService,
       new FormBuilder(),
       location,
-      {} as any
+      {} as any,
+      { isMobile: () => false } as any
     );
   };
 
@@ -179,6 +180,77 @@ describe('ExamsViewComponent', () => {
       expect.objectContaining({ questionNum: 2, submissionId: 'response-1', status: 'pending' })
     ], { relativeTo: route, queryParamsHandling: 'preserve' });
     expect(location.replaceState.mock.invocationCallOrder[0]).toBeLessThan(router.navigate.mock.invocationCallOrder[0]);
+  });
+
+  it('moves to the question picked from the list', () => {
+    component = createComponent({ submissionId: 'response-1', status: 'pending', mode: 'take', questionNum: '2' });
+    component.questionNum = 2;
+
+    component.selectQuestion(4);
+
+    expect(router.navigate).toHaveBeenCalledWith([ expect.objectContaining({ questionNum: 5 }) ], expect.anything());
+  });
+
+  it('saves a changed answer before moving to the question picked from the list', () => {
+    component = createComponent({ submissionId: 'response-1', status: 'pending', mode: 'take', questionNum: '2' });
+    submissionsService.submitAnswer = vi.fn().mockReturnValue(of({}));
+    submissionsService.submission = { status: 'pending' };
+    component.questionNum = 2;
+    component.maxQuestions = 5;
+    component.question = { body: 'Q2', type: 'input', correctChoice: [], marks: 1, choices: [] };
+    component.answer.setValue('Six people');
+
+    component.selectQuestion(4);
+
+    expect(submissionsService.submitAnswer).toHaveBeenCalledWith('Six people', undefined, 1, false);
+    expect(submissionsService.submitAnswer.mock.invocationCallOrder[0]).toBeLessThan(router.navigate.mock.invocationCallOrder[0]);
+  });
+
+  it('saves a first multiple choice answer before moving, and never lets taking jump past the first unanswered question', () => {
+    component = createComponent({ submissionId: 'response-1', status: 'pending', mode: 'take', questionNum: '2' });
+    submissionsService.submitAnswer = vi.fn().mockReturnValue(of({}));
+    submissionsService.submission = { status: 'pending' };
+    component.questionNum = 2;
+    component.maxQuestions = 5;
+    component.unansweredQuestions = [ 2, 3, 4, 5 ];
+    component.question = { body: 'Q2', type: 'selectMultiple', correctChoice: [], marks: 1, choices: [ { id: 'a', text: 'A' } ] };
+    component.answer.setValue([ { id: 'a', text: 'A' } ]);
+
+    expect(component.lastPickable).toBe(1);
+    component.selectQuestion(0);
+
+    expect(submissionsService.submitAnswer).toHaveBeenCalledWith([ { id: 'a', text: 'A' } ], undefined, 1, false);
+  });
+
+  it('saves a changed grade before moving to the question picked from the list', () => {
+    component = createComponent({ submissionId: 'test-1', status: 'requires grading', mode: 'grade', questionNum: '1' });
+    submissionsService.submitGrade = vi.fn().mockReturnValue(of({ nextQuestion: 1 }));
+    submissionsService.submission = { status: 'requires grading' };
+    component.mode = 'grade';
+    component.questionNum = 1;
+    component.maxQuestions = 3;
+    component.currentSubmission = { answers: [ { value: 'Six' } ] };
+    component.grade = 1;
+    component.comment = 'Right';
+
+    component.selectQuestion(2);
+
+    expect(submissionsService.submitGrade).toHaveBeenCalledWith(1, 0, 'Right');
+    expect(router.navigate).toHaveBeenCalledWith([ expect.objectContaining({ questionNum: 3 }) ], expect.anything());
+  });
+
+  it('opens the next response in the order handed over from the results and passes that order on', () => {
+    component = createComponent({ submissionId: 'b', status: 'complete', mode: 'view', questionNum: '1' });
+    router.navigate.mockResolvedValue(true);
+    component.responseIds = [ 'a', 'b', 'c' ];
+    component.submissionId = 'b';
+
+    component.openResponse(1);
+
+    expect(router.navigate).toHaveBeenCalledWith(
+      [ expect.objectContaining({ submissionId: 'c' }) ],
+      expect.objectContaining({ state: { responseIds: [ 'a', 'b', 'c' ] } })
+    );
   });
 
   it('returns to the survey results with their filter query', () => {

@@ -1,0 +1,20 @@
+// Lets the page's gradient show around the content, as it does without the drawer
+mat-drawer-container {
+  background: transparent;
+}
+
+// The drawer content scrolls, so the question card or response below it stretches to fill it
+mat-drawer-content {
+  display: flex;
+  flex-direction: column;
+
+  > .space-container {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+
+    > .view-container {
+      flex: 1 0 auto;
+    }
+  }
+}
