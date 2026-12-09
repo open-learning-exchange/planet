@@ -239,6 +239,21 @@ describe('ExamsViewComponent', () => {
     expect(router.navigate).toHaveBeenCalledWith([ expect.objectContaining({ questionNum: 3 }) ], expect.anything());
   });
 
+  it('stays in grading when a changed grade on a complete submission is saved from a pick', () => {
+    component = createComponent({ submissionId: 'test-1', status: 'complete', mode: 'grade', questionNum: '1' });
+    submissionsService.submitGrade = vi.fn().mockReturnValue(of({ nextQuestion: -1 }));
+    submissionsService.submission = { status: 'complete' };
+    component.mode = 'grade';
+    component.questionNum = 1;
+    component.maxQuestions = 3;
+    component.currentSubmission = { answers: [ { value: 'Six', grade: 0 } ] };
+    component.grade = 1;
+
+    component.selectQuestion(2);
+
+    expect(router.navigate).toHaveBeenCalledWith([ expect.objectContaining({ questionNum: 3 }) ], expect.anything());
+  });
+
   it('opens the next response in the order handed over from the results and passes that order on', () => {
     component = createComponent({ submissionId: 'b', status: 'complete', mode: 'view', questionNum: '1' });
     router.navigate.mockResolvedValue(true);

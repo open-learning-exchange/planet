@@ -5,7 +5,7 @@ import { ExamQuestion } from './exams.model';
 
 // A body often opens with a heading and ends on the question, and the list numbers questions itself
 export const questionLabel = (body: string) => (typeof body === 'string' ? body : '').trim().split('\n').pop()
-  .replace(/[#*_>`]/g, '').replace(/^\s*\d+[.)]\s*/, '').trim();
+  .replace(/^[#>\s]+/, '').replace(/^\d+[.)]\s+/, '').replace(/\*\*|__|`/g, '').trim();
 
 @Component({
   selector: 'planet-exams-question-list',

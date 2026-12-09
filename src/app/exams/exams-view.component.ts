@@ -357,7 +357,9 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
         this.answer.setValue(null);
         this.currentAnswer = null;
       } else {
-        this.routeToNext(target !== undefined && nextQuestion !== -1 ? target : nextQuestion, previousStatus);
+        // Re-grading a complete submission saves as complete again, which isn't a reason to leave
+        const keepTarget = target !== undefined && (nextQuestion !== -1 || previousStatus === 'complete');
+        this.routeToNext(keepTarget ? target : nextQuestion, previousStatus);
         if (isFinish) {
           this.challengesProgressService.recordThenAnnounce(
             this.courseId, 'survey_complete', 'exam_pass', 'course_step', 'course_complete'
