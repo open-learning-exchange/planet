@@ -182,7 +182,7 @@
         <button mat-raised-button color="accent" (click)="updateTeam()" i18n>Edit Services</button>
       }
     </mat-tab>
-    <mat-tab>
+    <mat-tab #applicantTab>
       <ng-template mat-tab-label>
         <span [matBadge]="requests.length" [matBadgeHidden]="requests.length === 0 || userStatus !== 'member'" matBadgeColor="accent" matBadgeOverlap="false" [matBadgeDescription]="requestBadgeDescription">
           <ng-container i18n>{ mode, select, team {Members} enterprise {Team} services {Members} }</ng-container> ({{members.length}})

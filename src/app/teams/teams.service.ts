@@ -442,6 +442,17 @@ export class TeamsService {
     ));
   }
 
+  teamIdsWithMembers() {
+    const membershipSelector = { docType: 'membership', status: { $or: [ { $exists: false }, { $ne: 'archived' } ] } };
+    return forkJoin([
+      this.couchService.findAll(this.dbName, findDocuments(membershipSelector, [ 'teamId' ])),
+      this.couchService.findAll('shelf', findDocuments({ myTeamIds: { $exists: true } }, [ 'myTeamIds' ]))
+    ]).pipe(map(([ memberships, shelves ]: any[]) => new Set<string>([
+      ...memberships.map(membership => membership.teamId),
+      ...shelves.flatMap(shelf => shelf.myTeamIds)
+    ])));
+  }
+
   private isTeamEmpty(team) {
     const firstRow = (db: string, selector: any) => this.couchService.post(db + '/_find', findDocuments(selector, [ '_id' ], 0, 1));
     return firstRow(this.dbName, this.activeMembershipSelector(team)).pipe(
