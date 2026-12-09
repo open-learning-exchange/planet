@@ -207,8 +207,7 @@ export class UsersService {
     }, [])).pipe(map((responses) => this.requestUsers(true)));
   }
 
-  // The removal already bumped the doc's _rev, so the roles go back onto the latest copy,
-  // unless someone promoted or deactivated the member in the meantime
+  // The removal already bumped the doc's _rev, so the roles go back onto the latest copy
   restoreRoles(user) {
     return this.couchService.get('_users/org.couchdb.user:' + user.name).pipe(
       switchMap(latestUser => latestUser.isUserAdmin || latestUser.roles.length === 0 ?
