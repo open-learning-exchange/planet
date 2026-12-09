@@ -147,14 +147,13 @@ export class SubmissionsService {
 
   submitGrade(grade, index: number, comment) {
     const submission = { ...this.submission, answers: [ ...this.submission.answers ], gradeTime: this.couchService.datePlaceholder };
-    // A copy, so a failed save leaves the stored grade as it was
+    // A copy, so a failed save doesn't count as saved
     submission.answers[index] = { ...submission.answers[index] };
     this.updateGrade(submission, grade, index, comment);
     const nextQuestion = this.nextQuestion(submission, index, 'grade');
     return this.updateSubmission(submission, false, nextQuestion);
   }
 
-  // Goes on in order, and only past the last question back to the first one still missing its answer or grade
   nextQuestion(submission, index, field, isFinish = true) {
     const inOrder = index + 1 < submission.parent.questions.length ? index + 1 : undefined;
     if (this.shouldCloseSubmission(submission, field)) {

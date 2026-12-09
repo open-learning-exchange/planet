@@ -133,7 +133,7 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
   get showDrawer(): boolean {
     return !this.isDialog && !this.previewMode && this.maxQuestions > 1;
   }
-  // Readers of a submission (notifications, course progress) expect answers without gaps
+  // Notifications and course progress read answers without gaps
   get lastPickable(): number {
     return this.mode === 'take' && this.unansweredQuestions?.length ? this.unansweredQuestions[0] - 1 : this.maxQuestions - 1;
   }
@@ -273,7 +273,7 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
     this.isNewQuestion = true;
     this.answer.setValue(null);
     this.currentAnswer = null;
-    // The frame's own scroll reset finds the page, not the drawer content that scrolls
+    // The frame's own scroll reset misses the drawer content
     this.drawerContent?.scrollTo({ top: 0 });
     if (submissionId) {
       if (submissionId !== this.submissionId) {
@@ -345,7 +345,6 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
     this.isLoading = false;
   }
 
-  // target: a question picked from the list, reached once the answer saves
   nextQuestion({ nextClicked = false, isFinish = false, target }: { nextClicked?: boolean, isFinish?: boolean, target?: number } = {}) {
     this.dialogsLoadingService.start();
     const { correctAnswer, obs }: { correctAnswer?: boolean | undefined, obs: any } = this.createAnswerObservable(isFinish);
@@ -357,7 +356,7 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
         this.answer.setValue(null);
         this.currentAnswer = null;
       } else {
-        // Re-grading a complete submission saves as complete again, which isn't a reason to leave
+        // Re-grading a complete submission also returns -1
         const keepTarget = target !== undefined && (nextQuestion !== -1 || previousStatus === 'complete');
         this.routeToNext(keepTarget ? target : nextQuestion, previousStatus);
         if (isFinish) {

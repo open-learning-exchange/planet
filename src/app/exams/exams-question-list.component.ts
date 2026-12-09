@@ -3,7 +3,7 @@ import { MatIcon } from '@angular/material/icon';
 
 import { ExamQuestion } from './exams.model';
 
-// A body often opens with a heading and ends on the question, and the list numbers questions itself
+// A body can open with a heading, so the question is its last line
 export const questionLabel = (body: string) => (typeof body === 'string' ? body : '').trim().split('\n').pop()
   .replace(/^[#>\s]+/, '').replace(/^\d+[.)]\s+/, '').replace(/\*\*|__|`/g, '').trim();
 
