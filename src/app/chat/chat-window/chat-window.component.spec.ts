@@ -1,19 +1,28 @@
 import { TestBed } from '@angular/core/testing';
-import { BehaviorSubject, NEVER, of, Subject } from 'rxjs';
+import { BehaviorSubject, NEVER, Observable, of, Subject, throwError } from 'rxjs';
 
 import { AiChatService } from '@shared/ai/ai-chat.service';
-import { UserService } from '@shared/auth/user.service';
 import { StateService } from '@shared/state.service';
-import { ChatStreamMessage } from '../chat.model';
+import { PlanetMessageService } from '@shared/ui/planet-message.service';
+import { ChatStreamMessage, Conversation } from '../chat.model';
 import { ChatWindowComponent } from './chat-window.component';
 
 describe('ChatWindowComponent streaming', () => {
   let stream: Subject<ChatStreamMessage>;
-  let selectedConversation: BehaviorSubject<object | null>;
+  let selectedConversation: BehaviorSubject<string | null>;
+  let sendConversationSaved: ReturnType<typeof vi.fn>;
+  let showAlert: ReturnType<typeof vi.fn>;
+  let conversation$: Observable<Partial<Conversation>>;
 
-  const sendTurn = (openConversation?: object) => {
+  beforeEach(() => {
+    conversation$ = of({ conversations: [ { id: 'b1', query: 'Earlier question', response: 'Earlier answer' } ] });
+  });
+
+  const sendTurn = (openConversation?: string) => {
     stream = new Subject<ChatStreamMessage>();
-    selectedConversation = new BehaviorSubject<object | null>(null);
+    selectedConversation = new BehaviorSubject<string | null>(null);
+    sendConversationSaved = vi.fn();
+    showAlert = vi.fn();
     TestBed.configureTestingModule({
       providers: [
         {
@@ -25,12 +34,12 @@ describe('ChatWindowComponent streaming', () => {
             toggleAIService$: NEVER,
             listAIProviders: () => of([ { name: 'openai' } ]),
             setChatAIProvider: () => {},
-            sendNewChatAddedSignal: () => {},
-            getConversation: () => of({ conversations: [ { id: 'b1', query: 'Earlier question', response: 'Earlier answer' } ] })
+            sendConversationSaved,
+            getConversation: () => conversation$
           }
         },
         { provide: StateService, useValue: { configuration: { streaming: true } } },
-        { provide: UserService, useValue: { get: () => ({ name: 'member' }) } }
+        { provide: PlanetMessageService, useValue: { showAlert } }
       ]
     });
     TestBed.overrideComponent(ChatWindowComponent, { set: { template: '', imports: [] } });
@@ -49,7 +58,7 @@ describe('ChatWindowComponent streaming', () => {
   it('stops the streaming turn when another conversation is selected', () => {
     const component = sendTurn();
 
-    selectedConversation.next({ _id: 'b' });
+    selectedConversation.next('b');
     stream.next({ type: 'partial', response: 'lo' });
 
     expect(stream.observed).toBe(false);
@@ -58,9 +67,9 @@ describe('ChatWindowComponent streaming', () => {
   });
 
   it('keeps streaming when the open conversation is selected again', () => {
-    const component = sendTurn({ _id: 'b' });
+    const component = sendTurn('b');
 
-    selectedConversation.next({ _id: 'b' });
+    selectedConversation.next('b');
     stream.next({ type: 'partial', response: 'lo' });
 
     expect(stream.observed).toBe(true);
@@ -78,5 +87,41 @@ describe('ChatWindowComponent streaming', () => {
       expect.objectContaining({ query: 'Hi', response: 'Hel\n\nError: AI provider failed', error: true })
     ]);
     expect(component.spinnerOn).toBe(true);
+  });
+
+  it('keeps a draft typed during the reply and tells the sidebar which conversation was saved', () => {
+    const component = sendTurn();
+
+    component.promptForm.controls.prompt.setValue('Next question');
+    stream.next({ type: 'final', completionText: 'Hello', couchDBResponse: { id: 'c', rev: '1-a' } });
+
+    expect(component.promptForm.controls.prompt.value).toBe('Next question');
+    expect(sendConversationSaved).toHaveBeenCalledWith('c');
+  });
+
+  it('clears the window when a conversation fails to load, so selecting it again retries', () => {
+    const component = sendTurn('b');
+    conversation$ = throwError(() => new Error('Not found'));
+
+    selectedConversation.next('d');
+
+    expect(component.conversations).toEqual([]);
+    expect(component.selectedConversationId).toBeNull();
+    expect(showAlert).toHaveBeenCalled();
+  });
+
+  it('ignores a slow load of a conversation already left', () => {
+    const component = sendTurn();
+    const slow = new Subject<Partial<Conversation>>();
+    conversation$ = slow;
+    selectedConversation.next('a');
+    conversation$ = of({ conversations: [ { id: 'b1', query: 'B question', response: 'B answer' } ] });
+    selectedConversation.next('b');
+
+    slow.error(new Error('timeout'));
+
+    expect(component.conversations).toEqual([ { id: 'b1', query: 'B question', response: 'B answer' } ]);
+    expect(component.selectedConversationId).toBe('b');
+    expect(showAlert).not.toHaveBeenCalled();
   });
 });

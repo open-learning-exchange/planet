@@ -1,7 +1,5 @@
 export interface ConversationForm {
-  _id: string;
-  _rev: string;
-  user: string;
+  _id?: string;
   content: string;
   aiProvider: AIProvider;
   context: string;

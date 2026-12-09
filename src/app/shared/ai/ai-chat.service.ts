@@ -14,19 +14,19 @@ import {
   private baseUrl = `${environment.gatewayAddress}/chat`;
   private conversationsUrl = `${this.baseUrl}/conversations`;
 
-  private newChatAdded: Subject<void> = new Subject<void>();
+  private conversationSaved = new Subject<string>();
   private newChatSelected: Subject<void> = new Subject<void>();
   private toggleAIService = new ReplaySubject<ProviderName>(1);
-  private selectedConversationIdSubject = new BehaviorSubject<object | null>(null);
+  private selectedConversationIdSubject = new BehaviorSubject<string | null>(null);
   private providerDiscovery = new BehaviorSubject<ProviderDiscovery>({ state: 'loading' });
   private discoveryRequest: Subscription;
   private currentChatAIProvider = new BehaviorSubject<AIProvider>(undefined);
 
-  newChatAdded$ = this.newChatAdded.asObservable();
+  conversationSaved$ = this.conversationSaved.asObservable();
   newChatSelected$ = this.newChatSelected.asObservable();
   toggleAIService$: Observable<ProviderName> = this.toggleAIService.asObservable();
   providerDiscovery$ = this.providerDiscovery.asObservable();
-  selectedConversationId$: Observable<object | null> = this.selectedConversationIdSubject.asObservable();
+  selectedConversationId$: Observable<string | null> = this.selectedConversationIdSubject.asObservable();
   currentChatAIProvider$: Observable<AIProvider> = this.currentChatAIProvider.asObservable();
 
   constructor(
@@ -89,8 +89,8 @@ import {
     return this.httpClient.patch<Conversation>(`${this.conversationsUrl}/${id}`, change, { withCredentials: true });
   }
 
-  sendNewChatAddedSignal() {
-    this.newChatAdded.next();
+  sendConversationSaved(id: string) {
+    this.conversationSaved.next(id);
   }
 
   sendNewChatSelectedSignal() {
@@ -109,7 +109,7 @@ import {
     return this.currentChatAIProvider.getValue();
   }
 
-  setSelectedConversationId(conversationId: object) {
-    this.selectedConversationIdSubject.next(conversationId);
+  setSelectedConversationId(id: string) {
+    this.selectedConversationIdSubject.next(id);
   }
 }
