@@ -167,7 +167,7 @@ export class ChatWindowComponent implements OnInit, OnDestroy, AfterViewInit {
 
   fetchConversation(id: string) {
     this.fetchSubscription?.unsubscribe();
-    this.fetchSubscription = this.chatService.getConversation(id).subscribe({
+    this.fetchSubscription = this.chatService.getConversation(id).pipe(takeUntil(this.onDestroy$)).subscribe({
       next: (conversation) => this.conversations = conversation.conversations,
       error: () => {
         this.conversations = [];
