@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, Input, ViewChild } from '@angular/core';
+import { Component, ElementRef, OnInit, OnDestroy, Input, ViewChild } from '@angular/core';
 import {
   FormBuilder, FormControl, FormGroup, FormsModule, ReactiveFormsModule
 } from '@angular/forms';
@@ -118,7 +118,7 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
   readonly isMobile = this.deviceInfoService.isMobile;
   drawerOpened = !this.isMobile();
 
-  @ViewChild(MatDrawerContent) drawerContent?: MatDrawerContent;
+  @ViewChild('responseView') responseView?: ElementRef<HTMLElement>;
 
   readonly examForm: FormGroup<ExamViewForm>;
   get answer(): FormControl<ExamAnswerValue> {
@@ -273,8 +273,8 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
     this.isNewQuestion = true;
     this.answer.setValue(null);
     this.currentAnswer = null;
-    // The frame's own scroll reset misses the drawer content
-    this.drawerContent?.scrollTo({ top: 0 });
+    // The reader is reused for the next response, scroll position included
+    this.responseView?.nativeElement.scrollTo({ top: 0 });
     if (submissionId) {
       if (submissionId !== this.submissionId) {
         this.isLoading = true;

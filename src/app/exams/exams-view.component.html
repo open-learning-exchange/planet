@@ -36,30 +36,32 @@
 
 <ng-template #content>
   @if (showPage) {
-    <div class="space-container">
-      <mat-toolbar class="primary-color font-size-1">
-        <span class="ellipsis-title">{{ title }}</span>
-        <span class="toolbar-fill"></span>
-        @if (responseIndex > -1 && responseIds.length > 1) {
-          @if (!isMobile()) {
-            <span i18n>Response {{ responseIndex + 1 }} of {{ responseIds.length }}</span>
+    <div>
+      <div class="space-container">
+        <mat-toolbar class="primary-color font-size-1">
+          <span class="ellipsis-title">{{ title }}</span>
+          <span class="toolbar-fill"></span>
+          @if (responseIndex > -1 && responseIds.length > 1) {
+            @if (!isMobile()) {
+              <span i18n>Response {{ responseIndex + 1 }} of {{ responseIds.length }}</span>
+            }
+            <button mat-icon-button i18n-aria-label aria-label="Previous response"
+              [disabled]="responseIndex === 0" (click)="openResponse(-1)">
+              <mat-icon>navigate_before</mat-icon>
+            </button>
+            <button mat-icon-button i18n-aria-label aria-label="Next response"
+              [disabled]="responseIndex === responseIds.length - 1" (click)="openResponse(1)">
+              <mat-icon>navigate_next</mat-icon>
+            </button>
           }
-          <button mat-icon-button i18n-aria-label aria-label="Previous response"
-            [disabled]="responseIndex === 0" (click)="openResponse(-1)">
-            <mat-icon>navigate_before</mat-icon>
-          </button>
-          <button mat-icon-button i18n-aria-label aria-label="Next response"
-            [disabled]="responseIndex === responseIds.length - 1" (click)="openResponse(1)">
-            <mat-icon>navigate_next</mat-icon>
-          </button>
-        }
-      </mat-toolbar>
-      <div class="view-container view-full-height">
-        @if (currentSubmission && !isLoading) {
-          <planet-exams-page [submission]="currentSubmission" [submittedBy]="submittedBy"></planet-exams-page>
-        } @else {
-          <planet-loading-spinner text="Loading response..." i18n-text></planet-loading-spinner>
-        }
+        </mat-toolbar>
+        <div class="view-container view-full-height" #responseView>
+          @if (currentSubmission && !isLoading) {
+            <planet-exams-page [submission]="currentSubmission" [submittedBy]="submittedBy"></planet-exams-page>
+          } @else {
+            <planet-loading-spinner text="Loading response..." i18n-text></planet-loading-spinner>
+          }
+        </div>
       </div>
     </div>
   } @else {

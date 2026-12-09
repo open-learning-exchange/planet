@@ -4,6 +4,8 @@
   display: block;
   width: 300px;
   max-width: 85vw;
+  min-height: 100%;
+  background: v.$white;
 }
 
 .question-list-header {

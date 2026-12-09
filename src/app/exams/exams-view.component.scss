@@ -3,17 +3,8 @@ mat-drawer-container {
   background: transparent;
 }
 
-mat-drawer-content {
-  display: flex;
-  flex-direction: column;
-
-  > .space-container {
-    display: flex;
-    flex-direction: column;
-    flex: 1 0 auto;
-
-    > .view-container {
-      flex: 1 0 auto;
-    }
-  }
+mat-drawer.mat-drawer-side {
+  padding: 12px 0 12px 12px;
+  background: transparent;
+  border-right: none;
 }
