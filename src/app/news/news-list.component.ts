@@ -22,6 +22,7 @@ import { DialogsFormService } from '@shared/dialogs/dialogs-form.service';
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { UserService } from '@shared/auth/user.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
+import { StateService } from '@shared/state.service';
 import { ChallengesProgressService } from '@shared/challenges/challenges-progress.service';
 import { DialogsPromptComponent } from '@shared/dialogs/dialogs-prompt.component';
 import { DialogGuardService } from '@shared/dialogs/dialog-guard.service';
@@ -145,7 +146,8 @@ export class NewsListComponent implements OnInit, OnChanges, AfterViewInit, OnDe
     private router: Router,
     private route: ActivatedRoute,
     private authGuard: AuthGuard,
-    private challengesProgressService: ChallengesProgressService
+    private challengesProgressService: ChallengesProgressService,
+    private stateService: StateService
   ) {}
 
   ngOnInit() {
@@ -475,12 +477,20 @@ export class NewsListComponent implements OnInit, OnChanges, AfterViewInit, OnDe
       return;
     }
     if (local) {
-      this.dialogsLoadingService.start();
-      this.newsService.shareNews(news).pipe(
-        finalize(() => this.dialogsLoadingService.stop())
-      ).subscribe(() => {
-        this.isMainPostShared = news._id === this.replyViewing._id ? true : this.isMainPostShared;
-      }, () => this.planetMessageService.showAlert($localize`There was a problem sharing this message.`));
+      const confirmDialog = this.dialog.open(DialogsPromptComponent, {
+        data: {
+          okClick: {
+            request: this.newsService.shareNews(news),
+            onNext: () => {
+              this.isMainPostShared = news._id === this.replyViewing._id ? true : this.isMainPostShared;
+              confirmDialog.close();
+            },
+            onError: () => this.planetMessageService.showAlert($localize`There was a problem sharing this message.`)
+          },
+          showMainParagraph: false,
+          extraMessage: $localize`Everyone in ${this.stateService.configuration.name} will see this message. Share it?`
+        }
+      });
     } else {
       const okClick = (planets) => {
         this.dialogsLoadingService.start();

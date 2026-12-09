@@ -146,6 +146,37 @@ describe('UsersTableComponent', () => {
     expect(planetMessageService.showMessage).not.toHaveBeenCalled();
   });
 
+  it('promotes only after the admin confirms', () => {
+    const promoteSpy = vi.spyOn(usersService, 'promoteToAdmin').mockReturnValue(of([]) as any);
+    let dialogData: any;
+    vi.spyOn(dialog, 'open').mockImplementation((_, config) => {
+      dialogData = config?.data;
+      return { close: vi.fn() } as any;
+    });
+
+    component.toggleStatus({ stopPropagation: vi.fn() }, mockUser, 'admin', false);
+
+    expect(dialogData.changeType).toBe('promote');
+    expect(promoteSpy).not.toHaveBeenCalled();
+
+    dialogData.okClick.request.subscribe(dialogData.okClick.onNext);
+
+    expect(promoteSpy).toHaveBeenCalledWith(mockUser);
+    expect(planetMessageService.showMessage).toHaveBeenCalledWith('johndoe promoted to admin');
+  });
+
+  it('puts a removed role back when Undo is clicked', () => {
+    const user = { ...mockUser, roles: [ 'learner', 'manager' ] };
+    vi.spyOn(usersService, 'setRolesForUsers').mockReturnValue(of(undefined));
+    vi.spyOn(planetMessageService, 'showUndo').mockReturnValue(of(undefined));
+    const restoreSpy = vi.spyOn(usersService, 'restoreRoles').mockReturnValue(of(undefined));
+
+    component.removeRole(user, 1);
+
+    expect(usersService.setRolesForUsers).toHaveBeenCalledWith([ user ], [ 'learner' ]);
+    expect(restoreSpy).toHaveBeenCalledWith(user);
+  });
+
   it('shows admins the Promote button for active non-admin users', async () => {
     component.tableState = new TableState();
     fixture.componentRef.setInput('users', [
