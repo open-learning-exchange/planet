@@ -19,7 +19,6 @@ import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { UserService } from '@shared/auth/user.service';
 import { StateService } from '@shared/state.service';
 import { PlanetStepListService } from '@shared/forms/planet-step-list.component';
-import { PouchService } from '@shared/database/pouch.service';
 import { TagsService } from '@shared/forms/tags/tags.service';
 import { FormErrorMessagesComponent } from '@shared/forms/form-error-messages.component';
 import { PlanetMarkdownTextboxComponent } from '@shared/markdown/planet-markdown-textbox.component';
@@ -120,7 +119,6 @@ export class CoursesAddComponent implements OnInit, OnDestroy {
     private userService: UserService,
     private stateService: StateService,
     private planetStepListService: PlanetStepListService,
-    private pouchService: PouchService,
     private tagsService: TagsService,
     private dialog: MatDialog
   ) {
@@ -132,11 +130,11 @@ export class CoursesAddComponent implements OnInit, OnDestroy {
     const continued = this.route.snapshot.params.continue === 'true' && Object.keys(this.coursesService.course).length;
     const continuedCourse = continued ? { ...this.coursesService.course } : null;
     const continuedCoverState = continuedCourse?.coverState;
+    const draft = this.coursesService.getDraft(this.courseId);
     forkJoin([
-      this.pouchService.getDocEditing(this.dbName, this.courseId),
       this.couchService.get('courses/' + this.courseId).pipe(catchError((err) => of(err.error))),
       this.stateService.getCouchState('tags', 'local')
-    ]).subscribe(([ draft, saved, tags ]: [ any, any, any[] ]) => {
+    ]).subscribe(([ saved, tags ]: [ any, any[] ]) => {
       if (saved.error !== 'not_found') {
         this.setDocumentInfo(saved);
         this.savedCourse = saved;
@@ -249,9 +247,9 @@ export class CoursesAddComponent implements OnInit, OnDestroy {
         tags: this.tags.value
       });
       if (currentState !== this.initialState) {
-        this.pouchService.saveDocEditing({
+        this.coursesService.saveDraft({
           ...course, tags: this.tags.value, initialTags: this.coursesService.course.initialTags
-        }, this.dbName, this.courseId);
+        }, this.courseId);
         this.draftExists = true;
         this.setInitialState();
       }
@@ -365,7 +363,7 @@ export class CoursesAddComponent implements OnInit, OnDestroy {
   }
 
   courseChangeComplete(message: string) {
-    this.pouchService.deleteDocEditing(this.dbName, this.courseId);
+    this.coursesService.deleteDraft(this.courseId);
     this.isSaved = true;
     this.planetMessageService.showMessage(message);
     this.navigateBack();
@@ -439,7 +437,7 @@ export class CoursesAddComponent implements OnInit, OnDestroy {
     }
     this.coursesStepComponent.toList();
     this.setInitialState();
-    this.pouchService.deleteDocEditing(this.dbName, this.courseId);
+    this.coursesService.deleteDraft(this.courseId);
     this.courseForm.markAsPristine();
     this.draftExists = false;
     this.planetMessageService.showMessage($localize`:@@draftDiscardedMessage:Draft discarded`);

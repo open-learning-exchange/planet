@@ -61,9 +61,6 @@
     "ngx-image-cropper": "^8.1.1",
     "papaparse": "^5.5.3",
     "pdfmake": "^0.3.6",
-    "pouchdb": "^7.1.1",
-    "pouchdb-authentication": "^1.1.3",
-    "pouchdb-find": "^7.1.1",
     "rxjs": "^7.8.2",
     "tslib": "^2.0.0",
     "zone.js": "~0.15.1"
@@ -87,8 +84,6 @@
     "@types/markdown-it-emoji": "^3.0.1",
     "@types/node": "^22.0.0",
     "@types/papaparse": "^5.3.16",
-    "@types/pouchdb": "^6.4.0",
-    "@types/pouchdb-find": "^6.3.4",
     "@typescript-eslint/eslint-plugin": "^8.57.1",
     "@typescript-eslint/parser": "^8.57.1",
     "@typescript-eslint/types": "^8.69.0",
