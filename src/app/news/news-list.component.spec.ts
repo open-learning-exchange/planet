@@ -60,6 +60,33 @@ describe('NewsListComponent reply form', () => {
 
     expect(openDialogsForm).toHaveBeenCalledTimes(2);
   });
+
+  const submitForm = (news: any, viewableId: string) => {
+    const component = createComponent();
+    const openDialogsForm = vi.fn(() => ({ afterClosed: () => new Subject<void>() }));
+    component.viewableId = viewableId;
+    component.authGuard = { checkAuthenticationStatus: vi.fn().mockReturnValue(of(true)) };
+    component.dialogGuard = new DialogGuardService({ start: vi.fn(), stop: vi.fn() } as any);
+    component.dialogsFormService = { openDialogsForm };
+    component.postNews = vi.fn();
+    component.openUpdateDialog({ title: 'Edit', placeholder: 'Your message', news });
+    const { onSubmit } = (openDialogsForm.mock.calls[0] as any[])[3];
+    onSubmit({ message: 'edited' }, undefined, {});
+    return component.postNews.mock.calls[0][0];
+  };
+
+  const viewIn = [
+    { _id: 'team-1', section: 'teams' },
+    { _id: 'planet-1', section: 'community', sharedDate: 1 }
+  ];
+
+  it('keeps every view and share date when a shared voice is edited', () => {
+    expect(submitForm({ _id: 'voice-1', viewIn }, 'team-1').viewIn).toEqual(viewIn);
+  });
+
+  it('gives a reply to a shared voice only the view it was written in, without the share date', () => {
+    expect(submitForm({ replyTo: 'voice-1', viewIn }, 'planet-1').viewIn).toEqual([ { _id: 'planet-1', section: 'community' } ]);
+  });
 });
 
 describe('NewsListComponent labels', () => {
