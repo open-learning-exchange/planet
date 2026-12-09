@@ -5,7 +5,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { By } from '@angular/platform-browser';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { MatDialog } from '@angular/material/dialog';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { UserService } from '@shared/auth/user.service';
@@ -163,6 +163,23 @@ describe('UsersTableComponent', () => {
 
     expect(promoteSpy).toHaveBeenCalledWith(mockUser);
     expect(planetMessageService.showMessage).toHaveBeenCalledWith('johndoe promoted to admin');
+  });
+
+  it('closes the confirm and refreshes after a failed promotion', () => {
+    vi.spyOn(usersService, 'promoteToAdmin').mockReturnValue(throwError(() => ({ status: 409 })));
+    const close = vi.fn();
+    let dialogData: any;
+    vi.spyOn(dialog, 'open').mockImplementation((_, config) => {
+      dialogData = config?.data;
+      return { close } as any;
+    });
+
+    component.toggleStatus({ stopPropagation: vi.fn() }, mockUser, 'admin', false);
+    dialogData.okClick.request.subscribe({ error: dialogData.okClick.onError });
+
+    expect(close).toHaveBeenCalled();
+    expect(usersService.requestUsers).toHaveBeenCalledWith(true);
+    expect(planetMessageService.showAlert).toHaveBeenCalledWith('There was an error promoting user');
   });
 
   it('puts a removed role back when Undo is clicked', () => {

@@ -292,7 +292,11 @@ export class UsersTableComponent implements OnInit, OnDestroy, AfterViewInit, On
     event.stopPropagation();
     const request = () => (type === 'manager' ? this.usersService.toggleManagerStatus(user) :
       isDemotion ? this.usersService.demoteFromAdmin(user) : this.usersService.promoteToAdmin(user)
-    ).pipe(tap({ error: () => this.usersService.requestUsers(true) }));
+    ).pipe(tap({ error: () => {
+      // The prompt holds the old _rev, so a retry from it could only conflict again
+      this.promptDialog.close();
+      this.usersService.requestUsers(true);
+    } }));
     this.openUserPrompt({
       user,
       changeType: isDemotion ? 'demote' : 'promote',
