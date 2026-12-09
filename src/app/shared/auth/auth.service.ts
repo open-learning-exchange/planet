@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { switchMap } from 'rxjs/operators';
+import { switchMap, tap } from 'rxjs/operators';
 
 import { CouchService } from '@shared/database/couchdb.service';
 
@@ -35,9 +35,10 @@ export class AuthService {
   }
 
   logout() {
-    // Builds before #10355 copied the feedback database into this browser; logout has deleted that copy since
-    indexedDB.deleteDatabase('_pouch_local-feedback');
-    return this.couchService.delete('_session');
+    return this.couchService.delete('_session').pipe(
+      // Builds before #10355 copied the feedback database into this browser; logout has deleted that copy since
+      tap(() => indexedDB.deleteDatabase('_pouch_local-feedback'))
+    );
   }
 
 }
