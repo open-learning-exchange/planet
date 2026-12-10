@@ -25,7 +25,7 @@ function attachmentText(resourceId: string, attachmentName: string, digest: stri
   }
 
   // Copies the slice, so the cache doesn't pin the whole extracted text
-  const text = extractPdfText(() => streamResourceAttachment(resourceId, attachmentName))
+  const text = extractPdfText((signal) => streamResourceAttachment(resourceId, attachmentName, signal))
     .then((extracted) => Buffer.from(extracted.slice(0, REFERENCE_MAX_LENGTH + 1)).toString());
   text.catch(() => {
     if (extractedTexts.get(key) === text) {

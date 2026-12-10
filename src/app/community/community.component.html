@@ -21,8 +21,8 @@
             </planet-news-list>
           }
         </mat-tab>
-        @if (isLoggedIn) {
-          <mat-tab [label]="leadersTabLabel">
+        <mat-tab [label]="leadersTabLabel">
+          @if (isLoggedIn) {
             @if (councillors.length === 0) {
               <p i18n>No leaders available.</p>
             }
@@ -36,10 +36,10 @@
                 </planet-teams-member>
               }
             </div>
-          </mat-tab>
-        }
-        @if (isLoggedIn) {
-          <mat-tab i18n-label label="Services">
+          }
+        </mat-tab>
+        <mat-tab i18n-label label="Services">
+          @if (isLoggedIn) {
             <b i18n>{ configuration.planetType, select, community {Community} nation {Nation} center {Earth}} Description</b>
             @if (teamLoading) {
               <planet-loading-spinner text="Loading description..." i18n-text></planet-loading-spinner>
@@ -139,28 +139,30 @@
                 <button (click)="openLinkDialog()" mat-stroked-button i18n>Add Link</button>
               }
             </div>
-          </mat-tab>
-        }
-        @if (configuration.planetType==='nation' && isLoggedIn && !isRemoteExchange) {
+          }
+        </mat-tab>
+        @if (configuration.planetType==='nation' && !isRemoteExchange) {
           <mat-tab i18n-label label="Communities">
-            <planet-community-list></planet-community-list>
+            @if (isLoggedIn) {
+              <planet-community-list></planet-community-list>
+            }
           </mat-tab>
         }
-        @if (isLoggedIn) {
-          <mat-tab i18n-label label="Finances">
+        <mat-tab i18n-label label="Finances">
+          @if (isLoggedIn) {
             <planet-teams-view-finances [finances]="finances" [isLoading]="communityDataLoading" [team]="team" (financesChanged)="dataChanged()" [editable]="isCommunityLeader && !isRemoteExchange"></planet-teams-view-finances>
-          </mat-tab>
-        }
-        @if (isLoggedIn) {
-          <mat-tab i18n-label label="Reports">
+          }
+        </mat-tab>
+        <mat-tab i18n-label label="Reports">
+          @if (isLoggedIn) {
             @if (communityDataLoading) {
               <planet-loading-spinner text="Loading reports..." i18n-text></planet-loading-spinner>
             }
             @if (!communityDataLoading) {
               <planet-teams-reports [reports]="reports" [editable]="isCommunityLeader && !isRemoteExchange" [team]="team" (reportsChanged)="dataChanged()"></planet-teams-reports>
             }
-          </mat-tab>
-        }
+          }
+        </mat-tab>
         @if (deviceType() !== deviceTypes.DESKTOP) {
           <mat-tab i18n-label label="Calendar" #calendarTab>
             @if (calendarTab.isActive) {

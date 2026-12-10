@@ -19,7 +19,7 @@ import { ExamsQuestionFrameComponent } from '../exams-question-frame.component';
 import { ExamsTakeWidgetComponent } from '../exams-take/exams-take-widget.component';
 import { StoredExamAnswer, ExamAnswerValue, examAnswerValidator } from '../exams-take/exam-answer.helpers';
 import { PublicSurvey, PublicSurveyDemographics, PublicSurveysService, PublicSurveyTeam } from './public-surveys.service';
-import { LoginDialogComponent } from '../../login/login-dialog.component';
+import { LoginDialogComponent, loginDialogConfig } from '../../login/login-dialog.component';
 
 type PublicSurveyStep = 'intro' | 'questions' | 'demographics' | 'submitted';
 
@@ -148,6 +148,7 @@ export class PublicSurveyComponent implements OnInit {
 
   openSignupDialog() {
     this.dialog.open(LoginDialogComponent, {
+      backdropClass: loginDialogConfig.backdropClass,
       data: { createMode: true }
     });
   }

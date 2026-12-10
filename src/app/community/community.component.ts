@@ -1,11 +1,11 @@
-import { Component, OnInit, OnDestroy, ViewEncapsulation } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewChild, ViewEncapsulation } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { NonNullableFormBuilder, FormControl, FormGroup } from '@angular/forms';
 import { EMPTY, Subject, Subscription, forkJoin, iif, merge, of, throwError } from 'rxjs';
 import { takeUntil, finalize, switchMap, map, catchError, tap, take, filter } from 'rxjs/operators';
-import { MatTabGroup, MatTab } from '@angular/material/tabs';
+import { MatTabGroup, MatTab, MatTabChangeEvent } from '@angular/material/tabs';
 import { MatIcon } from '@angular/material/icon';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import {
@@ -45,6 +45,7 @@ import { NewsLabelsDialogComponent } from '../news/news-labels-dialog.component'
 import { CustomVoiceLabel } from '../news/news.utils';
 import { TeamsViewFinancesComponent } from '../teams/teams-view-finances.component';
 import { TeamsReportsComponent } from '../teams/teams-reports/teams-reports.component';
+import { LoginDialogComponent, loginDialogConfig } from '../login/login-dialog.component';
 
 interface CommunityDescriptionForm {
   description: FormControl<string>;
@@ -87,6 +88,8 @@ interface CommunityDescriptionForm {
 })
 export class CommunityComponent implements OnInit, OnDestroy {
 
+  @ViewChild(MatTabGroup, { static: true }) tabGroup: MatTabGroup;
+  @ViewChild('calendarTab') calendarTab?: MatTab;
   configuration: any = this.stateService.configuration || {};
   private readonly emptyVoiceLabels: CustomVoiceLabel[] = [];
   teamId = planetAndParentId(this.stateService.configuration);
@@ -211,10 +214,15 @@ export class CommunityComponent implements OnInit, OnDestroy {
       this.getCommunityData();
     });
     this.userService.userChange$.pipe(takeUntil(this.onDestroy$)).subscribe(() => {
+      const wasLoggedIn = this.isLoggedIn;
       this.user = this.userService.get();
       this.isLoggedIn = this.user._id !== undefined;
       this.isCommunityLeader = this.user.isUserAdmin || this.user?.roles?.indexOf('leader') > -1;
       if (!this.isLoggedIn) {
+        // AuthGuard unsets guests too; moving a guest off Calendar would cancel the navigation it is guarding
+        if (wasLoggedIn) {
+          this.tabGroup.selectedIndex = 0;
+        }
         this.loggedOut$.next();
         this.clearMemberData();
         this.challengeChecked = false;
@@ -261,7 +269,6 @@ export class CommunityComponent implements OnInit, OnDestroy {
     this.communityDataLoading = true;
     this.activeReplyId = null;
     this.news = [];
-    this.councillors = [];
     this.clearMemberData();
     this.newsRequestSubscription?.unsubscribe();
     const planetCode = this.planetCode;
@@ -284,7 +291,6 @@ export class CommunityComponent implements OnInit, OnDestroy {
         this.teamId = this.team._id;
         this.communityReady = true;
         this.requestNews(planetCode);
-        this.requestUsers(planetCode);
         if (!this.isLoggedIn) {
           this.teamLoading = false;
           this.communityDataLoading = false;
@@ -308,6 +314,7 @@ export class CommunityComponent implements OnInit, OnDestroy {
     };
     this.teamLoading = true;
     this.communityDataLoading = true;
+    this.requestUsers(this.planetCode);
     return this.getLinks().pipe(
       switchMap((res) => {
         this.setLinksAndFinances(res);
@@ -324,6 +331,7 @@ export class CommunityComponent implements OnInit, OnDestroy {
   }
 
   private clearMemberData() {
+    this.councillors = [];
     this.links = [];
     this.finances = [];
     this.reports = [];
@@ -680,7 +688,7 @@ export class CommunityComponent implements OnInit, OnDestroy {
     );
   }
 
-  tabChanged({ index }: { index: number }) {
+  tabChanged({ index, tab }: Pick<MatTabChangeEvent, 'index' | 'tab'>) {
     if (this.currentTab === 0 && index !== 0 && !this.isRemoteExchange) {
       this.lastReplyId = this.activeReplyId;
     }
@@ -695,6 +703,17 @@ export class CommunityComponent implements OnInit, OnDestroy {
       }
     }
     this.currentTab = index;
+    if (!this.isLoggedIn && index !== 0 && tab !== this.calendarTab) {
+      this.openLoginDialog();
+    }
+  }
+
+  private openLoginDialog() {
+    this.dialog.open(LoginDialogComponent, loginDialogConfig).afterClosed().pipe(takeUntil(this.onDestroy$)).subscribe(loginState => {
+      if (loginState !== 'loggedIn') {
+        this.tabGroup.selectedIndex = 0;
+      }
+    });
   }
 
   get customVoiceLabels(): (string | CustomVoiceLabel)[] {
