@@ -396,11 +396,12 @@ export class NewsListComponent implements OnInit, OnChanges, AfterViewInit, OnDe
       this.dialogsFormService.openDialogsForm(title, fields, formGroup, {
         onSubmit: (newNews: any, _form, dialogRef) => {
           if (newNews) {
-            this.postNews(
-              { ...news, viewIn: news.viewIn.filter(view => view._id === this.viewableId).map(({ sharedDate, ...viewIn }) => viewIn) },
-              newNews,
-              dialogRef
-            );
+            // A reply shows only where it was written; an edit keeps every feed the voice is shared to
+            const post = news._id ? news : {
+              ...news,
+              viewIn: news.viewIn.filter(view => view._id === this.viewableId).map(({ sharedDate, ...viewIn }) => viewIn)
+            };
+            this.postNews(post, newNews, dialogRef);
           }
         },
         autoFocus: true,
