@@ -1,6 +1,7 @@
 import { of, throwError } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 
+import { findDocuments } from '@shared/database/mango-queries';
 import { MarkdownRenderService } from '@shared/markdown/markdown-render.service';
 
 import { SubmissionsService, SurveyPdfOptions } from './submissions.service';
@@ -291,102 +292,32 @@ describe('SubmissionsService survey exports', () => {
 
   });
 
-  it('preserves an age of zero in the AI analysis payload', async () => {
-    const getPrompt = vi.fn().mockReturnValue(of({ chat: 'Analysis' }));
-    (service as any).chatService = { getPrompt };
+  it('streams the AI analysis as an unsaved turn, without the collector\'s age and gender', async () => {
+    const streamPrompt = vi.fn().mockReturnValue(of({ type: 'partial', response: 'Analy' }, { type: 'final', completionText: 'Analysis' }));
+    (service as any).chatService = { streamPrompt };
 
-    await service.analyseResponses(
+    const analysis = await service.analyseResponses(
       { ...exam, type: 'survey', description: '', questions: [ { body: 'Question', type: 'text' } ] },
-      [ { ...submissionWithEmbeddedTeam, user: { age: 0 } } ]
+      [ { ...submissionWithEmbeddedTeam, user: { age: 34, gender: 'female' } } ]
     );
 
-    expect(getPrompt.mock.calls[0][0].content).toContain('"age": 0');
+    const [ { content, save } ] = streamPrompt.mock.calls[0];
+    expect(save).toBe(false);
+    expect(content).not.toMatch(/"age"|"gender"|userInfo/);
+    expect(analysis).toEqual({ chat: 'Analysis' });
   });
 
-  it('sends only a specified gender in the AI analysis payload', async () => {
-    const getPrompt = vi.fn().mockReturnValue(of({ chat: 'Analysis' }));
-    (service as any).chatService = { getPrompt };
+  it('loads survey results with one trimmed query per survey copy', () => {
+    couchService.findAll.mockImplementation((db: string, query: any) =>
+      of(db === 'exams' ? [ { _id: 'copy-1' } ] : [ { _id: `answer to ${query.selector['parent._id']}` } ]));
+    const loaded = vi.fn();
+    service.submissionsUpdated$.subscribe(loaded);
 
-    await service.analyseResponses(
-      { ...exam, type: 'survey', description: '', questions: [ { body: 'Question', type: 'text' } ] },
-      [ { ...submissionWithEmbeddedTeam, user: { age: 20 } }, { ...submissionWithEmbeddedTeam, user: { age: 20, gender: ' Other ' } } ]
+    service.updateSubmissions({ surveyId: 'survey-1', type: 'survey', fields: [ '_id' ] });
+
+    expect(loaded).toHaveBeenCalledWith([ { _id: 'answer to survey-1' }, { _id: 'answer to copy-1' } ]);
+    expect(couchService.findAll).toHaveBeenCalledWith(
+      'submissions', findDocuments({ 'parent._id': 'copy-1', type: 'survey', status: 'complete' }, [ '_id' ]), {}
     );
-
-    const { content } = getPrompt.mock.calls[0][0];
-    expect(content).toContain('"gender": "other"');
-    expect(content).not.toContain('didNotSpecify');
-  });
-
-  it('charts a myPlanet Other answer, saved as the typed text alone, as Other', () => {
-    const question = { index: 0, type: 'select', hasOtherOption: true, choices: [ { id: 'a', text: 'Yes' } ] };
-    const submissions = [
-      { _id: 'planet-other', answers: [ { value: { id: 'other', text: 'Maybe', isOther: true } } ] },
-      { _id: 'myplanet-other', answers: [ { value: 'Maybe' } ] },
-      { _id: 'myplanet-choice', answers: [ { value: 'Yes' } ] }
-    ];
-
-    const { labels, data } = service.aggregateQuestionResponses(question, submissions, 'count');
-
-    expect(labels).toEqual([ 'Yes', 'Other' ]);
-    expect(data).toEqual([ 1, 2 ]);
-  });
-
-  it('charts translated answers by choice id and counts every response from one collector', () => {
-    const question = { index: 0, type: 'select', choices: [ { id: 'a', text: 'Yes' }, { id: 'b', text: 'No' } ] };
-    const collector = { _id: 'org.couchdb.user:collector' };
-    const submissions = [
-      { user: collector, answers: [ { value: { id: 'a', text: 'Sí' } } ] },
-      { user: collector, answers: [ { value: { id: 'a', text: 'Sí' } } ] },
-      { user: collector, answers: [ { value: { id: 'b', text: 'No' } } ] }
-    ];
-
-    const { labels, data } = service.aggregateQuestionResponses(question, submissions, 'count');
-
-    expect(labels).toEqual([ 'Yes', 'No' ]);
-    expect(data).toEqual([ 2, 1 ]);
-  });
-
-  it('counts a response once per bar and skips Other once the question drops it', () => {
-    const question = { index: 0, type: 'selectMultiple', choices: [ { id: 'a', text: 'Red' }, { id: 'b', text: 'Red' } ] };
-    const submissions = [
-      { answers: [ { value: [ { id: 'a', text: 'Red' }, { id: 'b', text: 'Red' }, { id: 'other', text: 'Pink', isOther: true } ] } ] }
-    ];
-
-    const { labels, responseCounts, totalSelections } = service.aggregateQuestionResponses(question, submissions, 'count');
-
-    expect(labels).toEqual([ 'Red' ]);
-    expect(responseCounts).toEqual([ 1 ]);
-    expect(totalSelections).toBe(1);
-  });
-
-  it('gives multiple choice percentages of responses and of selections', () => {
-    const question = { index: 0, type: 'selectMultiple', choices: [ { id: 'a', text: 'Red' }, { id: 'b', text: 'Blue' } ] };
-    const collector = { _id: 'org.couchdb.user:collector' };
-    const submissions = [
-      { user: collector, answers: [ { value: [ { id: 'a', text: 'Rojo' }, { id: 'b', text: 'Azul' } ] } ] },
-      { user: collector, answers: [ { value: [ { id: 'b', text: 'Azul' } ] } ] }
-    ];
-
-    const byResponses = service.aggregateQuestionResponses(question, submissions, 'percent', 'responses');
-    const bySelections = service.aggregateQuestionResponses(question, submissions, 'percent', 'selections');
-
-    expect(byResponses).toMatchObject({ responseCounts: [ 1, 2 ], totalResponses: 2, data: [ 50, 100 ] });
-    expect(bySelections).toMatchObject({ totalSelections: 3, data: [ 33.3, 66.7 ] });
-  });
-
-  it('gives percentages of the responses that answered the question', () => {
-    const question = { index: 1, type: 'selectMultiple', choices: [ { id: 'a', text: 'Red' }, { id: 'b', text: 'Blue' } ] };
-    const submissions = [
-      { answers: [ { value: 'x' }, { value: [ { id: 'a', text: 'Red' } ] } ] },
-      { answers: [ { value: 'x' }, { value: [ { id: 'a', text: 'Red' } ] } ] },
-      { answers: [ { value: 'x' }, { value: [] } ] },
-      { answers: [ { value: 'x' } ] },
-      { answers: [ { value: 'x' }, { value: [ { id: 'other', text: 'Pink', isOther: true } ] } ] }
-    ];
-
-    const { totalResponses, data } = service.aggregateQuestionResponses(question, submissions, 'percent');
-
-    expect(totalResponses).toBe(3);
-    expect(data).toEqual([ 66.7, 0 ]);
   });
 });

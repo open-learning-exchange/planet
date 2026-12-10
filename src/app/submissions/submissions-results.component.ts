@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges } from '@angular/core';
+import { Component, ElementRef, Input, OnChanges } from '@angular/core';
 import type { ChartDataset, ChartOptions } from 'chart.js';
 
 import { chartColors } from '@shared/charts/chart.utils';
@@ -6,7 +6,7 @@ import { PlanetChartComponent, PlanetChartType } from '@shared/charts/planet-cha
 import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.component';
 import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
 
-import { SubmissionsService } from './submissions.service';
+import { ChoiceAggregate, RatingAggregate, aggregateSurvey, isChartable, percent } from './survey-aggregates';
 
 interface QuestionChart {
   index: number;
@@ -18,8 +18,6 @@ interface QuestionChart {
   answered: number;
   isMultiSelect: boolean;
 }
-
-export const chartableTypes = [ 'select', 'selectMultiple', 'ratingScale' ];
 
 @Component({
   selector: 'planet-submissions-results',
@@ -33,29 +31,34 @@ export class SubmissionsResultsComponent implements OnChanges {
   @Input() submissions: any[] = [];
   questionCharts: QuestionChart[] = [];
 
-  constructor(private submissionsService: SubmissionsService) {}
+  constructor(private elementRef: ElementRef<HTMLElement>) {}
 
   ngOnChanges() {
-    this.questionCharts = (this.survey?.questions || [])
-      .map((question, index) => ({ ...question, index }))
-      .filter(question => chartableTypes.includes(question.type))
-      .map(question => this.questionChart(question));
+    const questions = this.survey?.questions || [];
+    this.questionCharts = aggregateSurvey(questions, this.submissions).questions
+      .filter(isChartable)
+      .map(aggregate => this.questionChart(aggregate, questions[aggregate.index].body));
   }
 
-  private questionChart(question): QuestionChart {
-    const isMultiSelect = question.type === 'selectMultiple';
-    const { labels, data, chartType, totalResponses } = this.submissionsService.aggregateQuestionResponses(
-      question, this.submissions, isMultiSelect ? 'percent' : 'count'
-    );
-    const isBar = chartType === 'bar';
+  showQuestion(index: number) {
+    this.elementRef.nativeElement.querySelector(`#survey-question-card-${index + 1}`).scrollIntoView();
+  }
+
+  private questionChart(aggregate: ChoiceAggregate | RatingAggregate, body: string): QuestionChart {
+    const isMultiSelect = aggregate.type === 'selectMultiple';
+    const isBar = aggregate.type !== 'select';
+    const labels = aggregate.counts.map(({ label }) => label);
     return {
-      index: question.index,
-      body: question.body,
+      index: aggregate.index,
+      body,
       type: isBar ? 'bar' : 'doughnut',
       labels,
-      datasets: [ { data, backgroundColor: chartColors(labels.length) } ],
-      options: isBar ? this.barOptions(question.type === 'ratingScale', isMultiSelect) : {},
-      answered: totalResponses,
+      datasets: [ {
+        data: aggregate.counts.map(({ count }) => isMultiSelect ? percent(count, aggregate.answered) : count),
+        backgroundColor: chartColors(labels.length)
+      } ],
+      options: isBar ? this.barOptions(aggregate.type === 'ratingScale', isMultiSelect) : {},
+      answered: aggregate.answered,
       isMultiSelect
     };
   }

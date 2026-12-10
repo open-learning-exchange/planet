@@ -88,6 +88,17 @@
         }
       </div>
       <span class="toolbar-fill"></span>
+      @if (surveyView === 'charts' && chartedQuestions.length) {
+        <button mat-button class="margin-lr-5" [matMenuTriggerFor]="questionMenu">
+          <ng-container i18n>Jump to question</ng-container>
+          <mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
+        </button>
+        <mat-menu #questionMenu="matMenu">
+          @for (index of chartedQuestions; track index) {
+            <button mat-menu-item (click)="surveyResults.showQuestion(index)" i18n>Question {{index + 1}}</button>
+          }
+        </mat-menu>
+      }
       <mat-button-toggle-group class="margin-lr-5 font-size-1" [value]="surveyView" (change)="showSurveyView($event.value)">
         <mat-button-toggle value="responses" i18n>Responses</mat-button-toggle>
         <mat-button-toggle value="charts" i18n>Charts</mat-button-toggle>

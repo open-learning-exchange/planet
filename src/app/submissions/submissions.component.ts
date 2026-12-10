@@ -39,8 +39,9 @@ import { SearchFieldComponent } from '@shared/search/search-field.component';
 import { formatDate, parseDate } from '@shared/utils';
 
 import { SubmissionsService, SurveyPdfOptions, submissionTeamId } from './submissions.service';
-import { SubmissionsResultsComponent, chartableTypes } from './submissions-results.component';
+import { SubmissionsResultsComponent } from './submissions-results.component';
 import { SubmissionsDataComponent } from './submissions-data.component';
+import { chartableQuestionIndexes } from './survey-aggregates';
 import { CoursesService } from '../courses/courses.service';
 import { endOfDay, startOfDay } from '../manager-dashboard/reports/reports.utils';
 
@@ -55,6 +56,10 @@ const columnsByFilterAndMode = {
   }
 };
 const surveyResultsColumns = [ 'name', 'team', 'docSource', 'status', 'user', 'lastUpdateTime' ];
+export const surveyResultFields = [
+  '_id', 'answers', 'user', 'team', 'type', 'status', 'lastUpdateTime', 'source', 'app', 'androidId', 'parentId',
+  'parent._id', 'parent.name', 'parent.teamId'
+];
 
 @Component({
   selector: 'planet-submissions',
@@ -122,6 +127,7 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   @ViewChild(MatPaginator) paginator: MatPaginator;
   @ViewChild(MatSort) sort: MatSort;
   @ViewChild(SubmissionsDataComponent) dataView: SubmissionsDataComponent;
+  @ViewChild(SubmissionsResultsComponent) surveyResults: SubmissionsResultsComponent;
   submissions = new MatTableDataSource();
   onDestroy$ = new Subject<void>();
   statusOptions: any = [
@@ -143,6 +149,7 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   copyCount = 0;
   private surveyRequest: Subscription;
   survey: any;
+  chartedQuestions: number[] = [];
   isSurveyResultsRoute = false;
   routeTeamId: string | null = null;
   searchValue = '';
@@ -256,7 +263,10 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
         map(({ docs: [ submission ] }) => submission.parent)
       ))
     ).subscribe(
-      survey => this.survey = survey,
+      survey => {
+        this.survey = survey;
+        this.chartedQuestions = chartableQuestionIndexes(survey.questions);
+      },
       () => {
         this.surveyRequest = undefined;
         this.surveyView = 'responses';
@@ -290,8 +300,8 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
       this.filter.type = 'survey';
       // A team sees answers to its own survey only, never another team's copy of it
       return this.routeTeamId ?
-        { query: findDocuments({ 'parent._id': this.surveyId, type: 'survey', status: 'complete' }) } :
-        { surveyId: this.surveyId, type: 'survey' as const };
+        { query: findDocuments({ 'parent._id': this.surveyId, type: 'survey', status: 'complete' }, surveyResultFields) } :
+        { surveyId: this.surveyId, type: 'survey' as const, fields: surveyResultFields };
     }
     if (this.courseId) {
       const escapedCourseId = this.courseId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -454,7 +464,7 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   exportPdf() {
     this.chatService.listAIProviders().pipe(take(1)).subscribe(providers => {
       const chatDisabled = providers.length === 0;
-      const hasCharts = this.survey.questions.some(question => chartableTypes.includes(question.type));
+      const hasCharts = this.chartedQuestions.length > 0;
       this.dialogsFormService.openDialogsForm<SurveyPdfOptions>(
         $localize`Export PDF`,
         [

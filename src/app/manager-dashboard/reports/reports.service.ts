@@ -331,7 +331,7 @@ export class ReportsService {
 
   getVoicesCreated() {
     return this.couchService.get('news/_all_docs', { params: { include_docs: 'true' } })
-      .pipe(map((data: any) => data.rows.map((row: any) => row.doc)));
+      .pipe(map((data: any) => data.rows.map((row: any) => row.doc).filter((doc: any) => !doc.deletedDate)));
   }
 
   groupVoicesCreated(voices: any[]) {

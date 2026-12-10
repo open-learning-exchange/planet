@@ -179,6 +179,23 @@ export class CoursesService {
     this.returnUrl = '';
   }
 
+  getDraft(courseId = 'new') {
+    const draft = localStorage.getItem(this.draftKey(courseId));
+    return draft === null ? undefined : JSON.parse(draft);
+  }
+
+  saveDraft(course: any, courseId = 'new') {
+    localStorage.setItem(this.draftKey(courseId), JSON.stringify(course));
+  }
+
+  deleteDraft(courseId = 'new') {
+    localStorage.removeItem(this.draftKey(courseId));
+  }
+
+  private draftKey(courseId: string) {
+    return `courseDraft:${this.userService.get().name}:${courseId}`;
+  }
+
   updateProgress({ courseId, stepNum, passed = true }, userId?) {
     if (this.progressUpdateInProgress === true) {
       return;
