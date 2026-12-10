@@ -131,13 +131,30 @@ const validateTransaction = (data: any): void => {
  */
 export const submitTransaction = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { teamId, teamType, teamPlanetCode, type, description, amount, date, status, _attachments, _id, _rev } = req.body;
+    const {
+      teamId,
+      teamType,
+      teamPlanetCode,
+      type,
+      description,
+      amount,
+      date,
+      status,
+      _attachments,
+      'exchangeRate': existingExchangeRate,
+      _id,
+      _rev
+    } = req.body;
 
     validateTransaction(req.body);
 
     const keys = await getKeys('currency');
     const key = keys[CURRENCY_PROVIDER];
-    const exchangeRate = key ? await fetchCurrencyRate(date) : undefined;
+    const exchangeRate = existingExchangeRate ?
+      existingExchangeRate :
+      key ?
+        await fetchCurrencyRate(date) :
+        undefined;
 
     const transactionDoc: TransactionDoc = {
       'docType': 'transaction',
