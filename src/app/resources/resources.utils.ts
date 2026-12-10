@@ -10,6 +10,7 @@ interface ResourceAttachment {
 }
 
 interface ResourceDocumentWithAttachments {
+  title?: string;
   openWhichFile?: string;
   _attachments?: Record<string, ResourceAttachment>;
 }
@@ -23,6 +24,18 @@ export const resourceAttachmentFilename = (doc?: ResourceDocumentWithAttachments
     return doc.openWhichFile;
   }
   return Object.keys(attachments)[0] ?? '';
+};
+
+// Windows also drops trailing dots and spaces from filenames
+export const resourceDownloadFilename = (doc?: ResourceDocumentWithAttachments | null): string => {
+  const filename = resourceAttachmentFilename(doc);
+  const title = (doc?.title ?? '').replace(/[/\\:*?"<>|]/g, '-').trim().replace(/[. ]+$/, '');
+  if (!title) {
+    return filename;
+  }
+  const basename = filename.split('/').pop() ?? '';
+  const extension = basename.includes('.') ? basename.slice(basename.lastIndexOf('.')) : '';
+  return title.toLowerCase().endsWith(extension.toLowerCase()) ? title : title + extension;
 };
 
 const fileTypeFor = (value: string) => fileTypes.find(fileType => fileType.value === value);

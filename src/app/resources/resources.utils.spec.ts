@@ -1,5 +1,5 @@
 import {
-  formatResourceAttachmentSize, formatResourceAttachmentsSize, resourceAttachmentFilename, resourceFileType
+  formatResourceAttachmentSize, formatResourceAttachmentsSize, resourceAttachmentFilename, resourceDownloadFilename, resourceFileType
 } from './resources.utils';
 
 describe('resource attachment utilities', () => {
@@ -74,6 +74,18 @@ describe('resource attachment utilities', () => {
     [ 'the start file of a bundle', { openWhichFile: 'week1.pdf', _attachments: { 'week1.pdf': {}, 'week2.pdf': {} } }, 'pdf' ]
   ])('classifies the file type from %s', (_, doc, fileType) => {
     expect(resourceFileType(doc)?.value).toBe(fileType);
+  });
+
+  it.each([
+    [ 'the title and the stored extension', { title: 'image', _attachments: { 'review-image-1024x587.jpg': {} } }, 'image.jpg' ],
+    [ 'invalid filename characters', { title: 'Q1/Q2: "Sales" <draft>?', _attachments: { 'r.pdf': {} } }, 'Q1-Q2- -Sales- -draft--.pdf' ],
+    [ 'a title that already ends with the extension', { title: 'Notes.PDF', _attachments: { 'notes.pdf': {} } }, 'Notes.PDF' ],
+    [ 'a title ending in dots and spaces', { title: 'Draft. ', _attachments: { 'd.txt': {} } }, 'Draft.txt' ],
+    [ 'a web bundle', { title: 'Game', openWhichFile: 'g/index.html', _attachments: { 'g/index.html': {}, 'a.js': {} } }, 'Game.html' ],
+    [ 'a stored file without an extension', { title: 'Lesson', _attachments: { 'v1.2/lesson': {} } }, 'Lesson' ],
+    [ 'the stored filename when there is no title', { title: ' ', _attachments: { 'report.pdf': {} } }, 'report.pdf' ]
+  ])('names the download from %s', (_, doc, filename) => {
+    expect(resourceDownloadFilename(doc)).toBe(filename);
   });
 
 });
