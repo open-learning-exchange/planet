@@ -129,8 +129,11 @@ describe('CommunityComponent remote exchange behavior', () => {
     const couchService = {
       findAll: vi.fn((_db: unknown, _query: unknown) => of([])),
       get: vi.fn(() => of({ _id: 'remote@local', description: '' })),
-      updateDocument: vi.fn((_db: string, _doc: unknown) => of({}))
+      updateDocument: vi.fn((_db: string, _doc: unknown) => of({})),
+      bulkDocs: vi.fn()
     };
+    const dialogsLoadingService = { start: vi.fn(), stop: vi.fn() };
+    const planetMessageService = { showAlert: vi.fn() };
     const userChange$ = new Subject<any>();
     const currentUser: any = { value: user };
     const userService = { get: vi.fn(() => currentUser.value), userChange$ };
@@ -144,10 +147,10 @@ describe('CommunityComponent remote exchange behavior', () => {
       stateService as any,
       newsService as any,
       dialogsFormService as any,
-      {} as any,
+      dialogsLoadingService as any,
       teamsService as any,
       couchService as any,
-      {} as any,
+      planetMessageService as any,
       userService as any,
       usersService as any,
       {} as any,
@@ -159,7 +162,7 @@ describe('CommunityComponent remote exchange behavior', () => {
 
     return {
       component, couchService, dialog, dialogsFormService, newsService, routeParamMap, router, stateService, teamsService, userChange$,
-      currentUser, challengesService
+      currentUser, challengesService, planetMessageService
     };
   };
 
@@ -306,20 +309,45 @@ describe('CommunityComponent remote exchange behavior', () => {
   });
 
   it('blocks local mutation handlers when invoked directly on a remote exchange', () => {
-    const { component, dialog, dialogsFormService } = createComponent();
+    const { component, couchService, dialog, dialogsFormService } = createComponent();
 
     component.openAddMessageDialog();
     component.postMessage({ message: 'Voice' }, undefined, undefined);
-    component.openAddLinkDialog();
+    component.openLinkDialog();
+    component.openLinkDialog({});
     component.openDeleteLinkDialog({});
+    component.moveLink([ { _id: 'l1' }, { _id: 'l2' } ], 0, 1);
     component.confirmDeleteDescription();
     component.openChangeTitleDialog({ member: {} });
     component.openDescriptionDialog();
-    component.toggleDeleteMode();
 
     expect(dialog.open).not.toHaveBeenCalled();
     expect(dialogsFormService.openDialogsForm).not.toHaveBeenCalled();
-    expect(component.deleteMode).toBe(false);
+    expect(couchService.bulkDocs).not.toHaveBeenCalled();
+  });
+
+  it('saves only the moved links and keeps their new revs without reloading', () => {
+    const { component, couchService, teamsService } = createComponent('nation', null);
+    const [ a, b, c ] = [ { _id: 'a', _rev: '1', order: 0 }, { _id: 'b', _rev: '1', order: 1 }, { _id: 'c', _rev: '1', order: 2 } ];
+    component.links = [ a, b, c ];
+    couchService.bulkDocs.mockReturnValue(of({ res: [ { ok: true, id: 'b', rev: '2' }, { ok: true, id: 'a', rev: '2' } ] }));
+
+    component.moveLink(component.links, 1, -1);
+
+    expect(couchService.bulkDocs).toHaveBeenCalledWith('teams', [ { ...b, order: 0 }, { ...a, order: 1 } ]);
+    expect(component.links).toEqual([ { ...b, order: 0, _rev: '2' }, { ...a, order: 1, _rev: '2' }, c ]);
+    expect(teamsService.getTeamMembers).not.toHaveBeenCalled();
+  });
+
+  it('alerts and reloads the links when CouchDB rejects part of a reorder', () => {
+    const { component, couchService, planetMessageService, teamsService } = createComponent('nation', null);
+    component.links = [ { _id: 'a', order: 0 }, { _id: 'b', order: 1 } ];
+    couchService.bulkDocs.mockReturnValue(of({ res: [ { ok: true, id: 'b', rev: '2' }, { id: 'a', error: 'conflict' } ] }));
+
+    component.moveLink(component.links, 0, 1);
+
+    expect(planetMessageService.showAlert).toHaveBeenCalled();
+    expect(teamsService.getTeamMembers).toHaveBeenCalled();
   });
 
   it('cancels the previous exchange load when the route code changes', () => {
