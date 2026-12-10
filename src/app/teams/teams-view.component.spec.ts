@@ -1,4 +1,4 @@
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { TablesAddDialogComponent } from '@shared/tables/tables-add-dialog.component';
@@ -81,6 +81,28 @@ describe('TeamsViewComponent task projections', () => {
     expect(dialogsLoadingService.start).toHaveBeenCalledTimes(1);
     expect(dialogsLoadingService.stop).toHaveBeenCalledTimes(1);
     expect(dialogRef.close).toHaveBeenCalled();
+  });
+
+  it('keeps the overlay up until the refresh after linking resources', () => {
+    const component: any = Object.create(TeamsViewComponent.prototype);
+    const dialogsLoadingService = { stop: vi.fn() };
+    const dialogRef = { close: vi.fn() };
+    const refresh = new Subject<any>();
+    let dialogCfg: any;
+    component.dialog = { open: vi.fn((_, cfg) => (dialogCfg = cfg, dialogRef)) };
+    component.dialogsLoadingService = dialogsLoadingService;
+    component.teamsService = { linkResourcesToTeam: () => of([]) };
+    component.resources = [];
+    component.getMembers = () => refresh;
+
+    component.openResourcesDialog();
+    dialogCfg.data.okClick([ { _id: 'r1' } ]);
+
+    expect(dialogRef.close).toHaveBeenCalled();
+    expect(dialogsLoadingService.stop).not.toHaveBeenCalled();
+    refresh.next([]);
+    refresh.complete();
+    expect(dialogsLoadingService.stop).toHaveBeenCalledTimes(1);
   });
 
   it('notifies members only when a join request is written', () => {

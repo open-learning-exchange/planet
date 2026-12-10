@@ -18,6 +18,7 @@ describe('MeetupsAddComponent authorization', () => {
     const notificationsService = { notifyMeetupChange: vi.fn(() => of(null)) };
     const planetMessageService = { showAlert: vi.fn(), showMessage: vi.fn() };
     const router = { navigate: vi.fn() };
+    const dialogsLoadingService = { start: vi.fn(), stop: vi.fn() };
     const meetupService = {
       canEditMeetup: vi.fn((meetup: any, context: any = {}) =>
         !!activeUser?._id && !context.readOnly && (
@@ -36,7 +37,8 @@ describe('MeetupsAddComponent authorization', () => {
       { get: vi.fn(() => activeUser) } as any,
       { configuration: { code: 'planet' } } as any,
       meetupService as any,
-      notificationsService as any
+      notificationsService as any,
+      dialogsLoadingService as any
     );
     const setMeetupData = vi.spyOn(component, 'setMeetupData');
     const goBack = vi.spyOn(component, 'goBack').mockImplementation(() => {});
@@ -47,6 +49,7 @@ describe('MeetupsAddComponent authorization', () => {
       planetMessageService,
       router,
       meetupService,
+      dialogsLoadingService,
       setMeetupData,
       goBack,
       setUser: (newUser: any) => activeUser = newUser
@@ -160,6 +163,20 @@ describe('MeetupsAddComponent authorization', () => {
       title: 'Changed meetup', createdBy: 'ann', sourcePlanet: 'child',
       link: { teams: 'team-1' }, sync: { type: 'sync', planetCode: 'child' }
     }));
+  });
+
+  it('releases the page and marks the edits unsaved again when the save fails', () => {
+    const { component, couchService, planetMessageService, dialogsLoadingService, goBack } = createComponent(creator);
+    component.setMeetupData({ _id: 'm1', _rev: '1-a', createdBy: 'ann' });
+    component.hasUnsavedChanges = false;
+    couchService.updateDocument = vi.fn(() => throwError(new Error('offline')));
+
+    component.updateMeetup({ title: 'Changed meetup', startDate: null, endDate: null });
+
+    expect(dialogsLoadingService.stop).toHaveBeenCalled();
+    expect(planetMessageService.showAlert).toHaveBeenCalledWith('There was a problem saving your changes.');
+    expect(component.hasUnsavedChanges).toBe(true);
+    expect(goBack).not.toHaveBeenCalled();
   });
 
   it('rechecks authorization against the loaded meetup before persisting', () => {

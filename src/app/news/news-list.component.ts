@@ -419,9 +419,8 @@ export class NewsListComponent implements OnInit, OnChanges, AfterViewInit, OnDe
     this.newsService.postNews(
       { ...oldNews, ...newNews },
       oldNews._id ? this.editSuccessMessage : $localize`Reply has been posted successfully.`
-    ).subscribe(() => {
+    ).pipe(finalize(() => this.dialogsLoadingService.stop())).subscribe(() => {
       dialogRef.close();
-      this.dialogsLoadingService.stop();
       const repliedTo = oldNews._id ? undefined : this.itemsById.get(oldNews.replyTo)?.doc;
       if (repliedTo) {
         const link = this.useReplyRoutes ? `/voices/${repliedTo._id}` : this.router.url.split(/[;?#]/)[0];
@@ -431,7 +430,7 @@ export class NewsListComponent implements OnInit, OnChanges, AfterViewInit, OnDe
       if (!oldNews._id && this.viewableBy === 'community') {
         this.challengesProgressService.record('voice_reply').subscribe();
       }
-    });
+    }, () => this.planetMessageService.showAlert($localize`There was a problem saving your changes.`));
   }
 
   openDeleteDialog(news) {

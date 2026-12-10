@@ -680,13 +680,12 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
           this.teamsService.updateTeam({
             ...this.team,
             courses: [ ...(this.team.courses || []), ...newCourses ].sort((a, b) => a.courseTitle.localeCompare(b.courseTitle))
-          }).subscribe((updatedTeam) => {
+          }).pipe(finalize(() => this.dialogsLoadingService.stop())).subscribe((updatedTeam) => {
             this.team = updatedTeam;
             this.visibleCourses = [ ...this.visibleCourses, ...newCourses ]
               .sort((a, b) => a.courseTitle.localeCompare(b.courseTitle));
             dialogRef.close();
-            this.dialogsLoadingService.stop();
-          });
+          }, () => this.planetMessageService.showAlert($localize`There was a problem saving your changes.`));
         },
         mode: 'courses',
         excludeIds: initialCourses.map(c => c._id)
@@ -736,11 +735,14 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
       maxHeight: '90vh',
       data: {
         okClick: (resources: any[]) => {
-          this.teamsService.linkResourcesToTeam(resources, this.team)
-            .pipe(switchMap(() => this.getMembers())).subscribe(() => {
-              dialogRef.close();
-              this.dialogsLoadingService.stop();
-            });
+          this.teamsService.linkResourcesToTeam(resources, this.team).subscribe(() => {
+            dialogRef.close();
+            // The overlay holds until the refresh, so a reopened picker excludes the new links
+            this.getMembers().pipe(finalize(() => this.dialogsLoadingService.stop())).subscribe();
+          }, () => {
+            dialogRef.componentInstance.submitFailed();
+            this.planetMessageService.showAlert($localize`There was a problem saving your changes.`);
+          });
         },
         excludeIds: this.resources.filter(r => r.resource).map(r => r.resource._id),
         canAdd: true, db: this.dbName, linkId: this.teamId, resource
