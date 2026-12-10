@@ -23,12 +23,14 @@ const isValidDate = (dateString: string, timestamp: number): boolean => {
 
 };
 
-export const getCurrencyRate = async (req: Request, res: Response) => {
+export type CurrencyParams = { timestamp?: string };
+
+export const getCurrencyRate = async (req: Request<CurrencyParams>, res: Response) => {
 
   const { timestamp } = req.params;
-  const parsedTimestamp = parseInt(timestamp, 10);
+  const parsedTimestamp = timestamp ? parseInt(timestamp, 10) : Date.now();
 
-  const dateObject = timestamp ? new Date(parsedTimestamp) : new Date();
+  const dateObject = new Date(parsedTimestamp);
   // Use Chinese locale because that matches closest to YYYY-MM-DD used in the API
   const date = dateObject.toLocaleDateString('zh-CN', {
     'timeZone': 'UTC',
