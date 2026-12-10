@@ -183,7 +183,7 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
     return this.submissionsService.getSubmissions(findDocuments(
       { 'user.name': this.userService.get().name, parentId: { $in: parentIds } },
       [ 'parentId', 'parent._rev', 'status', 'answers' ]
-    )).pipe(catchError(() => of([])));
+    )).pipe(catchError(() => of([])), startWith([]));
   }
 
   setStepButtonStatus(step, stepNum, stepClickedNum = stepNum, getPrevious = true) {
