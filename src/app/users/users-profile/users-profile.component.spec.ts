@@ -60,6 +60,15 @@ describe('UserProfileComponent', () => {
     expect(backButton).toBeNull();
   });
 
+  it('offers no password change in the dialog for a member who no longer exists', () => {
+    vi.spyOn(userService, 'findUserDoc').mockReturnValue(of(undefined));
+    component.isDialog = true;
+
+    component.profileView();
+
+    expect(component.editable).toBe(false);
+  });
+
   it('shows the placeholder without requesting an image for a local user with no photo', () => {
     component.userDetail = { name: 'member' };
     fixture.detectChanges();
