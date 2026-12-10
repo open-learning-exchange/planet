@@ -2,9 +2,9 @@ import { Injectable } from '@angular/core';
 import { switchMap } from 'rxjs/operators';
 import { of } from 'rxjs';
 
-import { PouchAuthService } from '@shared/database/pouch-auth.service';
 import { StateService } from '@shared/state.service';
 
+import { AuthService } from './auth.service';
 import { UserService } from './user.service';
 
 // Guard simply ensures user data is fetched for application
@@ -13,7 +13,7 @@ export class UserGuard {
 
   constructor(
     private userService: UserService,
-    private pouchAuthService: PouchAuthService,
+    private authService: AuthService,
     private stateService: StateService
   ) { }
 
@@ -23,7 +23,7 @@ export class UserGuard {
   }
 
   canActivateChild() {
-    return this.pouchAuthService.getSessionInfo().pipe(
+    return this.authService.getSessionInfo().pipe(
       switchMap((sessionInfo) => {
         const user = this.userService.get();
         if (this.skipNewUserRequests(sessionInfo.userCtx, user)) {

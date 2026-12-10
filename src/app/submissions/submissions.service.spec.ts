@@ -4,12 +4,11 @@ import { TestBed } from '@angular/core/testing';
 import { findDocuments } from '@shared/database/mango-queries';
 import { MarkdownRenderService } from '@shared/markdown/markdown-render.service';
 
-import { SubmissionsService } from './submissions.service';
+import { SubmissionsService, SurveyPdfOptions } from './submissions.service';
 import { attemptPasses } from '../courses/courses.utils';
 
 describe('SubmissionsService survey exports', () => {
   let service: SubmissionsService;
-  let csvService: { exportCSV: ReturnType<typeof vi.fn> };
   let dialogsLoadingService: { stop: ReturnType<typeof vi.fn> };
   let planetMessageService: { showAlert: ReturnType<typeof vi.fn>, showMessage: ReturnType<typeof vi.fn> };
   let pdfService: { download: ReturnType<typeof vi.fn> };
@@ -36,7 +35,6 @@ describe('SubmissionsService survey exports', () => {
   };
 
   beforeEach(() => {
-    csvService = { exportCSV: vi.fn() };
     dialogsLoadingService = { stop: vi.fn() };
     planetMessageService = { showAlert: vi.fn(), showMessage: vi.fn() };
     pdfService = { download: vi.fn().mockResolvedValue(undefined) };
@@ -47,7 +45,6 @@ describe('SubmissionsService survey exports', () => {
       { configuration: { name: 'Planet', code: 'planet-1' } } as any,
       coursesService as any,
       {} as any,
-      csvService as any,
       planetMessageService as any,
       dialogsLoadingService as any,
       { getChildPlanets: vi.fn().mockReturnValue(of([])) } as any,
@@ -56,11 +53,6 @@ describe('SubmissionsService survey exports', () => {
       TestBed.inject(MarkdownRenderService),
       'en-US'
     );
-    vi.spyOn(service, 'getSubmissionsExport').mockReturnValue(of([
-      [ submissionWithEmbeddedTeam ],
-      1,
-      [ 'Question' ]
-    ]) as any);
   });
 
   it('starts each recorded response fresh without looking up an earlier submission', () => {
@@ -77,6 +69,15 @@ describe('SubmissionsService survey exports', () => {
     expect(service.submission.answers).toEqual([]);
     expect(service.submission.team).toEqual(team);
     expect(couchService.post).not.toHaveBeenCalled();
+  });
+
+  it('moves to the next question in order, and past the last one back to the first still missing', () => {
+    const submission = { answers: [ undefined, { passed: true }, { passed: true } ], parent: { questions: [ {}, {}, {}, {} ] } };
+
+    expect(service.nextQuestion(submission, 0, 'passed')).toBe(1);
+    expect(service.nextQuestion(submission, 3, 'passed')).toBe(0);
+    const answered = { ...submission, answers: [ 1, 2, 3, 4 ].map(() => ({ passed: true })) };
+    expect(service.nextQuestion(answered, 1, 'passed', false)).toBe(2);
   });
 
   describe('opening a test', () => {
@@ -192,74 +193,82 @@ describe('SubmissionsService survey exports', () => {
     });
   });
 
-  it('exports a CSV submission counted through its embedded team', async () => {
-    const [ submissions ] = await service.exportSubmissionsCsv(exam, 'survey', 'team-1').toPromise();
+  it('labels the account columns as the collector\'s, numbers questions on one line, and reads answers by position', () => {
+    const survey = { ...exam, questions: [ { body: 'Question' }, { body: '### Section 2\n\nSecond' } ] };
+    const submission = {
+      ...submissionWithEmbeddedTeam, lastUpdateTime: new Date(2026, 10, 30, 9, 5).getTime(),
+      user: { name: 'collector', gender: 'female' }, answers: [ { value: 'Answer' } ]
+    };
 
-    expect(submissions.map(submission => submission._id)).toEqual([ 'submission-1' ]);
-    expect(csvService.exportCSV).toHaveBeenCalledWith(expect.objectContaining({
-      title: 'Survey - Team survey (1)'
-    }));
+    const { columns, rows } = service.surveyTable(survey, [ submission ], new Map());
+
+    expect(columns.slice(0, 3)).toEqual([ 'Submitted by', 'Submitted by: gender', 'Submitted by: age' ]);
+    expect(columns.slice(-2)).toEqual([ '1: Question', '2: Section 2 Second' ]);
+    expect(rows[0]).toMatchObject({ 'Submitted by': 'collector', Date: '2026-11-30 09:05', '1: Question': 'Answer' });
+    expect(rows[0]['2: Section 2 Second']).toBeUndefined();
   });
 
-  it('exports a PDF submission counted through its embedded team', async () => {
-    const buildPdf = vi.spyOn(service, 'buildInitialSubmissionPDF').mockReturnValue([]);
+  it('names the team the page resolved for a response that carries only its parent\'s team id', () => {
+    const teamNames = new Map([ [ 'team-1', 'Village team' ] ]);
 
-    await service.exportSubmissionsPdf(exam, 'survey', {
-      includeQuestions: true,
-      includeAnswers: true,
-      includeCharts: false,
-      includeAnalysis: false
-    }, 'team-1');
-
-    await vi.waitFor(() => expect(buildPdf).toHaveBeenCalledWith(
-      exam,
-      [ expect.objectContaining({ _id: 'submission-1' }) ],
-      [ 'Question' ],
-      expect.any(Object)
-    ));
-    expect(pdfService.download).toHaveBeenCalled();
-    expect(planetMessageService.showMessage).not.toHaveBeenCalledWith('There is no survey response');
-    await vi.waitFor(() => expect(dialogsLoadingService.stop).toHaveBeenCalledTimes(1));
+    expect(service.surveyTable(exam, [ submissionWithEmbeddedTeam ], teamNames).rows[0].Group).toBe('Village team');
+    expect(service.responseHtml(exam, submissionWithEmbeddedTeam, 0, [], teamNames)).toContain('Village team');
   });
 
-  it('stops the loading wheel and alerts when the PDF export data fails to load', async () => {
-    vi.spyOn(service, 'getSubmissionsExport').mockReturnValue(throwError(new Error('offline')));
+  const exportPdf = (options: SurveyPdfOptions) =>
+    service.exportSurveyPdf(exam, [ submissionWithEmbeddedTeam ], options, '', new Map());
+  const pdfContent = () => pdfService.download.mock.lastCall[0].content;
 
-    await service.exportSubmissionsPdf(exam, 'survey', {
-      includeQuestions: true,
-      includeAnswers: true,
-      includeCharts: false,
-      includeAnalysis: false
-    }, 'team-1');
+  it('exports the charts without a section per response by default', async () => {
+    const buildCharts = vi.spyOn(service, 'buildChartSection').mockResolvedValue(undefined);
+
+    await exportPdf({ includeCharts: true, includeResponses: false, includeAnalysis: false });
+
+    expect(buildCharts).toHaveBeenCalled();
+    expect(pdfContent().some(node => node.pageBreak === 'before' && node.html)).toBe(false);
+    expect(dialogsLoadingService.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the charts out when unticked', async () => {
+    const buildCharts = vi.spyOn(service, 'buildChartSection');
+
+    await exportPdf({ includeCharts: false, includeResponses: true, includeAnalysis: false });
+
+    expect(buildCharts).not.toHaveBeenCalled();
+  });
+
+  it('adds one section per response, headed by who submitted it, when asked', async () => {
+    await exportPdf({ includeCharts: false, includeResponses: true, includeAnalysis: false });
+
+    const sections = pdfContent().filter(node => node.pageBreak === 'before' && node.html);
+    expect(sections).toHaveLength(1);
+    expect(sections[0].html).toContain('Submitted by:');
+  });
+
+  it('stops the loading wheel and alerts when the PDF export fails', async () => {
+    pdfService.download.mockRejectedValue(new Error('offline'));
+
+    await exportPdf({ includeCharts: false, includeResponses: false, includeAnalysis: false });
 
     expect(dialogsLoadingService.stop).toHaveBeenCalledTimes(1);
     expect(planetMessageService.showAlert).toHaveBeenCalled();
-    expect(pdfService.download).not.toHaveBeenCalled();
   });
 
-  const capturePdfHtml = (exportOptions: { includeAnswers: boolean, includeQuestions: boolean }) =>
-    service.buildInitialSubmissionPDF(exam, [ submissionWithEmbeddedTeam ], [ 'Question' ], exportOptions)
-      .map(node => node.html).filter(Boolean).join('\n');
+  it('hands the survey description over as markdown', async () => {
+    await service.exportSurveyPdf({ ...exam, description: '## Welcome' }, [ submissionWithEmbeddedTeam ],
+      { includeCharts: false, includeResponses: false, includeAnalysis: false }, '', new Map());
 
-  it('hands the survey description over as markdown', () => {
-    const survey = { ...exam, description: '## Welcome' };
-    const exportOptions = { includeQuestions: true, includeAnswers: false };
-    const content = service.buildInitialSubmissionPDF(survey, [ submissionWithEmbeddedTeam ], [ 'Question' ], exportOptions);
-
-    expect(content).toContainEqual({ markdown: '## Welcome' });
+    expect(pdfContent()).toContainEqual({ markdown: '## Welcome' });
   });
 
-  it('assembles questions-only PDF content as HTML', () => {
-    const html = capturePdfHtml({ includeQuestions: true, includeAnswers: false });
+  it('assembles response PDF content as HTML with alignment classes, numbering questions without a label', () => {
+    const html = service.responseHtml(exam, submissionWithEmbeddedTeam, 0, [], new Map());
 
+    expect(html).toContain('<strong>1:</strong>');
+    expect(html).not.toContain('Question 1');
+    expect(html).not.toContain('Response 1');
     expect(html).toContain('<h3>');
-    expect(html).not.toContain('###');
     expect(html).toContain('markdown-align-left');
-  });
-
-  it('assembles response PDF content as HTML with alignment classes', () => {
-    const html = capturePdfHtml({ includeQuestions: true, includeAnswers: true });
-
     expect(html).toContain('markdown-align-right');
     expect(html).not.toContain('style="text-align');
     expect(html).not.toContain('###');
@@ -267,134 +276,44 @@ describe('SubmissionsService survey exports', () => {
 
   describe('the exported age', () => {
 
-    const time = new Date(2026, 8, 4).valueOf();
+    const submitted = new Date(2026, 8, 4).valueOf();
 
-    const exportedAgeOf = async (user: any) => {
-      vi.spyOn(service, 'getSubmissionsExport').mockReturnValue(of([
-        [ { ...submissionWithEmbeddedTeam, user } ],
-        time,
-        [ 'Question' ]
-      ]) as any);
-      await service.exportSubmissionsCsv(exam, 'survey', 'team-1').toPromise();
-      return csvService.exportCSV.mock.lastCall[0].data[0]['Age (years)'];
-    };
+    const exportedAgeOf = (user: any) => service.surveyTable(
+      exam, [ { ...submissionWithEmbeddedTeam, lastUpdateTime: submitted, user } ], new Map()
+    ).rows[0]['Submitted by: age'];
 
-    it('counts the years lived when the submission carries a birth date', async () => {
-      expect(await exportedAgeOf({ birthDate: new Date(1998, 8, 4).toJSON(), age: 12 })).toBe(28);
+    it('counts the years lived at submission when the submission carries a birth date', () => {
+      expect(exportedAgeOf({ birthDate: new Date(1998, 8, 4).toJSON(), age: 12 })).toBe(28);
     });
 
-    it('falls back to the age myPlanet sent when there is no birth date', async () => {
-      expect(await exportedAgeOf({ age: 20 })).toBe(20);
+    it('falls back to the age myPlanet sent when there is no birth date', () => {
+      expect(exportedAgeOf({ age: 20 })).toBe(20);
     });
 
-    it('exports an age of zero rather than calling it unknown', async () => {
-      expect(await exportedAgeOf({ age: 0 })).toBe(0);
+    it('exports an age of zero rather than calling it unknown', () => {
+      expect(exportedAgeOf({ age: 0 })).toBe(0);
     });
 
-    it('exports N/A when the age is blank or missing', async () => {
-      expect(await exportedAgeOf({ age: '' })).toBe('N/A');
-      expect(await exportedAgeOf({})).toBe('N/A');
+    it('exports N/A when the age is blank or missing', () => {
+      expect(exportedAgeOf({ age: '' })).toBe('N/A');
+      expect(exportedAgeOf({})).toBe('N/A');
     });
 
   });
 
-  it('preserves an age of zero in the AI analysis payload', async () => {
-    const getPrompt = vi.fn().mockReturnValue(of({ chat: 'Analysis' }));
-    (service as any).chatService = { getPrompt };
+  it('streams the AI analysis as an unsaved turn, without the collector\'s age and gender', async () => {
+    const streamPrompt = vi.fn().mockReturnValue(of({ type: 'partial', response: 'Analy' }, { type: 'final', completionText: 'Analysis' }));
+    (service as any).chatService = { streamPrompt };
 
-    await service.analyseResponses(
+    const analysis = await service.analyseResponses(
       { ...exam, type: 'survey', description: '', questions: [ { body: 'Question', type: 'text' } ] },
-      [ { ...submissionWithEmbeddedTeam, user: { age: 0 } } ]
+      [ { ...submissionWithEmbeddedTeam, user: { age: 34, gender: 'female' } } ]
     );
 
-    expect(getPrompt.mock.calls[0][0].content).toContain('"age": 0');
-  });
-
-  it('sends only a specified gender in the AI analysis payload', async () => {
-    const getPrompt = vi.fn().mockReturnValue(of({ chat: 'Analysis' }));
-    (service as any).chatService = { getPrompt };
-
-    await service.analyseResponses(
-      { ...exam, type: 'survey', description: '', questions: [ { body: 'Question', type: 'text' } ] },
-      [ { ...submissionWithEmbeddedTeam, user: { age: 20 } }, { ...submissionWithEmbeddedTeam, user: { age: 20, gender: ' Other ' } } ]
-    );
-
-    const { content } = getPrompt.mock.calls[0][0];
-    expect(content).toContain('"gender": "other"');
-    expect(content).not.toContain('didNotSpecify');
-  });
-
-  it('charts a myPlanet Other answer, saved as the typed text alone, as Other', () => {
-    const question = { index: 0, type: 'select', hasOtherOption: true, choices: [ { id: 'a', text: 'Yes' } ] };
-    const submissions = [
-      { _id: 'planet-other', answers: [ { value: { id: 'other', text: 'Maybe', isOther: true } } ] },
-      { _id: 'myplanet-other', answers: [ { value: 'Maybe' } ] },
-      { _id: 'myplanet-choice', answers: [ { value: 'Yes' } ] }
-    ];
-
-    const { labels, data } = service.aggregateQuestionResponses(question, submissions, 'count');
-
-    expect(labels).toEqual([ 'Yes', 'Other' ]);
-    expect(data).toEqual([ 1, 2 ]);
-  });
-
-  it('charts translated answers by choice id and counts every response from one collector', () => {
-    const question = { index: 0, type: 'select', choices: [ { id: 'a', text: 'Yes' }, { id: 'b', text: 'No' } ] };
-    const collector = { _id: 'org.couchdb.user:collector' };
-    const submissions = [
-      { user: collector, answers: [ { value: { id: 'a', text: 'Sí' } } ] },
-      { user: collector, answers: [ { value: { id: 'a', text: 'Sí' } } ] },
-      { user: collector, answers: [ { value: { id: 'b', text: 'No' } } ] }
-    ];
-
-    const { labels, data } = service.aggregateQuestionResponses(question, submissions, 'count');
-
-    expect(labels).toEqual([ 'Yes', 'No' ]);
-    expect(data).toEqual([ 2, 1 ]);
-  });
-
-  it('counts a response once per bar and skips Other once the question drops it', () => {
-    const question = { index: 0, type: 'selectMultiple', choices: [ { id: 'a', text: 'Red' }, { id: 'b', text: 'Red' } ] };
-    const submissions = [
-      { answers: [ { value: [ { id: 'a', text: 'Red' }, { id: 'b', text: 'Red' }, { id: 'other', text: 'Pink', isOther: true } ] } ] }
-    ];
-
-    const { labels, responseCounts, totalSelections } = service.aggregateQuestionResponses(question, submissions, 'count');
-
-    expect(labels).toEqual([ 'Red' ]);
-    expect(responseCounts).toEqual([ 1 ]);
-    expect(totalSelections).toBe(1);
-  });
-
-  it('gives multiple choice percentages of responses and of selections', () => {
-    const question = { index: 0, type: 'selectMultiple', choices: [ { id: 'a', text: 'Red' }, { id: 'b', text: 'Blue' } ] };
-    const collector = { _id: 'org.couchdb.user:collector' };
-    const submissions = [
-      { user: collector, answers: [ { value: [ { id: 'a', text: 'Rojo' }, { id: 'b', text: 'Azul' } ] } ] },
-      { user: collector, answers: [ { value: [ { id: 'b', text: 'Azul' } ] } ] }
-    ];
-
-    const byResponses = service.aggregateQuestionResponses(question, submissions, 'percent', 'responses');
-    const bySelections = service.aggregateQuestionResponses(question, submissions, 'percent', 'selections');
-
-    expect(byResponses).toMatchObject({ responseCounts: [ 1, 2 ], totalResponses: 2, data: [ 50, 100 ] });
-    expect(bySelections).toMatchObject({ totalSelections: 3, data: [ 33.3, 66.7 ] });
-  });
-
-  it('gives percentages of the responses that answered the question', () => {
-    const question = { index: 1, type: 'selectMultiple', choices: [ { id: 'a', text: 'Red' }, { id: 'b', text: 'Blue' } ] };
-    const submissions = [
-      { answers: [ { value: 'x' }, { value: [ { id: 'a', text: 'Red' } ] } ] },
-      { answers: [ { value: 'x' }, { value: [ { id: 'a', text: 'Red' } ] } ] },
-      { answers: [ { value: 'x' }, { value: [] } ] },
-      { answers: [ { value: 'x' } ] },
-      { answers: [ { value: 'x' }, { value: [ { id: 'other', text: 'Pink', isOther: true } ] } ] }
-    ];
-
-    const { totalResponses, data } = service.aggregateQuestionResponses(question, submissions, 'percent');
-
-    expect(totalResponses).toBe(3);
-    expect(data).toEqual([ 66.7, 0 ]);
+    const [ { content, save } ] = streamPrompt.mock.calls[0];
+    expect(save).toBe(false);
+    expect(content).not.toMatch(/"age"|"gender"|userInfo/);
+    expect(analysis).toEqual({ chat: 'Analysis' });
   });
 
   it('loads survey results with one trimmed query per survey copy', () => {

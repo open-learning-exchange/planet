@@ -56,10 +56,20 @@
             },
             "index": "src/index.html",
             "tsConfig": "src/tsconfig.app.json",
+            "allowedCommonJsDependencies": [
+              "codemirror",
+              "codemirror-spell-checker",
+              "easymde",
+              "export-to-csv",
+              "html-to-pdfmake",
+              "jszip",
+              "marked",
+              "papaparse",
+              "pdfmake"
+            ],
             "polyfills": [
               "@angular/localize/init",
-              "zone.js",
-              "src/polyfills.ts"
+              "zone.js"
             ],
             "assets": [
               "src/assets",
@@ -317,8 +327,7 @@
             ],
             "exclude": [
               "src/**/notifications.component.spec.ts",
-              "src/**/login.component.spec.ts",
-              "src/**/resources.component.spec.ts"
+              "src/**/login.component.spec.ts"
             ]
           }
         },

@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, Input } from '@angular/core';
+import { Component, ElementRef, OnInit, OnDestroy, Input, ViewChild } from '@angular/core';
 import {
   FormBuilder, FormControl, FormGroup, FormsModule, ReactiveFormsModule
 } from '@angular/forms';
@@ -6,29 +6,35 @@ import { Router, ActivatedRoute, ParamMap } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { EMPTY, Observable, Subject, forkJoin, of, throwError } from 'rxjs';
 import { takeUntil, switchMap, catchError, finalize, map } from 'rxjs/operators';
-import { DatePipe, Location } from '@angular/common';
+import { DatePipe, Location, NgTemplateOutlet } from '@angular/common';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconAnchor, MatIconButton, MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
+import { MatMenuTrigger, MatMenu, MatMenuContent, MatMenuItem } from '@angular/material/menu';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatRadioGroup, MatRadioButton } from '@angular/material/radio';
+import { MatDrawer, MatDrawerContainer, MatDrawerContent } from '@angular/material/sidenav';
 
 import { UserService } from '@shared/auth/user.service';
+import { DeviceInfoService } from '@shared/ui/device-info.service';
 import { CouchService } from '@shared/database/couchdb.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { ChallengesProgressService } from '@shared/challenges/challenges-progress.service';
 import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.component';
 import { PlanetMarkdownTextboxComponent } from '@shared/markdown/planet-markdown-textbox.component';
+import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
 import { CanComponentDeactivate } from '@shared/unsaved-changes/unsaved-changes.guard';
 import { UnsavedChangesPromptComponent } from '@shared/unsaved-changes/unsaved-changes-prompt.component';
+import { deepEqual } from '@shared/utils';
 
 import { CoursesService } from '../courses/courses.service';
 import { blockingStepIndex } from '../courses/courses.utils';
 import { SubmissionsService } from '../submissions/submissions.service';
 import { Exam, ExamQuestion } from './exams.model';
 import { ExamsQuestionFrameComponent } from './exams-question-frame.component';
+import { ExamsPageComponent } from './exams-page.component';
+import { ExamsQuestionListComponent } from './exams-question-list.component';
 import { ExamsTakeWidgetComponent } from './exams-take/exams-take-widget.component';
 import {
   ExamAnswerOption, ExamAnswerValue, isExamAnswerOption, examAnswerValidator
@@ -41,6 +47,7 @@ interface ExamViewForm {
 @Component({
   selector: 'planet-exams-view',
   templateUrl: './exams-view.component.html',
+  styleUrls: [ './exams-view.component.scss' ],
   imports: [
     MatToolbar,
     MatIconAnchor,
@@ -48,6 +55,7 @@ interface ExamViewForm {
     MatIconButton,
     MatMenuTrigger,
     MatMenu,
+    MatMenuContent,
     MatMenuItem,
     PlanetMarkdownComponent,
     MatFormField,
@@ -58,8 +66,15 @@ interface ExamViewForm {
     MatRadioGroup,
     MatRadioButton,
     MatButton,
+    MatDrawerContainer,
+    MatDrawer,
+    MatDrawerContent,
+    NgTemplateOutlet,
     DatePipe,
     ExamsQuestionFrameComponent,
+    PlanetLoadingSpinnerComponent,
+    ExamsPageComponent,
+    ExamsQuestionListComponent,
     ExamsTakeWidgetComponent
   ]
 })
@@ -97,6 +112,13 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
   slideAnimationVariant: 'a' | 'b' = 'a';
   isInternalNavigation = false;
   isFinished = false;
+  currentSubmission: any;
+  answeredQuestions: boolean[] = [];
+  responseIds: string[] = history.state?.responseIds || [];
+  readonly isMobile = this.deviceInfoService.isMobile;
+  drawerOpened = !this.isMobile();
+
+  @ViewChild('responseView') responseView?: ElementRef<HTMLElement>;
 
   readonly examForm: FormGroup<ExamViewForm>;
   get answer(): FormControl<ExamAnswerValue> {
@@ -104,6 +126,19 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
   }
   get isScoredQuestion(): boolean {
     return (this.question?.correctChoice || '').length > 0;
+  }
+  get showPage(): boolean {
+    return this.examType === 'survey' && this.mode === 'view';
+  }
+  get showDrawer(): boolean {
+    return !this.isDialog && !this.previewMode && this.maxQuestions > 1;
+  }
+  // Notifications and course progress read answers without gaps
+  get lastPickable(): number {
+    return this.mode === 'take' && this.unansweredQuestions?.length ? this.unansweredQuestions[0] - 1 : this.maxQuestions - 1;
+  }
+  get responseIndex(): number {
+    return this.responseIds.indexOf(this.submissionId);
   }
   get disableFrameNext(): boolean {
     return this.isLoading ||
@@ -124,6 +159,7 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
     private formBuilder: FormBuilder,
     private location: Location,
     private challengesProgressService: ChallengesProgressService,
+    private deviceInfoService: DeviceInfoService,
   ) {
     this.examForm = this.formBuilder.group({
       answer: this.formBuilder.control<ExamAnswerValue>(null, { validators: examAnswerValidator })
@@ -237,7 +273,12 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
     this.isNewQuestion = true;
     this.answer.setValue(null);
     this.currentAnswer = null;
+    // The reader is reused for the next response, scroll position included
+    this.responseView?.nativeElement.scrollTo({ top: 0 });
     if (submissionId) {
+      if (submissionId !== this.submissionId) {
+        this.isLoading = true;
+      }
       this.fromSubmission = true;
       this.mode = mode || 'grade';
       this.grade = mode === 'take' ? 0 : undefined;
@@ -304,7 +345,7 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
     this.isLoading = false;
   }
 
-  nextQuestion({ nextClicked = false, isFinish = false }: { nextClicked?: boolean, isFinish?: boolean } = {}) {
+  nextQuestion({ nextClicked = false, isFinish = false, target }: { nextClicked?: boolean, isFinish?: boolean, target?: number } = {}) {
     this.dialogsLoadingService.start();
     const { correctAnswer, obs }: { correctAnswer?: boolean | undefined, obs: any } = this.createAnswerObservable(isFinish);
     const previousStatus = this.previewMode ? 'preview' : this.submissionsService.submission.status;
@@ -315,7 +356,9 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
         this.answer.setValue(null);
         this.currentAnswer = null;
       } else {
-        this.routeToNext(nextQuestion, previousStatus);
+        // Re-grading a complete submission also returns -1
+        const keepTarget = target !== undefined && (nextQuestion !== -1 || previousStatus === 'complete');
+        this.routeToNext(keepTarget ? target : nextQuestion, previousStatus);
         if (isFinish) {
           this.challengesProgressService.recordThenAnnounce(
             this.courseId, 'survey_complete', 'exam_pass', 'course_step', 'course_complete'
@@ -325,27 +368,43 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
     }, () => this.planetMessageService.showAlert($localize`Your answer could not be saved`));
   }
 
+  openResponse(offset: number) {
+    this.router.navigate(
+      [ { ...this.route.snapshot.params, submissionId: this.responseIds[this.responseIndex + offset] } ],
+      { relativeTo: this.route, queryParamsHandling: 'preserve', state: { responseIds: this.responseIds } }
+    );
+  }
+
+  selectQuestion(index: number) {
+    if (this.isMobile()) {
+      this.drawerOpened = false;
+    }
+    if (this.showPage) {
+      document.getElementById(`question-${index + 1}`)?.scrollIntoView({ block: 'start' });
+      return;
+    }
+    if (this.pickSavesFirst()) {
+      this.nextQuestion({ target: index });
+    } else {
+      this.moveQuestion(index + 1 - this.questionNum);
+    }
+  }
+
+  pickSavesFirst(): boolean {
+    if (this.mode === 'grade') {
+      const saved = this.currentSubmission?.answers[this.questionNum - 1] || {};
+      return this.grade !== undefined && this.grade !== null &&
+        (this.grade !== saved.grade || (this.comment || '') !== (saved.gradeComment || ''));
+    }
+    return this.mode === 'take' && this.answer.valid && (this.currentAnswer === null || !deepEqual(this.answer.value, this.currentAnswer));
+  }
+
   nextFromFrame() {
     if (this.previewMode || this.mode === 'view') {
       this.moveQuestion(1);
       return;
     }
-    this.dialogsLoadingService.start();
-    const { correctAnswer, obs }: { correctAnswer?: boolean | undefined, obs: any } = this.createAnswerObservable();
-    const previousStatus = this.submissionsService.submission.status;
-    obs.pipe(finalize(() => this.dialogsLoadingService.stop())).subscribe(({ nextQuestion }) => {
-      if (correctAnswer === false) {
-        this.statusMessage = 'incorrect';
-        this.answer.setValue(null);
-        this.currentAnswer = null;
-        return;
-      }
-      if (this.mode === 'take' && nextQuestion === this.questionNum - 1 && this.questionNum < this.maxQuestions) {
-        this.moveQuestion(1);
-        return;
-      }
-      this.routeToNext(nextQuestion, previousStatus);
-    }, () => this.planetMessageService.showAlert($localize`Your answer could not be saved`));
+    this.nextQuestion();
   }
 
   routeToNext(nextQuestion, previousStatus) {
@@ -439,6 +498,7 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
   setQuestion(questions: any[]) {
     this.question = questions[this.questionNum - 1];
     this.maxQuestions = questions.length;
+    this.answer.markAsPristine();
     this.answer.markAsUntouched();
   }
 
@@ -490,9 +550,14 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
         ...unanswered, ...((submission.answers[index] && submission.answers[index].passed) ? [] : [ index + 1 ])
       ], []);
       this.submissionId = submission._id;
+      this.currentSubmission = submission;
+      this.answeredQuestions = questions.map((_, index) =>
+        this.mode === 'grade' ? submission.answers[index]?.grade !== undefined :
+        this.mode === 'view' ? this.submissionsService.validAnswer(submission.answers[index]?.value) :
+        !this.unansweredQuestions.includes(index + 1));
       const ans = submission.answers[this.questionNum - 1] || {};
       if (this.fromSubmission === true) {
-        this.examType = submission.parent.type === 'surveys' ? 'survey' : 'exam';
+        this.examType = submission.type === 'survey' ? 'survey' : 'exam';
         this.title = submission.parent.name;
         this.setQuestion(questions);
         this.grade = (ans && ans.grade !== undefined) ? ans.grade : this.grade;
