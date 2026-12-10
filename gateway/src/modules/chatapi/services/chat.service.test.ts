@@ -66,6 +66,14 @@ describe('chat ownership', () => {
     expect(mocks.providerClient).not.toHaveBeenCalled();
   });
 
+  it('streams a turn it does not save with ten minutes for the first text', async () => {
+    const send = vi.fn();
+    await chatNoSave('Analyse this survey', { 'name': 'openai' }, undefined, send);
+
+    const turn = [ { 'role': 'user', 'content': 'Analyse this survey' } ];
+    expect(mocks.aiChat).toHaveBeenCalledWith(turn, expect.anything(), '', undefined, send, 600000);
+  });
+
   it('answers a conversation that no longer exists with 404', async () => {
     mocks.get.mockRejectedValue({ 'statusCode': 404, 'error': 'not_found', 'message': 'deleted' });
     await expect(chat({ 'content': 'Still there?', '_id': 'chat-1' }, amara, false))

@@ -2,7 +2,7 @@ import { Component, OnInit, OnDestroy, ViewChild } from '@angular/core';
 import { Router, ActivatedRoute, ParamMap, RouterLink } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
-import { Subject, combineLatest } from 'rxjs';
+import { Subject, Subscription, combineLatest } from 'rxjs';
 import { map, switchMap, takeUntil } from 'rxjs/operators';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatButton, MatIconButton, MatAnchor } from '@angular/material/button';
@@ -13,6 +13,7 @@ import { FormsModule } from '@angular/forms';
 import { MatTooltip } from '@angular/material/tooltip';
 
 import { UserService } from '@shared/auth/user.service';
+import { findDocuments } from '@shared/database/mango-queries';
 import { StateService } from '@shared/state.service';
 import { AiChatService } from '@shared/ai/ai-chat.service';
 import { DeviceInfoService } from '@shared/ui/device-info.service';
@@ -22,7 +23,7 @@ import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.compon
 import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
 
 import { CoursesService } from '../courses.service';
-import { blockingStepIndex, openableResources, stepHasExam } from '../courses.utils';
+import { blockingStepIndex, openableResources, stepHasExam, surveyButtonText } from '../courses.utils';
 import { SubmissionsService } from '../../submissions/submissions.service';
 import { CoursesStepAttemptsDialogComponent } from './courses-step-attempts-dialog.component';
 import { ChatWindowComponent } from '../../chat/chat-window/chat-window.component';
@@ -67,6 +68,8 @@ export class CoursesStepViewComponent implements OnInit, OnDestroy {
   resourceUrl = '';
   examStart = 1;
   examText: 'continue' | 'retake' | 'take' = 'take';
+  surveyText: 'continue' | 'retake' | 'take' = 'take';
+  surveyStatus: Subscription;
   attempts = 0;
   isUserEnrolled = false;
   resource: any;
@@ -130,9 +133,10 @@ export class CoursesStepViewComponent implements OnInit, OnDestroy {
       this.stepNum = +params.get('stepNum'); // Leading + forces string to number
       this.courseId = params.get('id');
       this.attempts = 0;
+      this.surveyText = 'take';
       this.coursesService.requestCourse({ courseId: this.courseId, parent: this.parent });
     });
-    this.chatService.listAIProviders().subscribe((providers) => {
+    this.chatService.listAIProviders().pipe(takeUntil(this.onDestroy$)).subscribe((providers) => {
       this.hasAIProvider = providers.length > 0;
     });
   }
@@ -202,6 +206,15 @@ export class CoursesStepViewComponent implements OnInit, OnDestroy {
         parent: exam,
         user: this.userService.get(),
         type: 'exam' });
+    }
+    const survey = this.stepDetail.survey && (exams.find(({ _id }) => _id === this.stepDetail.survey._id) || this.stepDetail.survey);
+    this.surveyStatus?.unsubscribe();
+    if (this.isUserEnrolled && survey?.questions?.length) {
+      const parentId = `${survey._id}@${course._id}`;
+      this.surveyStatus = this.submissionsService.getSubmissions(findDocuments(
+        { 'user.name': this.userService.get().name, parentId },
+        [ 'parentId', 'parent._rev', 'status', 'answers' ]
+      )).pipe(takeUntil(this.onDestroy$)).subscribe(responses => this.surveyText = surveyButtonText(responses, parentId, survey._rev));
     }
     this.isLoading = false;
   }

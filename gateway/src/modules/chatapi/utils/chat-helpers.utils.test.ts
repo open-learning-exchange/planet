@@ -296,6 +296,43 @@ describe('provider deadline and failures', () => {
     await expect(aiChat(history, provider('deepseek'), '', '', () => undefined)).rejects.toMatchObject({ 'statusCode': 502 });
   });
 
+  it('waits longer for the first text when asked, for a model that thinks before writing', async () => {
+    vi.useFakeTimers();
+    mocks.completionsCreate.mockResolvedValue((async function* () {
+      await new Promise((resolve) => setTimeout(resolve, 300000));
+      yield { 'choices': [ { 'delta': { 'content': 'answer' } } ] };
+    })());
+
+    const reply = aiChat(history, provider('deepseek'), '', '', () => undefined, 600000);
+    await vi.advanceTimersByTimeAsync(300000);
+    await expect(reply).resolves.toEqual('answer');
+  });
+
+  it('goes back to 120 s between texts once the first text arrives', async () => {
+    vi.useFakeTimers();
+    mocks.completionsCreate.mockResolvedValue((async function* () {
+      await new Promise((resolve) => setTimeout(resolve, 300000));
+      yield { 'choices': [ { 'delta': { 'content': 'one ' } } ] };
+      await new Promise((resolve) => setTimeout(resolve, 130000));
+      yield { 'choices': [ { 'delta': { 'content': 'two' } } ] };
+    })());
+
+    const reply = expect(aiChat(history, provider('deepseek'), '', '', () => undefined, 600000))
+      .rejects.toMatchObject({ 'statusCode': 504 });
+    await vi.advanceTimersByTimeAsync(430000);
+    await reply;
+  });
+
+  it('says when the prompt is too long for the model, streamed or not, however the provider words it', async () => {
+    const tooLong = { 'statusCode': 502, 'message': 'The request is too long for this AI model' };
+    const providerError = (message: string) => Object.assign(new Error(message), { 'status': 400 });
+    mocks.responsesCreate.mockRejectedValue(providerError('400 Your input exceeds the context window of this model.'));
+    mocks.completionsCreate.mockRejectedValue(providerError('400 This model\'s maximum context length is 65536 tokens.'));
+
+    await expect(aiChat(history, provider('openai'), '')).rejects.toMatchObject(tooLong);
+    await expect(aiChat(history, provider('deepseek'), '', '', () => undefined)).rejects.toMatchObject(tooLong);
+  });
+
   it('answers 502 without the provider\'s own message', async () => {
     mocks.responsesCreate.mockRejectedValue(new Error('401 Incorrect API key provided: sk-abc***xyz'));
 

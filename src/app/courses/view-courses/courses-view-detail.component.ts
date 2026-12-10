@@ -1,4 +1,4 @@
-import { Component, Input, Inject, OnInit, OnChanges, OnDestroy } from '@angular/core';
+import { Component, Input, Inject, OnInit, OnDestroy } from '@angular/core';
 import { Router, ActivatedRoute } from '@angular/router';
 import { MAT_DIALOG_DATA, MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose } from '@angular/material/dialog';
 import { Subject } from 'rxjs';
@@ -13,11 +13,10 @@ import { languages } from '@shared/language/languages';
 import { PlanetRatingComponent } from '@shared/ratings/planet-rating.component';
 import { LanguageLabelComponent } from '@shared/language/language-label.component';
 import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.component';
-import { couchAttachmentUrl } from '@shared/utils';
+import { coverUrl } from '@shared/ui/cover';
 
 import * as constants from '../courses.constants';
 import { CoursesService } from '../courses.service';
-import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'planet-courses-detail',
@@ -32,12 +31,11 @@ import { environment } from '../../../environments/environment';
   }` ],
   imports: [PlanetRatingComponent, LanguageLabelComponent, PlanetMarkdownComponent, DatePipe]
 })
-export class CoursesViewDetailComponent implements OnChanges {
+export class CoursesViewDetailComponent {
 
   @Input() courseDetail: any = {};
   @Input() parent = false;
   planetConfiguration = this.stateService.configuration;
-  imageSource: 'parent' | 'local' = 'local';
   gradeOptions: any = constants.gradeLevels;
   subjectOptions: any = constants.subjectLevels;
   languageOptions: any = languages;
@@ -46,15 +44,8 @@ export class CoursesViewDetailComponent implements OnChanges {
     private stateService: StateService
   ) {}
 
-  ngOnChanges() {
-    this.imageSource = this.parent === true ? 'parent' : 'local';
-  }
-
   coverImageUrl() {
-    const base = this.imageSource === 'parent' ?
-      `${environment.parentProtocol}://${this.planetConfiguration.parentDomain}` :
-      environment.couchAddress;
-    return couchAttachmentUrl(base, 'courses', this.courseDetail._id, this.courseDetail.coverFileName);
+    return coverUrl('courses', this.courseDetail, this.parent ? this.planetConfiguration.parentDomain : undefined);
   }
 }
 

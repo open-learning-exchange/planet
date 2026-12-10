@@ -64,7 +64,6 @@ export class ChatWindowComponent implements OnInit, OnDestroy, AfterViewInit {
     _rev: '',
     user: this.userService.get().name,
     content: '',
-    aiProvider: { name: 'openai' },
     context: '',
   };
   providers: AIProvider[] = [];
@@ -87,11 +86,8 @@ export class ChatWindowComponent implements OnInit, OnDestroy, AfterViewInit {
     this.subscribeToSelectedConversation();
     this.subscribeToAIService();
     this.streaming = this.stateService.configuration.streaming;
-    this.chatService.listAIProviders().subscribe((providers) => {
+    this.chatService.listAIProviders().pipe(takeUntil(this.onDestroy$)).subscribe((providers) => {
       this.providers = providers;
-      if (!this.provider && providers.length > 0) {
-        this.provider = { name: providers[0].name };
-      }
     });
   }
 
@@ -253,10 +249,16 @@ export class ChatWindowComponent implements OnInit, OnDestroy, AfterViewInit {
     }
   }
 
+  selectProvider(): AIProvider | undefined {
+    const configured = this.providers.map((provider) => provider.name);
+    const name = configured.includes(this.provider?.name) ? this.provider.name : configured[0];
+    return name ? { name } : undefined;
+  }
+
   submitPrompt() {
     this.isSubmitting = true;
     const content = this.promptForm.controls.prompt.value;
-    this.data = { ...this.data, content, aiProvider: this.provider };
+    this.data = { ...this.data, content, aiProvider: this.selectProvider() };
 
     this.chatService.setChatAIProvider(this.data.aiProvider);
     this.setSelectedConversation();

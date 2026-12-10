@@ -1,6 +1,6 @@
 import { Inject, Injectable, LOCALE_ID } from '@angular/core';
-import { EMPTY, Observable, Subject, of, forkJoin } from 'rxjs';
-import { catchError, map, switchMap, tap } from 'rxjs/operators';
+import { EMPTY, Observable, Subject, of, forkJoin, lastValueFrom } from 'rxjs';
+import { catchError, filter, map, switchMap, tap } from 'rxjs/operators';
 import type { ChartConfiguration } from 'chart.js';
 
 import { findDocuments } from '@shared/database/mango-queries';
@@ -17,13 +17,14 @@ import { surveyAnalysisPrompt } from '@shared/ai/ai-prompts.constants';
 import { loadChart, createChartCanvas, renderNoDataPlaceholder, chartColors } from '@shared/charts/chart.utils';
 import { PdfService } from '@shared/export/pdf.service';
 import { MarkdownRenderService } from '@shared/markdown/markdown-render.service';
-import { getGenderLabel, parseGender } from '@shared/demographics/gender.constants';
+import { getGenderLabel } from '@shared/demographics/gender.constants';
 
 import { CoursesService } from '../courses/courses.service';
 import { attemptPasses, questionMarks } from '../courses/courses.utils';
 import { ManagerService } from '../manager-dashboard/manager.service';
 import { attachNamesToPlanets, codeToPlanetName, fullLabel } from '../manager-dashboard/reports/reports.utils';
 import { environment } from '../../environments/environment';
+import { ChoiceAggregate, RatingAggregate, aggregateSurvey, isChartable, percent } from './survey-aggregates';
 
 export const submissionTeamId = (submission): string | null => submission.team?._id ?? submission.parent?.teamId ?? null;
 
@@ -58,11 +59,11 @@ export class SubmissionsService {
     @Inject(LOCALE_ID) private localeId: string
   ) { }
 
-  updateSubmissions({ query, opts = {}, onlyBest, surveyId, type }: {
-    onlyBest?: boolean; opts?: any; query?: any; surveyId?: string; type?: 'exam' | 'survey';
+  updateSubmissions({ query, opts = {}, onlyBest, surveyId, type, fields }: {
+    onlyBest?: boolean; opts?: any; query?: any; surveyId?: string; type?: 'exam' | 'survey'; fields?: string[];
   } = {}) {
     const submissionsObs = surveyId && type
-      ? this.getSubmissionsIncludingDerived(surveyId, type, 'complete')
+      ? this.getSubmissionsIncludingDerived(surveyId, type, 'complete', fields)
       : this.getSubmissions(query, opts);
 
     submissionsObs.subscribe((submissions: any) => {
@@ -288,14 +289,13 @@ export class SubmissionsService {
     }
   }
 
-  getSubmissionsIncludingDerived(surveyId: string, type: 'exam' | 'survey', statusFilter: string): Observable<any[]> {
-    return this.couchService.findAll('exams', findDocuments({ sourceSurveyId: surveyId })).pipe(
-      switchMap((teamSurveys: any[]) => {
-        const allSurveyIds = [surveyId, ...teamSurveys.map(ts => ts._id)];
-        const query = findDocuments({ 'parent._id': { $in: allSurveyIds }, type, status: statusFilter });
-
-        return this.getSubmissions(query);
-      })
+  getSubmissionsIncludingDerived(surveyId: string, type: 'exam' | 'survey', statusFilter: string, fields?: string[]): Observable<any[]> {
+    return this.couchService.findAll('exams', findDocuments({ sourceSurveyId: surveyId }, [ '_id' ])).pipe(
+      // One query per survey copy: Mango can't build an index range from $in
+      switchMap((teamSurveys: any[]) => forkJoin([ surveyId, ...teamSurveys.map(ts => ts._id) ].map(id =>
+        this.getSubmissions(findDocuments({ 'parent._id': id, type, status: statusFilter }, fields))
+      ))),
+      map(submissionLists => submissionLists.flat())
     );
   }
 
@@ -409,30 +409,32 @@ export class SubmissionsService {
 
   async buildChartSection(exam, updatedSubmissions, docContent) {
     this.setHeader(docContent, $localize`Charts`);
+    const chartImage = (aggregate: ChoiceAggregate | RatingAggregate, data: number[]) => this.generateChartImage({
+      labels: aggregate.counts.map(({ label }) => label),
+      data,
+      responseCounts: aggregate.counts.map(({ count }) => count),
+      chartType: aggregate.type === 'select' ? 'pie' : 'bar',
+      isRatingScale: aggregate.type === 'ratingScale'
+    });
     let pageBreak = {};
-    for (let i = 0; i < exam.questions.length; i++) {
-      const question = exam.questions[i];
-      if (question.type !== 'select' && question.type !== 'selectMultiple' && question.type !== 'ratingScale') {
-        continue;
-      }
-      question.index = i;
-      const body = this.markdownRenderer.render(normalizeMarkdownWhitespace(question.body), this.imageHost);
-      docContent.push({ ...pageBreak, html: `<strong>${$localize`Question `} ${i + 1}:</strong> ${body}` });
-      if (question.type === 'selectMultiple') {
-        const barAgg = this.aggregateQuestionResponses(question, updatedSubmissions, 'percent', 'responses');
-        const barImg = await this.generateChartImage(barAgg);
-
-        const selectionAgg = this.aggregateQuestionResponses(question, updatedSubmissions, 'percent', 'selections');
+    for (const aggregate of aggregateSurvey(exam.questions, updatedSubmissions).questions.filter(isChartable)) {
+      const questionNumber = aggregate.index + 1;
+      const body = this.markdownRenderer.render(normalizeMarkdownWhitespace(exam.questions[aggregate.index].body), this.imageHost);
+      docContent.push({ ...pageBreak, html: `<strong>${$localize`Question `} ${questionNumber}:</strong> ${body}` });
+      const counts = aggregate.counts.map(({ count }) => count);
+      if (aggregate.type === 'selectMultiple') {
+        const { answered, selections } = aggregate;
+        const barImg = await chartImage(aggregate, counts.map(count => percent(count, answered)));
         const tableData = [
           [
             $localize`Option`, $localize`Responses`, $localize`% of Responses*`, $localize`Selections count`, $localize`% of All Selections`
           ],
-          ...barAgg.labels.map((label, index) => [
+          ...aggregate.counts.map(({ label, count }) => [
             label,
-            `${barAgg.responseCounts[index].toString()} / ${barAgg.totalResponses}`,
-            `${barAgg.data[index]}%`,
-            `${barAgg.responseCounts[index].toString()} / ${selectionAgg.totalSelections}`,
-            `${selectionAgg.data[index]}%`
+            `${count} / ${answered}`,
+            `${percent(count, answered)}%`,
+            `${count} / ${selections}`,
+            `${percent(count, selections)}%`
           ])
         ];
 
@@ -440,8 +442,8 @@ export class SubmissionsService {
           stack: [
             { image: barImg, width: 250, alignment: 'center', margin: [ 0, 10, 0, 10 ] },
             { text: $localize`Selection Breakdown`, style: 'chartTitle', margin: [ 0, 15, 0, 5 ] },
-            { text: $localize`Answered by ${barAgg.totalResponses} of ${updatedSubmissions.length}` },
-            { text: $localize`Total selections: ${selectionAgg.totalSelections}`, margin: [ 0, 5, 0, 10 ] },
+            { text: $localize`Answered by ${answered} of ${updatedSubmissions.length}` },
+            { text: $localize`Total selections: ${selections}`, margin: [ 0, 5, 0, 10 ] },
             {
               table: {
                 headerRows: 1,
@@ -455,22 +457,18 @@ export class SubmissionsService {
           ],
           alignment: 'center'
         });
-      } else if (question.type === 'ratingScale') {
-        const ratingScaleAgg = this.aggregateQuestionResponses(question, updatedSubmissions, 'count');
-        const ratingScaleImg = await this.generateChartImage(ratingScaleAgg);
-        const ratingSum = ratingScaleAgg.responseCounts.reduce((sum, count, index) => sum + (index + 1) * count, 0);
-        const averageRating = ratingScaleAgg.totalResponses ? parseFloat((ratingSum / ratingScaleAgg.totalResponses).toFixed(1)) : 0;
+      } else if (aggregate.type === 'ratingScale') {
+        const ratingScaleImg = await chartImage(aggregate, counts);
         docContent.push({
           stack: [
             { image: ratingScaleImg, width: 300, alignment: 'center', margin: [ 0, 10, 0, 10 ] },
-            { text: $localize`Answered by ${ratingScaleAgg.totalResponses} of ${updatedSubmissions.length}`, alignment: 'center' },
-            { text: $localize`The Score: ${averageRating}`, alignment: 'center', margin: [ 0, 5, 0, 0 ] }
+            { text: $localize`Answered by ${aggregate.answered} of ${updatedSubmissions.length}`, alignment: 'center' },
+            { text: $localize`The Score: ${aggregate.mean ?? 0}`, alignment: 'center', margin: [ 0, 5, 0, 0 ] }
           ],
           alignment: 'center'
         });
       } else {
-        const pieAgg = this.aggregateQuestionResponses(question, updatedSubmissions, 'count');
-        const pieImg = await this.generateChartImage(pieAgg);
+        const pieImg = await chartImage(aggregate, counts);
         docContent.push({ image: pieImg, width: 250, alignment: 'center', margin: [ 0, 10, 0, 10 ] });
       }
       pageBreak = { pageBreak: 'before' };
@@ -719,99 +717,7 @@ export class SubmissionsService {
     }
   }
 
-  aggregateQuestionResponses(
-    question, submissions, mode: 'percent' | 'count' = 'percent', calculationMode: 'responses' | 'selections' = 'responses'
-  ) {
-    let totalResponses = 0;
-    const counts: Record<string, number> = Object.create(null);
-    const choiceTexts: Record<string, string> = Object.create(null);
-    const scaleMax = question.scaleMax ?? 9;
-
-    if (question.type === 'ratingScale') {
-      for (let i = 1; i <= scaleMax; i++) {
-        counts[i.toString()] = 0;
-      }
-    } else {
-      question.choices.forEach(c => {
-        counts[c.text] = 0;
-        if (c.id) {
-          choiceTexts[c.id] = c.text;
-        }
-      });
-      if (question.hasOtherOption) {
-        counts[$localize`Other`] = 0;
-      }
-    }
-
-    submissions.forEach(sub => {
-      const ans = sub.answers[question.index];
-      if (!ans) {
-        return;
-      }
-
-      if (question.type === 'ratingScale') {
-        const value = ans.value?.toString();
-        if (value in counts) {
-          counts[value]++;
-          totalResponses++;
-        }
-      } else {
-        const selections = question.type === 'selectMultiple' ? ans.value ?? [] : ans.value ? [ ans.value ] : [];
-        const picked = new Set<string>(selections.map(selection => {
-          // myPlanet saves a single choice's Other answer as the typed text alone
-          const isMyPlanetOther = question.hasOtherOption && typeof selection === 'string' && !(selection in counts);
-          const isOther = selection.isOther || selection.id === 'other' || isMyPlanetOther;
-          // myPlanet Lite saves a translated label with the original choice id
-          return isOther ? $localize`Other` : choiceTexts[selection.id] ?? selection.text ?? selection;
-        }));
-        picked.forEach(label => {
-          if (label in counts) {
-            counts[label]++;
-          }
-        });
-        if (picked.size) {
-          totalResponses++;
-        }
-      }
-    });
-
-    const labels = question.type === 'ratingScale' ? Array.from({length: scaleMax}, (_, i) => (i + 1).toString()) : Object.keys(counts);
-    const responseCounts = labels.map(l => counts[l]);
-    const totalSelections = responseCounts.reduce((sum, count) => sum + count, 0);
-    const percentOf = (total: number) => responseCounts.map(c => total > 0 ? parseFloat(((c / total) * 100).toFixed(1)) : 0);
-    let data: number[];
-
-    if (mode === 'percent') {
-      const bySelections = question.type === 'selectMultiple' && calculationMode === 'selections';
-      data = percentOf(bySelections ? totalSelections : totalResponses);
-    } else {
-      data = responseCounts;
-    }
-
-    return {
-      labels,
-      data,
-      responseCounts,
-      totalResponses,
-      totalSelections,
-      chartType: question.type === 'ratingScale' ?
-        'bar' :
-        (question.type === 'selectMultiple' ?
-          (mode === 'percent' ? 'bar' : 'pie') :
-          'pie'),
-      isRatingScale: question.type === 'ratingScale'
-    };
-  }
-
   async analyseResponses(exam: any, submissions: any) {
-    const userSubmissions = submissions.map(submission => ({
-      userInfo: {
-        age: ageFromUser(submission.lastUpdateTime, submission.user),
-        gender: parseGender(submission.user.gender)
-      },
-      answers: submission.answers
-    }));
-
     const getResponse = (answer, type) => {
       let result;
       switch (type) {
@@ -831,14 +737,9 @@ export class SubmissionsService {
     };
 
     const payload = exam.questions.map((question, questionIndex) => {
-      const responses = userSubmissions.map(submission => {
-        const answer = submission.answers[questionIndex];
-        const responseItem = {
-          userInfo: submission.userInfo,
-          response: getResponse(answer, question.type)
-        };
-        return responseItem;
-      });
+      const responses = submissions.map(submission => ({
+        response: getResponse(submission.answers[questionIndex], question.type)
+      }));
 
       const payloadItem = {
         question: `Question ${questionIndex + 1} - ${question.body}`,
@@ -853,21 +754,15 @@ export class SubmissionsService {
     let response;
     try {
       const payloadString = JSON.stringify(payload, null, 2);
-      response = await this.chatService.getPrompt(
-        {
-          content: surveyAnalysisPrompt(exam.type, exam.name, exam.description, payloadString)
-        },
-        false
-      ).toPromise();
+      const final = await lastValueFrom(this.chatService.streamPrompt({
+        content: surveyAnalysisPrompt(exam.type, exam.name, exam.description, payloadString),
+        save: false
+      }).pipe(filter(message => message.type === 'final')));
+      response = { chat: final.completionText };
 
       this.planetMessageService.showMessage($localize`AI analysis completed successfully.`);
     } catch (error) {
-      let message = '';
-      if (error && error.status === 0) {
-        message = $localize`Error analyzing responses: Chat API is not available.`;
-      } else {
-        message = $localize`Error analyzing responses: ${error.error?.message || error.message || error}`;
-      }
+      const message = $localize`Error analyzing responses: ${error.message}`;
       this.planetMessageService.showAlert(message);
       response = { chat: message };
     }
