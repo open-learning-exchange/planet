@@ -18,7 +18,7 @@ export class CouchService {
   private headers = new HttpHeaders().set('Content-Type', 'application/json');
   private defaultOpts = { headers: this.headers, withCredentials: true };
   private baseUrl = environment.couchAddress;
-  private gatewayUrl = `${environment.gatewayAddress}${environment.production ? '/ml' : ''}`;
+  private gatewayUrl = environment.gatewayAddress;
   private reqNum = 0;
   datePlaceholder = new DatePlaceholder();
   private progress = signal<number | null>(null);
