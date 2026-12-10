@@ -11,11 +11,11 @@ import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { AttachmentInputState, ExistingAttachment } from '@shared/forms/file-upload.component';
 import { StateService } from '@shared/state.service';
 import { avatarCopyId } from '@shared/ui/avatar.component';
+import { coverUrl } from '@shared/ui/cover';
 import {
-  fullName, planetAndParentId, truncateText, couchAttachmentUrl, withImageAttachment, attachmentStubs, UNPROCESSABLE_IMAGE_ERROR
+  fullName, planetAndParentId, truncateText, withImageAttachment, attachmentStubs, UNPROCESSABLE_IMAGE_ERROR
 } from '@shared/utils';
 
-import { environment } from '../../environments/environment';
 import { UsersService } from '../users/users.service';
 import { CustomValidators } from '../validators/custom-validators';
 import { ValidatorService } from '../validators/validator.service';
@@ -171,7 +171,7 @@ export class TeamsService {
   }
 
   coverImageUrl(team: any): string {
-    return team?._id && team.coverFileName ? couchAttachmentUrl(environment.couchAddress, this.dbName, team._id, team.coverFileName) : '';
+    return coverUrl(this.dbName, team);
   }
 
   saveTeamWithCover(team: any, coverState: AttachmentInputState) {
@@ -547,6 +547,18 @@ export class TeamsService {
     return this.couchService.bulkDocs('teams', links);
   }
 
+  removeResourceLinks(resourceIds: string[]) {
+    const selector = { docType: 'resourceLink', resourceId: { $in: resourceIds }, teamPlanetCode: this.stateService.configuration.code };
+    return this.couchService.findAll(this.dbName, findDocuments(selector)).pipe(
+      switchMap(links => this.couchService.post(`${this.dbName}/_bulk_docs`, { docs: links.map(link => ({ ...link, _deleted: true })) })),
+      map((rows: any[]) => {
+        if (rows.some(row => !row.ok)) {
+          throw new Error('Some resource links were not removed');
+        }
+      })
+    );
+  }
+
   updateSendDocs(resources, sendTo) {
     this.couchService.bulkDocs('send_items', resources.map(resource => ({ db: 'resources', sendTo, item: resource }))).subscribe();
   }
@@ -595,6 +607,16 @@ export class TeamsService {
       route
     };
     return this.updateTeam(newServicesDoc);
+  }
+
+  updateServicesLink(existingLink: any, { title, route, teamType, icon }) {
+    return this.updateTeam({
+      ...existingLink,
+      title,
+      route,
+      teamType,
+      icon
+    });
   }
 
   getTeamsByUser(userName: string, userPlanetCode: string) {

@@ -3,7 +3,7 @@ import {
 } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { ActivatedRoute, Router, NavigationEnd } from '@angular/router';
-import { forkJoin, of, Subject, Subscription, merge } from 'rxjs';
+import { of, Subject, Subscription, merge } from 'rxjs';
 import { debounceTime, filter, finalize, map, startWith, switchMap } from 'rxjs/operators';
 import { NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -22,6 +22,7 @@ import { DialogsFormService } from '@shared/dialogs/dialogs-form.service';
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { UserService } from '@shared/auth/user.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
+import { StateService } from '@shared/state.service';
 import { ChallengesProgressService } from '@shared/challenges/challenges-progress.service';
 import { DialogsPromptComponent } from '@shared/dialogs/dialogs-prompt.component';
 import { DialogGuardService } from '@shared/dialogs/dialog-guard.service';
@@ -145,7 +146,8 @@ export class NewsListComponent implements OnInit, OnChanges, AfterViewInit, OnDe
     private router: Router,
     private route: ActivatedRoute,
     private authGuard: AuthGuard,
-    private challengesProgressService: ChallengesProgressService
+    private challengesProgressService: ChallengesProgressService,
+    private stateService: StateService
   ) {}
 
   ngOnInit() {
@@ -396,11 +398,12 @@ export class NewsListComponent implements OnInit, OnChanges, AfterViewInit, OnDe
       this.dialogsFormService.openDialogsForm(title, fields, formGroup, {
         onSubmit: (newNews: any, _form, dialogRef) => {
           if (newNews) {
-            this.postNews(
-              { ...news, viewIn: news.viewIn.filter(view => view._id === this.viewableId).map(({ sharedDate, ...viewIn }) => viewIn) },
-              newNews,
-              dialogRef
-            );
+            // A reply shows only where it was written; an edit keeps every feed the voice is shared to
+            const post = news._id ? news : {
+              ...news,
+              viewIn: news.viewIn.filter(view => view._id === this.viewableId).map(({ sharedDate, ...viewIn }) => viewIn)
+            };
+            this.postNews(post, newNews, dialogRef);
           }
         },
         autoFocus: true,
@@ -446,25 +449,15 @@ export class NewsListComponent implements OnInit, OnChanges, AfterViewInit, OnDe
   }
 
   deleteNews(news) {
-    const isMainStory = this.replyViewing._id === news._id;
-    const parentId = isMainStory ? this.replyViewing.doc.replyTo || 'root' : this.replyViewing._id;
-    const deleteFromAllViews = this.viewableBy === 'teams';
     return {
-      request: forkJoin([
-        this.newsService.deleteNews(
-          news,
-          this.viewableId,
-          deleteFromAllViews
-        ),
-        this.newsService.rearrangeRepliesForDelete(this.replyObject[news._id], parentId)
-      ]),
-      onNext: (data) => {
-        if (isMainStory) {
-          this.showReplies({ _id: parentId });
+      request: this.newsService.deleteNews(news, this.viewableId, this.viewableBy === 'teams'),
+      onNext: (isPlaceholder: boolean) => {
+        if (this.replyViewing._id === news._id && !isPlaceholder) {
+          this.showReplies({ _id: news.replyTo || 'root' });
         }
         this.deleteDialog.close();
       },
-      onError: (error) => {
+      onError: () => {
         this.planetMessageService.showAlert($localize`There was a problem deleting this message.`);
       }
     };
@@ -475,12 +468,20 @@ export class NewsListComponent implements OnInit, OnChanges, AfterViewInit, OnDe
       return;
     }
     if (local) {
-      this.dialogsLoadingService.start();
-      this.newsService.shareNews(news).pipe(
-        finalize(() => this.dialogsLoadingService.stop())
-      ).subscribe(() => {
-        this.isMainPostShared = news._id === this.replyViewing._id ? true : this.isMainPostShared;
-      }, () => this.planetMessageService.showAlert($localize`There was a problem sharing this message.`));
+      const confirmDialog = this.dialog.open(DialogsPromptComponent, {
+        data: {
+          okClick: {
+            request: this.newsService.shareNews(news),
+            onNext: () => {
+              this.isMainPostShared = news._id === this.replyViewing._id ? true : this.isMainPostShared;
+              confirmDialog.close();
+            },
+            onError: () => this.planetMessageService.showAlert($localize`There was a problem sharing this message.`)
+          },
+          showMainParagraph: false,
+          extraMessage: $localize`Everyone in ${this.stateService.configuration.name} will see this message. Share it?`
+        }
+      });
     } else {
       const okClick = (planets) => {
         this.dialogsLoadingService.start();

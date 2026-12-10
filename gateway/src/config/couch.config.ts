@@ -1,19 +1,12 @@
 import nano from 'nano';
 import dotenv from 'dotenv';
 
-dotenv.config();
+dotenv.config({ 'quiet': true });
 
 const couchUrl = process.env.COUCHDB_HOST;
 const couchUser = process.env.COUCHDB_USER;
 const couchPass = process.env.COUCHDB_PASS;
 const defaultCouchUrl = 'http://couchdb:5984';
-
-const withCredentials = (url: string, user: string, pass: string) => {
-  const parsedUrl = new URL(url);
-  parsedUrl.username = user;
-  parsedUrl.password = pass;
-  return parsedUrl.toString().replace(/\/$/, '');
-};
 
 const withoutCredentials = (url: string) => {
   const parsedUrl = new URL(url);
@@ -25,11 +18,11 @@ const withoutCredentials = (url: string) => {
 // Session checks must reach CouchDB as the member, never with the gateway's admin credentials
 const couchBaseUrl = withoutCredentials(couchUrl || defaultCouchUrl);
 
-const couchHost = couchUser && couchPass
-  ? withCredentials(couchUrl || defaultCouchUrl, couchUser, couchPass)
-  : (couchUrl || defaultCouchUrl);
+const couchAdminHeaders: Record<string, string> = couchUser && couchPass ?
+  { 'authorization': `Basic ${Buffer.from(`${couchUser}:${couchPass}`).toString('base64')}` } :
+  {};
 
-const db = nano(couchHost);
+const db = nano({ 'url': couchBaseUrl, 'headers': couchAdminHeaders });
 const chatDB = db.use('chat_history');
 const resourceDB = db.use('resources');
 const configurationDB = db.use('configurations');
@@ -38,4 +31,4 @@ const keysDB = db.use('keys');
 const submissionsDB = db.use('submissions');
 const teamsDB = db.use('teams');
 
-export { chatDB, configurationDB, couchBaseUrl, examsDB, keysDB, resourceDB, submissionsDB, teamsDB };
+export { chatDB, configurationDB, couchAdminHeaders, couchBaseUrl, examsDB, keysDB, resourceDB, submissionsDB, teamsDB };

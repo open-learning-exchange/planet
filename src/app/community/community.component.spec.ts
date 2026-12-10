@@ -8,6 +8,7 @@ import { DeviceType } from '@shared/ui/device-info.service';
 
 import { CommunityComponent } from './community.component';
 import { NewsLabelsDialogComponent } from '../news/news-labels-dialog.component';
+import { LoginDialogComponent, loginDialogConfig } from '../login/login-dialog.component';
 
 describe('CommunityComponent custom labels', () => {
   it('allows community leaders and planet managers to manage community labels', () => {
@@ -129,8 +130,11 @@ describe('CommunityComponent remote exchange behavior', () => {
     const couchService = {
       findAll: vi.fn((_db: unknown, _query: unknown) => of([])),
       get: vi.fn(() => of({ _id: 'remote@local', description: '' })),
-      updateDocument: vi.fn((_db: string, _doc: unknown) => of({}))
+      updateDocument: vi.fn((_db: string, _doc: unknown) => of({})),
+      bulkDocs: vi.fn()
     };
+    const dialogsLoadingService = { start: vi.fn(), stop: vi.fn() };
+    const planetMessageService = { showAlert: vi.fn() };
     const userChange$ = new Subject<any>();
     const currentUser: any = { value: user };
     const userService = { get: vi.fn(() => currentUser.value), userChange$ };
@@ -144,10 +148,10 @@ describe('CommunityComponent remote exchange behavior', () => {
       stateService as any,
       newsService as any,
       dialogsFormService as any,
-      {} as any,
+      dialogsLoadingService as any,
       teamsService as any,
       couchService as any,
-      {} as any,
+      planetMessageService as any,
       userService as any,
       usersService as any,
       {} as any,
@@ -156,10 +160,11 @@ describe('CommunityComponent remote exchange behavior', () => {
       { checkConfiguration: vi.fn(() => of(undefined)) } as any,
       challengesService
     );
+    component.tabGroup = { selectedIndex: 0 } as any;
 
     return {
       component, couchService, dialog, dialogsFormService, newsService, routeParamMap, router, stateService, teamsService, userChange$,
-      currentUser, challengesService
+      currentUser, challengesService, planetMessageService
     };
   };
 
@@ -257,10 +262,12 @@ describe('CommunityComponent remote exchange behavior', () => {
     teamsService.getTeamMembers.mockReturnValue(of([ { docType: 'link', title: 'Clinic' } ]));
     component.ngOnInit();
     expect(component.links.length).toBe(1);
+    component.tabGroup.selectedIndex = 4;
 
     currentUser.value = { name: '' };
     userChange$.next(currentUser.value);
     expect(component.links).toEqual([]);
+    expect(component.tabGroup.selectedIndex).toBe(0);
     expect(component.teamLoaded).toBe(false);
 
     currentUser.value = { _id: 'user-2', isUserAdmin: false, roles: [ 'learner' ] };
@@ -296,30 +303,90 @@ describe('CommunityComponent remote exchange behavior', () => {
     const { component, router } = createComponent();
     component.activeReplyId = 'voice-id';
 
-    component.tabChanged({ index: 1 });
+    component.tabChanged({ index: 1, tab: {} as any });
     expect(component.activeReplyId).toBe('voice-id');
-    component.tabChanged({ index: 0 });
+    component.tabChanged({ index: 0, tab: {} as any });
 
     expect(router.navigate).not.toHaveBeenCalled();
     expect(component.activeReplyId).toBeNull();
     expect(component.lastReplyId).toBeNull();
   });
 
+  it.each([
+    [ 'returns to Our Voices when the guest closes it', undefined, 0 ],
+    [ 'stays on the tab when the guest logs in', 'loggedIn', 3 ]
+  ])('opens the login dialog for a locked tab and %s', (_, loginState, selectedIndex) => {
+    const { component, dialog } = createComponent('nation', null, { name: '' });
+    const closed = new Subject<string>();
+    dialog.open.mockReturnValue({ afterClosed: () => closed });
+    component.tabGroup.selectedIndex = 3;
+
+    component.tabChanged({ index: 3, tab: {} as any });
+    expect(dialog.open).toHaveBeenCalledWith(LoginDialogComponent, loginDialogConfig);
+    closed.next(loginState);
+
+    expect(component.tabGroup.selectedIndex).toBe(selectedIndex);
+  });
+
+  it('keeps a guest on their tab when AuthGuard unsets them again', () => {
+    const { component, userChange$, currentUser } = createComponent('nation', null, { name: '' });
+    component.ngOnInit();
+    component.tabGroup.selectedIndex = 5;
+
+    userChange$.next(currentUser.value);
+
+    expect(component.tabGroup.selectedIndex).toBe(5);
+  });
+
+  it('leaves the calendar tab open to guests', () => {
+    const { component, dialog } = createComponent('nation', null, { name: '' });
+    component.calendarTab = {} as any;
+
+    component.tabChanged({ index: 5, tab: component.calendarTab });
+
+    expect(dialog.open).not.toHaveBeenCalled();
+  });
+
   it('blocks local mutation handlers when invoked directly on a remote exchange', () => {
-    const { component, dialog, dialogsFormService } = createComponent();
+    const { component, couchService, dialog, dialogsFormService } = createComponent();
 
     component.openAddMessageDialog();
     component.postMessage({ message: 'Voice' }, undefined, undefined);
-    component.openAddLinkDialog();
+    component.openLinkDialog();
+    component.openLinkDialog({});
     component.openDeleteLinkDialog({});
+    component.moveLink([ { _id: 'l1' }, { _id: 'l2' } ], 0, 1);
     component.confirmDeleteDescription();
     component.openChangeTitleDialog({ member: {} });
     component.openDescriptionDialog();
-    component.toggleDeleteMode();
 
     expect(dialog.open).not.toHaveBeenCalled();
     expect(dialogsFormService.openDialogsForm).not.toHaveBeenCalled();
-    expect(component.deleteMode).toBe(false);
+    expect(couchService.bulkDocs).not.toHaveBeenCalled();
+  });
+
+  it('saves only the moved links and keeps their new revs without reloading', () => {
+    const { component, couchService, teamsService } = createComponent('nation', null);
+    const [ a, b, c ] = [ { _id: 'a', _rev: '1', order: 0 }, { _id: 'b', _rev: '1', order: 1 }, { _id: 'c', _rev: '1', order: 2 } ];
+    component.links = [ a, b, c ];
+    couchService.bulkDocs.mockReturnValue(of({ res: [ { ok: true, id: 'b', rev: '2' }, { ok: true, id: 'a', rev: '2' } ] }));
+
+    component.moveLink(component.links, 1, -1);
+
+    expect(couchService.bulkDocs).toHaveBeenCalledWith('teams', [ { ...b, order: 0 }, { ...a, order: 1 } ]);
+    expect(component.links).toEqual([ { ...b, order: 0, _rev: '2' }, { ...a, order: 1, _rev: '2' }, c ]);
+    expect(teamsService.getTeamMembers).not.toHaveBeenCalled();
+  });
+
+  it('alerts and reloads the links when CouchDB rejects part of a reorder', () => {
+    const { component, couchService, planetMessageService, teamsService } = createComponent('nation', null);
+    component.links = [ { _id: 'a', order: 0 }, { _id: 'b', order: 1 } ];
+    couchService.bulkDocs.mockReturnValue(of({ res: [ { ok: true, id: 'b', rev: '2' }, { id: 'a', error: 'conflict' } ] }));
+
+    component.moveLink(component.links, 0, 1);
+
+    expect(planetMessageService.showAlert).toHaveBeenCalled();
+    expect(teamsService.getTeamMembers).toHaveBeenCalled();
   });
 
   it('cancels the previous exchange load when the route code changes', () => {

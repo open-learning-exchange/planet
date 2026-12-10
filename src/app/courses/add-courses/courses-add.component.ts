@@ -19,7 +19,6 @@ import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { UserService } from '@shared/auth/user.service';
 import { StateService } from '@shared/state.service';
 import { PlanetStepListService } from '@shared/forms/planet-step-list.component';
-import { PouchService } from '@shared/database/pouch.service';
 import { TagsService } from '@shared/forms/tags/tags.service';
 import { FormErrorMessagesComponent } from '@shared/forms/form-error-messages.component';
 import { PlanetMarkdownTextboxComponent } from '@shared/markdown/planet-markdown-textbox.component';
@@ -27,12 +26,12 @@ import { PlanetTagInputComponent } from '@shared/forms/tags/planet-tag-input.com
 import { SubmitDirective } from '@shared/dialogs/submit.directive';
 import { FileUploadComponent, AttachmentInputState, ExistingAttachment, PendingAttachment } from '@shared/forms/file-upload.component';
 import {
-  couchAttachmentUrl, normalizeImage, NormalizedImage, UNPROCESSABLE_IMAGE_ERROR, withImageAttachment
+  normalizeImage, NormalizedImage, UNPROCESSABLE_IMAGE_ERROR, withImageAttachment
 } from '@shared/utils';
 import { TruncateTextPipe } from '@shared/text/truncate-text.pipe';
 import { DialogsPromptComponent } from '@shared/dialogs/dialogs-prompt.component';
+import { coverUrl } from '@shared/ui/cover';
 
-import { environment } from '../../../environments/environment';
 import { CustomValidators } from '../../validators/custom-validators';
 import { ValidatorService } from '../../validators/validator.service';
 import * as constants from '../courses.constants';
@@ -120,7 +119,6 @@ export class CoursesAddComponent implements OnInit, OnDestroy {
     private userService: UserService,
     private stateService: StateService,
     private planetStepListService: PlanetStepListService,
-    private pouchService: PouchService,
     private tagsService: TagsService,
     private dialog: MatDialog
   ) {
@@ -132,11 +130,11 @@ export class CoursesAddComponent implements OnInit, OnDestroy {
     const continued = this.route.snapshot.params.continue === 'true' && Object.keys(this.coursesService.course).length;
     const continuedCourse = continued ? { ...this.coursesService.course } : null;
     const continuedCoverState = continuedCourse?.coverState;
+    const draft = this.coursesService.getDraft(this.courseId);
     forkJoin([
-      this.pouchService.getDocEditing(this.dbName, this.courseId),
       this.couchService.get('courses/' + this.courseId).pipe(catchError((err) => of(err.error))),
       this.stateService.getCouchState('tags', 'local')
-    ]).subscribe(([ draft, saved, tags ]: [ any, any, any[] ]) => {
+    ]).subscribe(([ saved, tags ]: [ any, any[] ]) => {
       if (saved.error !== 'not_found') {
         this.setDocumentInfo(saved);
         this.savedCourse = saved;
@@ -249,9 +247,9 @@ export class CoursesAddComponent implements OnInit, OnDestroy {
         tags: this.tags.value
       });
       if (currentState !== this.initialState) {
-        this.pouchService.saveDocEditing({
+        this.coursesService.saveDraft({
           ...course, tags: this.tags.value, initialTags: this.coursesService.course.initialTags
-        }, this.dbName, this.courseId);
+        }, this.courseId);
         this.draftExists = true;
         this.setInitialState();
       }
@@ -310,7 +308,7 @@ export class CoursesAddComponent implements OnInit, OnDestroy {
     this.existingCoverAttachments = fileName && attachment ? [ {
       name: fileName,
       contentType: attachment.content_type,
-      url: couchAttachmentUrl(environment.couchAddress, this.dbName, course._id, fileName)
+      url: coverUrl(this.dbName, course)
     } ] : [];
     // Seed cover state directly so a save can't drop the cover if it fires before the upload child emits.
     this.setCoverState({ retained: [ ...this.existingCoverAttachments ], removed: [], added: [] });
@@ -365,7 +363,7 @@ export class CoursesAddComponent implements OnInit, OnDestroy {
   }
 
   courseChangeComplete(message: string) {
-    this.pouchService.deleteDocEditing(this.dbName, this.courseId);
+    this.coursesService.deleteDraft(this.courseId);
     this.isSaved = true;
     this.planetMessageService.showMessage(message);
     this.navigateBack();
@@ -439,7 +437,7 @@ export class CoursesAddComponent implements OnInit, OnDestroy {
     }
     this.coursesStepComponent.toList();
     this.setInitialState();
-    this.pouchService.deleteDocEditing(this.dbName, this.courseId);
+    this.coursesService.deleteDraft(this.courseId);
     this.courseForm.markAsPristine();
     this.draftExists = false;
     this.planetMessageService.showMessage($localize`:@@draftDiscardedMessage:Draft discarded`);

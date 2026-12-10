@@ -845,3 +845,32 @@ describe('TeamsService.teamIdsWithMembers', () => {
     expect([ ...teamIds ]).toEqual([ 'with-membership', 'on-shelf' ]);
   });
 });
+
+describe('TeamsService.removeResourceLinks', () => {
+  const link = {
+    _id: 'link-1', _rev: '1-a', docType: 'resourceLink', resourceId: 'res-1', teamId: 'team-1', teamType: 'sync', teamPlanetCode: 'here'
+  };
+  const createService = (rows: any[]) => {
+    const couchService = { findAll: vi.fn().mockReturnValue(of([ link ])), post: vi.fn().mockReturnValue(of(rows)) };
+    const service = new TeamsService(
+      couchService as any, {} as any, {} as any, {} as any, {} as any, { configuration: { code: 'here' } } as any, {} as any
+    );
+    return { service, couchService };
+  };
+
+  it('deletes only this planet\'s links and keeps their fields on the tombstones', async () => {
+    const { service, couchService } = createService([ { id: 'link-1', ok: true } ]);
+
+    await firstValueFrom(service.removeResourceLinks([ 'res-1', 'res-2' ]));
+
+    expect(couchService.findAll.mock.calls[0][1].selector)
+      .toEqual({ docType: 'resourceLink', resourceId: { $in: [ 'res-1', 'res-2' ] }, teamPlanetCode: 'here' });
+    expect(couchService.post).toHaveBeenCalledWith('teams/_bulk_docs', { docs: [ { ...link, _deleted: true } ] });
+  });
+
+  it('fails when a row in the bulk response did not save', async () => {
+    const { service } = createService([ { id: 'link-1', error: 'conflict' } ]);
+
+    await expect(firstValueFrom(service.removeResourceLinks([ 'res-1' ]))).rejects.toThrow();
+  });
+});

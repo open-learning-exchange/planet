@@ -1,6 +1,6 @@
 import { Component, OnInit, ViewChild, AfterViewInit, OnDestroy, Input, Output, EventEmitter } from '@angular/core';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
-import { FormGroup, FormControl, NonNullableFormBuilder, FormsModule } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatPaginator } from '@angular/material/paginator';
 import { MatSort, MatSortHeader } from '@angular/material/sort';
@@ -20,7 +20,6 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
 
 import { CouchService } from '@shared/database/couchdb.service';
-import { AiChatService } from '@shared/ai/ai-chat.service';
 import { filterSpecificFieldsHybrid, sortNumberOrString, createDeleteArray } from '@shared/tables/table.helpers';
 import { PaginatedSelection } from '@shared/tables/paginated-selection.helpers';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
@@ -30,7 +29,6 @@ import { findByIdInArray, filterById } from '@shared/utils';
 import { DialogsPromptComponent } from '@shared/dialogs/dialogs-prompt.component';
 import { UserService } from '@shared/auth/user.service';
 import { findDocuments } from '@shared/database/mango-queries';
-import { DialogsFormService } from '@shared/dialogs/dialogs-form.service';
 import { DialogGuardService } from '@shared/dialogs/dialog-guard.service';
 import { TablesAddDialogComponent } from '@shared/tables/tables-add-dialog.component';
 import { AuthorizedRolesDirective } from '@shared/auth/authorized-roles.directive';
@@ -43,17 +41,10 @@ import { SearchFieldComponent } from '@shared/search/search-field.component';
 import { SubmissionsService } from '../submissions/submissions.service';
 import { ExamsService } from '../exams/exams.service';
 
-type SurveyAction = 'select' | 'edit' | 'send' | 'record' | 'archive' | 'submissions' | 'export' | 'public' | 'revoke' | 'adopt';
+type SurveyAction = 'select' | 'edit' | 'send' | 'record' | 'archive' | 'submissions' | 'public' | 'revoke' | 'adopt';
 
 const archiveBlockedActions: SurveyAction[] = [ 'edit', 'send', 'record', 'public', 'revoke' ];
-const questionBlockedActions: SurveyAction[] = [ 'send', 'record', 'public', 'submissions' ];
-
-interface SurveyFilterForm {
-  includeQuestions: FormControl<boolean>;
-  includeAnswers: FormControl<boolean>;
-  includeCharts: FormControl<boolean>;
-  includeAnalysis: FormControl<boolean>;
-}
+const questionBlockedActions: SurveyAction[] = [ 'send', 'record', 'public' ];
 
 @Component({
   selector: 'planet-surveys',
@@ -107,8 +98,8 @@ export class SurveysComponent implements OnInit, AfterViewInit, OnDestroy {
   @Output() surveyCount = new EventEmitter<number>();
   get displayedColumns() {
     const surveyColumns = this.teamSurveyMode ?
-      [ 'name', 'taken', 'createdDate', 'action' ] :
-      [ 'name', 'taken', 'courseTitle', 'createdDate', 'action' ];
+      [ 'name', 'taken', 'updatedDate', 'action' ] :
+      [ 'name', 'taken', 'courseTitle', 'updatedDate', 'action' ];
     return (this.userService.doesUserHaveRole([ '_admin', 'manager' ]) ? [ 'select' ] : []).concat(surveyColumns);
   }
   dialogRef: MatDialogRef<TablesAddDialogComponent>;
@@ -127,7 +118,6 @@ export class SurveysComponent implements OnInit, AfterViewInit, OnDestroy {
   isManagerRoute = this.router.url.startsWith('/manager/surveys');
   routeTeamId = this.route.parent?.snapshot.paramMap.get('teamId') || null;
   @Input() teamId?: string;
-  availableAIProviders: any[] = [];
 
   get teamSurveyMode() {
     return !!(this.teamId || this.routeTeamId);
@@ -143,10 +133,7 @@ export class SurveysComponent implements OnInit, AfterViewInit, OnDestroy {
     private stateService: StateService,
     private dialogsLoadingService: DialogsLoadingService,
     private userService: UserService,
-    private dialogsFormService: DialogsFormService,
-    private chatService: AiChatService,
     private examsService: ExamsService,
-    private fb: NonNullableFormBuilder,
     private linkCopyService: LinkCopyService,
     private dialogGuard: DialogGuardService
   ) {}
@@ -166,9 +153,6 @@ export class SurveysComponent implements OnInit, AfterViewInit, OnDestroy {
     this.surveys.connect().pipe(takeUntil(this.onDestroy$)).subscribe(surveys => {
       this.parentCount = surveys.filter(survey => survey.parent === true).length;
       this.surveyCount.emit(surveys.length);
-    });
-    this.chatService.listAIProviders().pipe(takeUntil(this.onDestroy$)).subscribe((providers) => {
-      this.availableAIProviders = providers;
     });
   }
 
@@ -282,6 +266,7 @@ export class SurveysComponent implements OnInit, AfterViewInit, OnDestroy {
       } else if (submission.parent.sourcePlanet === this.stateService.configuration.parentCode) {
         parentSurveys = [ ...parentSurveys, {
           ...submission.parent,
+          updatedDate: submission.parent.createdDate,
           taken: submission.status !== 'pending' ? 1 : 0,
           parent: true,
           teamId: submission.teamId
@@ -481,7 +466,6 @@ export class SurveysComponent implements OnInit, AfterViewInit, OnDestroy {
 
   recordSurvey(survey: any) {
     const targetTeamId = this.teamId || this.routeTeamId;
-    const { teamIds, taken, courseTitle, course, parent, ...recordingSurvey } = survey;
     this.router.navigate([
       this.teamId ? 'surveys/dispense' : 'dispense',
       {
@@ -491,14 +475,19 @@ export class SurveysComponent implements OnInit, AfterViewInit, OnDestroy {
         snap: this.route.snapshot.url,
         ...(targetTeamId ? { surveyTeamId: targetTeamId } : {})
       }
-    ], { relativeTo: this.route, state: { recordingSurvey } });
+    ], { relativeTo: this.route, state: { recordingSurvey: this.surveyDoc(survey) } });
+  }
+
+  // Drops the fields the list adds to each row, so only the survey itself is saved or recorded.
+  private surveyDoc({ teamIds, taken, courseTitle, course, parent, ...survey }: any) {
+    return survey;
   }
 
   toggleSurveyPublicAccess(survey: any) {
     const nextPublicAccess = survey.publicAccess !== true;
     this.dialogsLoadingService.start();
     this.couchService.updateDocument(this.dbName, {
-      ...survey,
+      ...this.surveyDoc(survey),
       publicAccess: nextPublicAccess
     }).pipe(
       finalize(() => this.dialogsLoadingService.stop())
@@ -532,63 +521,9 @@ export class SurveysComponent implements OnInit, AfterViewInit, OnDestroy {
     );
   }
 
-  exportCSV(survey) {
-    this.dialogGuard.run('export-survey', () =>
-      this.submissionsService.exportSubmissionsCsv(survey, 'survey', this.teamId || this.routeTeamId || '')
-    ).subscribe(res => {
-      if (!res.length) {
-        this.planetMessageService.showMessage($localize`There is no survey response`);
-      }
-    });
-  }
-
-  exportPdf(survey) {
-    const questions = Array.isArray(survey.questions) ? survey.questions : [];
-    const hasChartableData = questions.some(
-      (question) => question.type === 'select' || question.type === 'selectMultiple' || question.type === 'ratingScale');
-    const chatDisabled = this.availableAIProviders.length === 0;
-
-    const formGroup: FormGroup<SurveyFilterForm> = this.fb.group({
-      includeQuestions: this.fb.control(true),
-      includeAnswers: this.fb.control(true),
-      includeCharts: this.fb.control(false),
-      includeAnalysis: this.fb.control(false)
-    });
-
-    this.dialogsFormService.openDialogsForm(
-      $localize`Records to Export`,
-      [
-        { name: 'includeQuestions', placeholder: $localize`Include Questions`, type: 'checkbox' },
-        { name: 'includeAnswers', placeholder: $localize`Include Answers`, type: 'checkbox' },
-        { name: 'includeCharts', placeholder: $localize`Include Charts`, type: 'checkbox', disabled: !hasChartableData },
-        {
-          name: 'includeAnalysis',
-          placeholder: $localize`Include AI Analysis`,
-          type: 'checkbox',
-          planetBeta: true,
-          disabled: chatDisabled,
-          tooltip: chatDisabled && $localize`AI analysis is disabled, contact community admin`
-        }
-      ],
-      formGroup,
-      {
-        autoFocus: true,
-        disableIfInvalid: true,
-        onSubmit: (options: { includeQuestions, includeAnswers, includeCharts, includeAnalysis }, _form, dialogRef) => {
-          dialogRef.close();
-          this.submissionsService.exportSubmissionsPdf(survey, 'survey', options, this.teamId || this.routeTeamId || '');
-        },
-        formOptions: {
-          validators: (ac: FormGroup<SurveyFilterForm>) =>
-            Object.values(ac.controls).some(control => control.value) ? null : { required: true }
-        }
-      }
-    );
-  }
-
   archiveSurvey(survey) {
     const archiveSurvey = this.couchService.updateDocument(this.dbName, {
-      ...survey,
+      ...this.surveyDoc(survey),
       isArchived: true,
     }).pipe(
       switchMap(() => {
@@ -638,7 +573,7 @@ export class SurveysComponent implements OnInit, AfterViewInit, OnDestroy {
   revokeSurveyPublicAccess(survey: any) {
     this.dialogsLoadingService.start();
     this.couchService.updateDocument(this.dbName, {
-      ...survey,
+      ...this.surveyDoc(survey),
       publicAccess: false
     }).pipe(
       finalize(() => this.dialogsLoadingService.stop())
@@ -678,13 +613,8 @@ export class SurveysComponent implements OnInit, AfterViewInit, OnDestroy {
       }
     }
 
-    if (!survey.taken) {
-      if (action === 'export') {
-        return $localize`There is no data to export`;
-      }
-      if (action === 'submissions') {
-        return $localize`There are no submissions to view`;
-      }
+    if (!survey.taken && action === 'submissions') {
+      return $localize`There are no submissions to view`;
     }
 
     if (action === 'select' && survey.parent === true) {
@@ -731,10 +661,6 @@ export class SurveysComponent implements OnInit, AfterViewInit, OnDestroy {
 
     if (action === 'submissions') {
       return $localize`View Submissions`;
-    }
-
-    if (action === 'export') {
-      return $localize`Export Survey Submissions`;
     }
 
     return '';

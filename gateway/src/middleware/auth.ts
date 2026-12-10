@@ -142,7 +142,7 @@ export async function requireSession(req: Request, res: Response, next: NextFunc
   let check: SessionCheck;
   try {
     check = await checkSession(req.headers);
-  } catch (error) {
+  } catch {
     res.status(503).json({ 'error': 'Service Unavailable', 'message': 'Planet session validation is unavailable' });
     return;
   }
@@ -204,7 +204,7 @@ export const authenticateUpgrade = (wss: WebSocket.Server) => {
     let check: SessionCheck;
     try {
       check = await checkSession(req.headers);
-    } catch (error) {
+    } catch {
       rejectUpgrade(socket, 503);
       return;
     }

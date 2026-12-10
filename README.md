@@ -17,7 +17,7 @@ For development, the following additional tools are required:
 * Docker
 * Git
 * NPM v10
-* Node.js v22.12 or later
+* Node.js v22.13 or later
 * Angular CLI v21
 
 The only other prerequisite is Docker Desktop. After cloning the repository, follow the steps below to set up the development environment using Docker:
@@ -95,7 +95,7 @@ The gateway only answers browsers on its own host or listed origins, and chat ne
 
 Configure the AI services through `manager dashboard -> AI Configurations`. Models, streaming and the chat prompt live in the `configurations` database. API keys are saved through the gateway into the admin-only `keys` database and are never shown again; a key edited directly in CouchDB applies only after the gateway restarts.
 
-Supported models: *OpenAI*, *Perplexity*, *Deepseek*, and *Gemini*
+Supported models: *OpenAI*, *Perplexity*, *Deepseek*, *Gemini*, and *Claude*
 
 For gateway development instructions, refer to the [gateway README](gateway/README.md).
 
@@ -217,6 +217,6 @@ ng serve
 
 ### Error on initial npm install
 
-If your npm install fails on your first try, first check if you are using Node v22.12 or later. Older versions may not satisfy Angular's supported Node.js range.
+If your npm install fails on your first try, first check if you are using Node v22.13 or later. Older versions may not satisfy Angular's supported Node.js range.
 
 This project is tested with [BrowserStack](https://www.browserstack.com/).

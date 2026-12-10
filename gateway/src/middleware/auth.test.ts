@@ -57,7 +57,7 @@ const upgrade = async (headers: Record<string, string>, ws: unknown = {}, url = 
 const withConcurrency = async (concurrency: string) => {
   vi.stubEnv('SESSION_VALIDATION_CONCURRENCY', concurrency);
   vi.resetModules();
-  return import('./auth');
+  return import('./auth.js');
 };
 
 describe('gateway authentication', () => {

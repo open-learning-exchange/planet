@@ -66,6 +66,7 @@ import { levelList } from './resources.constants';
 import { FeedbackDirective } from '../feedback/feedback.directive';
 import { ResourcesIconComponent } from './resources-icon.component';
 import { CoursesService } from '../courses/courses.service';
+import { TeamsService } from '../teams/teams.service';
 
 @Component({
   selector: 'planet-resources',
@@ -203,7 +204,8 @@ export class ResourcesComponent implements OnInit, AfterViewInit, OnDestroy {
     private searchService: SearchService,
     private deviceInfoService: DeviceInfoService,
     private coursesService: CoursesService,
-    private tagsService: TagsService
+    private tagsService: TagsService,
+    private teamsService: TeamsService
   ) {}
 
   ngOnInit() {
@@ -374,12 +376,14 @@ export class ResourcesComponent implements OnInit, AfterViewInit, OnDestroy {
   deleteResource(resource) {
     const { _id: resourceId, _rev: resourceRev } = resource;
     return {
-      request: this.couchService.delete(this.dbName + '/' + resourceId + '?rev=' + resourceRev),
+      request: this.couchService.delete(this.dbName + '/' + resourceId + '?rev=' + resourceRev).pipe(
+        switchMap(data => this.removeResourceLinks([ resourceId ]).pipe(map(linksRemoved => ({ ...data, linksRemoved }))))
+      ),
       onNext: (data) => {
         this.selection.deselect(resourceId);
         this.resources.data = this.resources.data.filter((res: any) => data.id !== res._id);
         this.deleteDialog.close();
-        this.planetMessageService.showMessage($localize`You have deleted resource: ${resource.doc.title}`);
+        this.showDeleted(data.linksRemoved, $localize`You have deleted resource: ${resource.doc.title}`);
       },
       onError: (error) => this.planetMessageService.showAlert($localize`There was a problem deleting this resource.`)
     };
@@ -388,15 +392,31 @@ export class ResourcesComponent implements OnInit, AfterViewInit, OnDestroy {
   deleteResources(resources) {
     const deleteArray = createDeleteArray(resources);
     return {
-      request: this.couchService.post(this.dbName + '/_bulk_docs', { docs: deleteArray }),
+      request: this.couchService.post(this.dbName + '/_bulk_docs', { docs: deleteArray }).pipe(
+        switchMap((rows: any[]) => this.removeResourceLinks(rows.filter(row => row.ok).map(row => row.id))),
+        map(linksRemoved => ({ linksRemoved }))
+      ),
       onNext: (data) => {
         this.resourcesService.requestResourcesUpdate(this.parent);
         this.selection.clear();
         this.deleteDialog.close();
-        this.planetMessageService.showMessage($localize`You have deleted ${deleteArray.length} resources`);
+        this.showDeleted(data.linksRemoved, $localize`You have deleted ${deleteArray.length} resources`);
       },
       onError: (error) => this.planetMessageService.showAlert($localize`There was a problem deleting this resource.`)
     };
+  }
+
+  removeResourceLinks(resourceIds: string[]) {
+    return this.teamsService.removeResourceLinks(resourceIds).pipe(map(() => true), catchError(() => of(false)));
+  }
+
+  // One snack bar shows at a time, so a success message would replace the alert.
+  showDeleted(linksRemoved: boolean, message: string) {
+    if (linksRemoved) {
+      this.planetMessageService.showMessage(message);
+    } else {
+      this.planetMessageService.showAlert($localize`Deleted, but some team links could not be removed.`);
+    }
   }
 
   goBack() {

@@ -1,9 +1,7 @@
 export interface ConversationForm {
-  _id: string;
-  _rev: string;
-  user: string;
+  _id?: string;
   content: string;
-  aiProvider: AIProvider;
+  aiProvider?: AIProvider;
   context: string;
 }
 
@@ -22,6 +20,8 @@ export interface Conversation {
 
 export type ConversationChange = { title: string } | { shared: true };
 
+export type SelectedConversation = Pick<Conversation, '_id' | 'title'>;
+
 export interface Message {
   id: string;
   query: string;
@@ -30,7 +30,7 @@ export interface Message {
 
 export type ChatStreamMessage =
   | { type: 'partial', response: string }
-  | { type: 'final', completionText: string, couchDBResponse: { id: string, rev: string } };
+  | { type: 'final', completionText: string, couchDBResponse?: { id: string, rev: string } };
 
 export type ProviderName = string;
 

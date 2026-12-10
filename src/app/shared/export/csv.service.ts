@@ -71,11 +71,19 @@ export class CsvService {
     new ExportToCsv({ ...csvOptions, title }).generateCsv(rows);
   }
 
+  private reportOptions(title: string) {
+    const reportDate = formatLocaleDate(new Date(), 'mediumDate', this.localeId);
+    return { title, filename: $localize`Report of ${title} on ${reportDate}`, showTitle: true };
+  }
+
+  downloadTable({ rows, columns, title }: { rows: Array<Record<string, any>>, columns: string[], title: string }) {
+    this.download(rows, columns, { ...this.default, ...this.reportOptions(title) });
+  }
+
   exportCSV(
     { data, title, markdown = true, sortable = true }: { data: any[], title: string, markdown?: boolean, sortable?: boolean }
   ) {
-    const reportDate = formatLocaleDate(new Date(), 'mediumDate', this.localeId);
-    const options = { title, filename: $localize`Report of ${title} on ${reportDate}`, showTitle: true };
+    const options = this.reportOptions(title);
     const formattedData = data.map(
       ({ _id, _rev, resourceId, type, createdOn, parentCode, data: d, hasInfo, ...dataToDisplay }) => (
         Object.entries(dataToDisplay).reduce(
