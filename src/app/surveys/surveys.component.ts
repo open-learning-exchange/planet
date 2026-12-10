@@ -107,8 +107,8 @@ export class SurveysComponent implements OnInit, AfterViewInit, OnDestroy {
   @Output() surveyCount = new EventEmitter<number>();
   get displayedColumns() {
     const surveyColumns = this.teamSurveyMode ?
-      [ 'name', 'taken', 'createdDate', 'action' ] :
-      [ 'name', 'taken', 'courseTitle', 'createdDate', 'action' ];
+      [ 'name', 'taken', 'updatedDate', 'action' ] :
+      [ 'name', 'taken', 'courseTitle', 'updatedDate', 'action' ];
     return (this.userService.doesUserHaveRole([ '_admin', 'manager' ]) ? [ 'select' ] : []).concat(surveyColumns);
   }
   dialogRef: MatDialogRef<TablesAddDialogComponent>;
@@ -282,6 +282,7 @@ export class SurveysComponent implements OnInit, AfterViewInit, OnDestroy {
       } else if (submission.parent.sourcePlanet === this.stateService.configuration.parentCode) {
         parentSurveys = [ ...parentSurveys, {
           ...submission.parent,
+          updatedDate: submission.parent.createdDate,
           taken: submission.status !== 'pending' ? 1 : 0,
           parent: true,
           teamId: submission.teamId
@@ -481,7 +482,6 @@ export class SurveysComponent implements OnInit, AfterViewInit, OnDestroy {
 
   recordSurvey(survey: any) {
     const targetTeamId = this.teamId || this.routeTeamId;
-    const { teamIds, taken, courseTitle, course, parent, ...recordingSurvey } = survey;
     this.router.navigate([
       this.teamId ? 'surveys/dispense' : 'dispense',
       {
@@ -491,14 +491,19 @@ export class SurveysComponent implements OnInit, AfterViewInit, OnDestroy {
         snap: this.route.snapshot.url,
         ...(targetTeamId ? { surveyTeamId: targetTeamId } : {})
       }
-    ], { relativeTo: this.route, state: { recordingSurvey } });
+    ], { relativeTo: this.route, state: { recordingSurvey: this.surveyDoc(survey) } });
+  }
+
+  // Drops the fields the list adds to each row, so only the survey itself is saved or recorded.
+  private surveyDoc({ teamIds, taken, courseTitle, course, parent, ...survey }: any) {
+    return survey;
   }
 
   toggleSurveyPublicAccess(survey: any) {
     const nextPublicAccess = survey.publicAccess !== true;
     this.dialogsLoadingService.start();
     this.couchService.updateDocument(this.dbName, {
-      ...survey,
+      ...this.surveyDoc(survey),
       publicAccess: nextPublicAccess
     }).pipe(
       finalize(() => this.dialogsLoadingService.stop())
@@ -588,7 +593,7 @@ export class SurveysComponent implements OnInit, AfterViewInit, OnDestroy {
 
   archiveSurvey(survey) {
     const archiveSurvey = this.couchService.updateDocument(this.dbName, {
-      ...survey,
+      ...this.surveyDoc(survey),
       isArchived: true,
     }).pipe(
       switchMap(() => {
@@ -638,7 +643,7 @@ export class SurveysComponent implements OnInit, AfterViewInit, OnDestroy {
   revokeSurveyPublicAccess(survey: any) {
     this.dialogsLoadingService.start();
     this.couchService.updateDocument(this.dbName, {
-      ...survey,
+      ...this.surveyDoc(survey),
       publicAccess: false
     }).pipe(
       finalize(() => this.dialogsLoadingService.stop())
