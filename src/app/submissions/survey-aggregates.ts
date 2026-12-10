@@ -1,6 +1,3 @@
-// Every survey figure comes from here, so the charts, the PDF and the AI analysis agree.
-// Answers are read at the position of the survey's own questions, team copies included.
-
 export interface Count {
   label: string;
   count: number;
