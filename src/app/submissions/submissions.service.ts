@@ -322,7 +322,6 @@ export class SubmissionsService {
     }
   }
 
-  // A response may carry only parent.teamId; the page has already looked up that team's name
   private groupName(submission, teamNames: Map<string, string>) {
     return submission.team?.name || teamNames.get(submissionTeamId(submission)) || '';
   }
@@ -337,7 +336,6 @@ export class SubmissionsService {
       $localize`Date`,
       $localize`Group`,
       $localize`Group Type`,
-      // One line, number only: spreadsheets wrap multi-line headers, and not every survey is in English
       ...survey.questions.map((question, index) =>
         `${index + 1}: ${this.markdownRenderer.toPlainText(question.body).replace(/\s+/g, ' ')}`
       )
@@ -349,7 +347,6 @@ export class SubmissionsService {
         ageFromUser(submission.lastUpdateTime, submission.user) ?? this.notAvailable(),
         submission.source,
         appSourceLabel(submission),
-        // Sorts as text in the table and reads as a date in a spreadsheet
         formatLocaleDate(submission.lastUpdateTime, 'yyyy-MM-dd HH:mm', this.localeId),
         this.groupName(submission, teamNames) || this.notAvailable(),
         this.localizedGroupType(submission.team?.type) || this.notAvailable(),
@@ -372,7 +369,6 @@ export class SubmissionsService {
     return survey.questions[index].type !== 'textarea' ? `<pre>${answerText}</pre>` : answerText;
   }
 
-  // Page breaks go on content, not on empty spacer nodes: a spacer that doesn't fit on a full page leaves an empty page
   setHeader(docContent, name) {
     docContent.push({
       text: name,
@@ -690,5 +686,4 @@ export class SubmissionsService {
     }
     return response;
   }
-
 }
