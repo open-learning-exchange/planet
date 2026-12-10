@@ -58,11 +58,11 @@ export class SubmissionsService {
     @Inject(LOCALE_ID) private localeId: string
   ) { }
 
-  updateSubmissions({ query, opts = {}, onlyBest, surveyId, type }: {
-    onlyBest?: boolean; opts?: any; query?: any; surveyId?: string; type?: 'exam' | 'survey';
+  updateSubmissions({ query, opts = {}, onlyBest, surveyId, type, fields }: {
+    onlyBest?: boolean; opts?: any; query?: any; surveyId?: string; type?: 'exam' | 'survey'; fields?: string[];
   } = {}) {
     const submissionsObs = surveyId && type
-      ? this.getSubmissionsIncludingDerived(surveyId, type, 'complete')
+      ? this.getSubmissionsIncludingDerived(surveyId, type, 'complete', fields)
       : this.getSubmissions(query, opts);
 
     submissionsObs.subscribe((submissions: any) => {
@@ -288,14 +288,13 @@ export class SubmissionsService {
     }
   }
 
-  getSubmissionsIncludingDerived(surveyId: string, type: 'exam' | 'survey', statusFilter: string): Observable<any[]> {
-    return this.couchService.findAll('exams', findDocuments({ sourceSurveyId: surveyId })).pipe(
-      switchMap((teamSurveys: any[]) => {
-        const allSurveyIds = [surveyId, ...teamSurveys.map(ts => ts._id)];
-        const query = findDocuments({ 'parent._id': { $in: allSurveyIds }, type, status: statusFilter });
-
-        return this.getSubmissions(query);
-      })
+  getSubmissionsIncludingDerived(surveyId: string, type: 'exam' | 'survey', statusFilter: string, fields?: string[]): Observable<any[]> {
+    return this.couchService.findAll('exams', findDocuments({ sourceSurveyId: surveyId }, [ '_id' ])).pipe(
+      // One query per survey copy: Mango can't build an index range from $in
+      switchMap((teamSurveys: any[]) => forkJoin([ surveyId, ...teamSurveys.map(ts => ts._id) ].map(id =>
+        this.getSubmissions(findDocuments({ 'parent._id': id, type, status: statusFilter }, fields))
+      ))),
+      map(submissionLists => submissionLists.flat())
     );
   }
 

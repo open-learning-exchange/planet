@@ -47,6 +47,7 @@ import { TagsService, rerouteCollections, routeCollections } from '@shared/forms
 import { PlanetTagInputComponent } from '@shared/forms/tags/planet-tag-input.component';
 import { SearchService } from '@shared/search/search.service';
 import { DeviceInfoService } from '@shared/ui/device-info.service';
+import { coverUrl } from '@shared/ui/cover';
 import { PlanetFilteredAmountComponent } from '@shared/tables/planet-filtered-amount.component';
 import { ListToolbarComponent, ActiveFilter, searchSelectionFilters } from '@shared/tables/list-toolbar.component';
 import { ListActionsComponent } from '@shared/tables/list-actions.component';
@@ -670,6 +671,10 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
     if (tag.trim() && !this.isForm) {
       this.tagFilter.setValue([ tag ]);
     }
+  }
+
+  coverImageUrl(course: any): string {
+    return coverUrl(this.dbName, course, this.parent ? this.planetConfiguration.parentDomain : undefined);
   }
 
   completedSteps(element: any): number {

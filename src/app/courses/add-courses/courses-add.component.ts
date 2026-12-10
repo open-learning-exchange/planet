@@ -27,12 +27,12 @@ import { PlanetTagInputComponent } from '@shared/forms/tags/planet-tag-input.com
 import { SubmitDirective } from '@shared/dialogs/submit.directive';
 import { FileUploadComponent, AttachmentInputState, ExistingAttachment, PendingAttachment } from '@shared/forms/file-upload.component';
 import {
-  couchAttachmentUrl, normalizeImage, NormalizedImage, UNPROCESSABLE_IMAGE_ERROR, withImageAttachment
+  normalizeImage, NormalizedImage, UNPROCESSABLE_IMAGE_ERROR, withImageAttachment
 } from '@shared/utils';
 import { TruncateTextPipe } from '@shared/text/truncate-text.pipe';
 import { DialogsPromptComponent } from '@shared/dialogs/dialogs-prompt.component';
+import { coverUrl } from '@shared/ui/cover';
 
-import { environment } from '../../../environments/environment';
 import { CustomValidators } from '../../validators/custom-validators';
 import { ValidatorService } from '../../validators/validator.service';
 import * as constants from '../courses.constants';
@@ -310,7 +310,7 @@ export class CoursesAddComponent implements OnInit, OnDestroy {
     this.existingCoverAttachments = fileName && attachment ? [ {
       name: fileName,
       contentType: attachment.content_type,
-      url: couchAttachmentUrl(environment.couchAddress, this.dbName, course._id, fileName)
+      url: coverUrl(this.dbName, course)
     } ] : [];
     // Seed cover state directly so a save can't drop the cover if it fires before the upload child emits.
     this.setCoverState({ retained: [ ...this.existingCoverAttachments ], removed: [], added: [] });
