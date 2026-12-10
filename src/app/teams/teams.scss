@@ -34,16 +34,19 @@
     max-width: 95%;
     overflow: hidden;
 
+    &:has(> .list-cover) {
+      display: flex;
+      align-items: center;
+    }
+
     a:focus-visible {
       outline: 2px solid v.$primary;
       outline-offset: -2px;
     }
   }
 
-  .team-table-cover {
-    @include m.cover-thumbnail(36px);
-    vertical-align: middle;
-    margin-inline-end: 8px;
+  .team-name-text {
+    min-width: 0;
   }
 
   .highlighted {
