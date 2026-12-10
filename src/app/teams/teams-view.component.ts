@@ -737,8 +737,8 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
         okClick: (resources: any[]) => {
           this.teamsService.linkResourcesToTeam(resources, this.team).subscribe(() => {
             dialogRef.close();
-            this.dialogsLoadingService.stop();
-            this.getMembers().subscribe();
+            // The overlay holds until the refresh, so a reopened picker excludes the new links
+            this.getMembers().pipe(finalize(() => this.dialogsLoadingService.stop())).subscribe();
           }, () => {
             dialogRef.componentInstance.submitFailed();
             this.planetMessageService.showAlert($localize`There was a problem saving your changes.`);
