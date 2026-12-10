@@ -6,7 +6,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { Observable, of } from 'rxjs';
+import { Observable, of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 
 import { CouchService } from '@shared/database/couchdb.service';
@@ -27,9 +27,6 @@ describe('ResourcesViewComponent', () => {
   let component: ResourcesViewComponent;
   const deviceType = signal(DeviceType.DESKTOP);
   let fixture: ComponentFixture<ResourcesViewComponent>;
-  let statusElement;
-  let testimage;
-  let de;
 
   const ratingServiceMock = {
     promptRating: vi.fn().mockReturnValue(of(true)),
@@ -77,6 +74,7 @@ describe('ResourcesViewComponent', () => {
     ratingServiceMock.promptRating.mockReturnValue(of(true));
     deviceType.set(DeviceType.DESKTOP);
     resourcesServiceMock.resourcesListener.mockReturnValue(of([]));
+    resourcesServiceMock.isActiveResourceFetch = false;
     linkCopyServiceMock.copyLink.mockReset();
     TestBed.configureTestingModule({
       imports: [ ResourcesViewComponent, MatIconTestingModule ],
@@ -113,10 +111,6 @@ describe('ResourcesViewComponent', () => {
     });
     fixture = TestBed.createComponent(ResourcesViewComponent);
     component = fixture.componentInstance;
-    de = fixture.debugElement;
-    statusElement = de.nativeElement.querySelector('.km-resource-view img');
-    testimage = { filename: 'scenery.png', id: 'scenery.png', mediaType: 'img',
-      attachments: { 'scenery.png': { content_type: 'application/image' } } };
   });
 
   it('should be created', () => {
@@ -230,33 +224,21 @@ describe('ResourcesViewComponent', () => {
     expect(ratingServiceMock.promptRating).not.toHaveBeenCalled();
   });
 
+  it('leaves for the library once a fetch finishes without the resource', () => {
+    const resources = new Subject<any[]>();
+    resourcesServiceMock.resourcesListener.mockReturnValue(resources);
+    resourcesServiceMock.isActiveResourceFetch = true;
+    planetMessageServiceMock.showAlert.mockClear();
+    const router = TestBed.inject(Router);
+    component.ngOnInit();
 
-  /* TODO: Update tests to use vitest spies
-    it('should make a get request to couchService', () => {
-        getSpy = vi.spyOn(couchServiceMock, 'get').and.returnValue(of(testimage.id));
-        component.getResource(testimage.id);
-        fixture.whenStable().then(() => {
-          fixture.detectChanges();
-          expect(getSpy).toHaveBeenCalledWith('resources/' + testimage.id);
-        });
-      });
+    resources.next([]);
+    expect(planetMessageServiceMock.showAlert).not.toHaveBeenCalled();
 
-    it('should getResource', () => {
-        getSpy = vi.spyOn(couchServiceMock, 'get').and.returnValue(of(testimage));
-        component.getResource(testimage.id);
-        fixture.whenStable().then(() => {
-          fixture.detectChanges();
-          expect(statusElement.textContext).toBe(testimage);
-        });
-      });
-
-    it('should There was a problem getResource', () => {
-        getSpy = vi.spyOn(couchServiceMock, 'get').and.returnValue(throwError({ Error }));
-        component.getResource(testimage.id);
-        fixture.whenStable().then(() => {
-          fixture.detectChanges();
-          expect(statusElement.textContext).toBe('Error');
-        });
-      });
-    */
+    resourcesServiceMock.isActiveResourceFetch = false;
+    resources.next([ { _id: 'other', doc: {} } ]);
+    expect(planetMessageServiceMock.showAlert).toHaveBeenCalledWith('Resource does not exist in Library');
+    expect(router.navigate).toHaveBeenCalledWith([ '/resources' ]);
+    expect(component.isLoading).toBe(false);
+  });
 });

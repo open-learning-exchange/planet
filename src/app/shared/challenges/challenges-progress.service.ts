@@ -264,6 +264,7 @@ export class ChallengesProgressService {
         return this.couchService.findAll('news', findDocuments({
           'user.name': user.name,
           time: timeRange,
+          deletedDate: { $exists: false },
           $or: [
             { messagePlanetCode: code, viewableBy: 'community' },
             { viewIn: { $elemMatch: { _id: planetAndParentId(this.stateService.configuration), section: 'community' } } }
