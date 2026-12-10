@@ -30,7 +30,7 @@ import {
 
 import { loadChart } from '@shared/charts/chart.utils';
 import { StateService } from '@shared/state.service';
-import { styleVariables, formatDate } from '@shared/utils';
+import { styleVariables, formatDate, parseDate } from '@shared/utils';
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { CsvService } from '@shared/export/csv.service';
 import { DialogsFormService } from '@shared/dialogs/dialogs-form.service';
@@ -217,13 +217,6 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
             return;
           }
           const planets = attachNamesToPlanets((planetState && planetState.newData) || []);
-          const parseDate = (dateStr) => {
-            if (!dateStr) {
-              return null;
-            }
-            const [ y, m, d ] = dateStr.split('-').map(Number);
-            return new Date(y, m - 1, d);
-          };
           this.dateQueryParams = {
             startDate: parseDate(queryParams['startDate']),
             endDate: parseDate(queryParams['endDate']) || this.today
@@ -1205,7 +1198,5 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
       data,
       title: `${this.planetName || $localize`Reports`}_Comparison_${formatDate(new Date())}`
     });
-
-    this.planetMessageService.showMessage($localize`Comparison table downloaded as CSV`);
   }
 }

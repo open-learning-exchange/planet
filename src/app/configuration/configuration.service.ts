@@ -230,6 +230,10 @@ export class ConfigurationService {
     return this.httpClient.delete(`${this.keysUrl}/${service}/${name}`, { withCredentials: true });
   }
 
+  reloadGatewayConfiguration() {
+    return this.httpClient.post(`${environment.gatewayAddress}/configuration/reload`, null, { withCredentials: true });
+  }
+
   createUser(name, details, opts?) {
     return this.couchService.updateDocument('_users', { _id: 'org.couchdb.user:' + name, ...details }, opts);
   }

@@ -6,18 +6,17 @@ import { takeUntil } from 'rxjs/operators';
 import { MatDrawerContainer, MatDrawer } from '@angular/material/sidenav';
 import { MatButton, MatMiniFabButton, MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { NgTemplateOutlet } from '@angular/common';
-import { MatFormField, MatLabel, MatError, MatSuffix } from '@angular/material/form-field';
+import { MatFormField, MatError } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatTooltip } from '@angular/material/tooltip';
 import { MatCheckbox } from '@angular/material/checkbox';
-import { CdkOverlayOrigin, CdkConnectedOverlay } from '@angular/cdk/overlay';
 import { MatButtonToggleGroup, MatButtonToggle } from '@angular/material/button-toggle';
 
 import { AiChatService } from '@shared/ai/ai-chat.service';
 import { DeviceInfoService, DeviceType } from '@shared/ui/device-info.service';
 import { SearchService } from '@shared/search/search.service';
 import { fuzzyWordMatch } from '@shared/search/fuzzy-search';
+import { SearchFieldComponent } from '@shared/search/search-field.component';
 import { trackById } from '@shared/tables/table.helpers';
 import { FormErrorMessagesComponent } from '@shared/forms/form-error-messages.component';
 import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
@@ -43,24 +42,20 @@ interface TitleForm {
     MatIcon,
     MatMiniFabButton,
     MatFormField,
-    MatLabel,
-    MatSuffix,
     MatInput,
+    SearchFieldComponent,
     FormsModule,
     MatIconButton,
     MatTooltip,
     MatCheckbox,
-    CdkOverlayOrigin,
-    CdkConnectedOverlay,
     MatButtonToggleGroup,
     MatButtonToggle,
     ReactiveFormsModule,
     MatError,
     FormErrorMessagesComponent,
-    NgTemplateOutlet,
     PlanetLoadingSpinnerComponent,
-    ChatWindowComponent,
-    TruncateTextPipe
+    TruncateTextPipe,
+    ChatWindowComponent
   ]
 })
 export class ChatSidebarComponent implements OnInit, OnDestroy {
@@ -78,12 +73,10 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
   conversations: Conversation[] = [];
   filteredConversations: Conversation[] = [];
   selectedConversation: Conversation | null = null;
-  lastRenderedConversation: number;
   isEditing = false;
   provider?: AIProvider;
   fullTextSearch = false;
   searchType: 'questions' | 'responses' | null = null;
-  overlayOpen = false;
   readonly deviceType = this.deviceInfoService.deviceType;
   readonly isMobile = this.deviceInfoService.isMobile;
   deviceTypes: typeof DeviceType = DeviceType;
@@ -97,9 +90,7 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
     private dialog: MatDialog,
     private formBuilder: NonNullableFormBuilder,
     private searchService: SearchService
-  ) {
-    this.lastRenderedConversation = -1;
-  }
+  ) {}
 
   ngOnInit() {
     this.titleSearch = '';
@@ -154,12 +145,18 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
     this.isEditing = !this.isEditing;
   }
 
-  toggleOverlay() {
-    this.overlayOpen = !this.overlayOpen;
+  cancelEditTitle(conversation: Conversation) {
+    this.titleForm[conversation._id].controls.title.setValue(conversation.title ?? '');
+    this.isEditing = false;
   }
 
   updateConversation(conversation: Conversation, change: ConversationChange) {
-    this.chatService.updateConversation(conversation._id, change).subscribe(() => this.getChatHistory());
+    this.chatService.updateConversation(conversation._id, change).subscribe(({ _id, _rev, title }) => {
+      if (this.selectedConversation?._id === _id) {
+        this.chatService.setSelectedConversationId({ _id, _rev, title });
+      }
+      this.getChatHistory();
+    });
   }
 
   submitTitle(conversation: Conversation) {
@@ -196,9 +193,9 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
 
               return dateB - dateA;
             });
-          this.filteredConversations = [ ...this.conversations ];
-          if (newChat && this.filteredConversations.length) {
-            this.selectConversation(this.filteredConversations[0], 0);
+          this.filterConversations();
+          if (newChat && this.conversations.length) {
+            this.selectConversation(this.conversations[0]);
           }
           this.initializeFormGroups();
           this.isLoading = false;
@@ -209,7 +206,10 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
       );
   }
 
-  selectConversation(conversation: Conversation, index: number) {
+  selectConversation(conversation: Conversation) {
+    if (this.selectedConversation?._id !== conversation?._id) {
+      this.isEditing = false;
+    }
     this.selectedConversation = conversation;
     if (this.selectedConversation?.aiProvider) {
       const aiProvider: AIProvider = {
@@ -219,19 +219,11 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
     } else {
       this.chatService.setChatAIProvider(undefined);
     }
-    const currentProvider = this.chatService.getChatAIProvider();
     this.chatService.setSelectedConversationId({
       _id: conversation?._id,
-      _rev: conversation?._rev
+      _rev: conversation?._rev,
+      title: conversation?.title
     });
-    this.onConversationRender(index);
-  }
-
-  onConversationRender(index: number) {
-    if (index !== this.lastRenderedConversation) {
-      this.isEditing = false;
-    }
-    this.lastRenderedConversation = index;
   }
 
   onSearchChange(searchValue: string) {
@@ -278,8 +270,9 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
   }
 
   filterConversations() {
-    if (this.titleSearch.trim() === '' ) {
-      this.getChatHistory();
+    if (this.titleSearch === '') {
+      this.filteredConversations = [ ...this.conversations ];
+      return;
     }
     this.filteredConversations = this.conversations?.filter(conversation => {
       if (this.fullTextSearch) {

@@ -6,6 +6,7 @@ import { NgClass, DatePipe, formatDate } from '@angular/common';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconButton, MatAnchor } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
+import { MatMenu, MatMenuItem } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
 import { MatDivider, MatList, MatListItem, MatListItemTitle, MatListItemMeta, MatListItemLine } from '@angular/material/list';
 
@@ -20,6 +21,7 @@ import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.compon
 import { PlanetBetaDirective } from '@shared/auth/planet-beta.directive';
 import { TruncateTextPipe } from '@shared/text/truncate-text.pipe';
 import { AvatarComponent } from '@shared/ui/avatar.component';
+import { ViewActionsComponent } from '@shared/ui/view-actions.component';
 import { fullName } from '@shared/utils';
 import { FullNamePipe } from '@shared/text/full-name.pipe';
 import { LinkCopyService } from '@shared/ui/link-copy.service';
@@ -67,7 +69,10 @@ type AchievementsUpdate =
     DatePipe,
     TruncateTextPipe,
     AvatarComponent,
-    FullNamePipe
+    FullNamePipe,
+    MatMenu,
+    MatMenuItem,
+    ViewActionsComponent
   ]
 })
 export class UsersAchievementsComponent implements OnInit, OnDestroy {
