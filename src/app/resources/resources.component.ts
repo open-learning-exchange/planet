@@ -269,7 +269,7 @@ export class ResourcesComponent implements OnInit, AfterViewInit, OnDestroy {
         ...resource,
         libraryInfo: myLibraryIndex > -1,
         downloadUrl: downloadFilename ? this.urlPrefix + couchAttachmentPath(resource._id, downloadFilename) : '',
-        downloadName: resourceDownloadFilename(resource.doc),
+        downloadName: resourceDownloadFilename(resource.doc.title, downloadFilename),
         downloadFileSize: formatResourceAttachmentSize(resource.doc, downloadFilename)
       };
     });

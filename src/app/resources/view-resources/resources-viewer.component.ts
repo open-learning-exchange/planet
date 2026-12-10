@@ -174,8 +174,8 @@ export class ResourcesViewerComponent implements OnChanges, OnDestroy {
         this.loadCsvTable(resource._id, filename);
       }
     }
-    // Emit filename and src from the same document so parent download links stay consistent
-    this.downloadFilename.emit(resourceDownloadFilename(resource));
+    // Emit resource src so parent component can use for links
+    this.downloadFilename.emit(resourceDownloadFilename(resource.title, filename));
     this.resourceUrl.emit(this.resourceSrc);
   }
 
