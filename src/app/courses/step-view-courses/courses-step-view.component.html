@@ -140,7 +140,7 @@
       color="accent"
       class="margin-lr-10"
       (click)="goToExam('survey')" i18n>
-      Take Survey
+      {surveyText, select, take {Take Survey} continue {Continue Survey} retake {Retake Survey}}
     </button>
   }
   @if (canManage && (stepDetail?.exam?.questions.length || stepDetail?.survey?.questions.length)) {

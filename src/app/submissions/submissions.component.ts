@@ -51,6 +51,10 @@ const columnsByFilterAndMode = {
   }
 };
 const surveyResultsColumns = [ 'name', 'team', 'docSource', 'status', 'user', 'lastUpdateTime' ];
+export const surveyResultFields = [
+  '_id', 'answers', 'user', 'team', 'type', 'status', 'lastUpdateTime', 'source', 'app', 'androidId', 'parentId',
+  'parent._id', 'parent.name', 'parent.teamId'
+];
 
 @Component({
   selector: 'planet-submissions',
@@ -280,8 +284,8 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
       this.filter.type = 'survey';
       // A team sees answers to its own survey only, never another team's copy of it
       return this.routeTeamId ?
-        { query: findDocuments({ 'parent._id': this.surveyId, type: 'survey', status: 'complete' }) } :
-        { surveyId: this.surveyId, type: 'survey' as const };
+        { query: findDocuments({ 'parent._id': this.surveyId, type: 'survey', status: 'complete' }, surveyResultFields) } :
+        { surveyId: this.surveyId, type: 'survey' as const, fields: surveyResultFields };
     }
     if (this.courseId) {
       const escapedCourseId = this.courseId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

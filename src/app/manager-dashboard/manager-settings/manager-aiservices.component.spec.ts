@@ -60,11 +60,11 @@ describe('ManagerAIServicesComponent', () => {
     expect(text).not.toContain('Deepseek');
   });
 
-  it('saves models on a copy, keeping unlisted ones and edits made before a later answer', () => {
+  it('saves models trimmed on a copy, keeping unlisted ones and edits made before a later answer', () => {
     const configuration = { _id: 'configuration', models: { openai: 'gpt-4o', retired: 'old-model' } };
     const component = createComponent(configuration);
 
-    component.configForm.controls.models.controls.deepseek.setValue('deepseek-chat');
+    component.configForm.controls.models.controls.deepseek.setValue(' deepseek-chat ');
     aiChatService.providerDiscovery$.next({ state: 'loaded', providers });
     component.saveConfig();
 
