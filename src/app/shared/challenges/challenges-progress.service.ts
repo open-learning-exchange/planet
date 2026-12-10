@@ -142,7 +142,7 @@ export class ChallengesProgressService {
     };
   }
 
-  groupEarned(challenge: PlanetChallenge): Observable<number> {
+  groupTotals(challenge: PlanetChallenge): Observable<{ earned: number, learners: number }> {
     // Only this planet's learners: planetCode is the writer's word, and each new one would count as another learner
     const planet = [ challenge._id, this.stateService.configuration.code ];
     return this.couchService.get(`${DB}/_design/${DB}/_view/totals`, { params: {
@@ -161,7 +161,7 @@ export class ChallengesProgressService {
           const task = challenge.tasks.find(({ id }) => id === taskId);
           return total + (task ? Math.min(this.units(task, counts), task.maxCount ?? Infinity) * task.reward : 0);
         }, 0);
-        return Math.min(earned, challenge.goal);
+        return { earned: Math.min(earned, challenge.goal), learners: new Set(rows.map(({ key }) => key[2])).size };
       })
     );
   }

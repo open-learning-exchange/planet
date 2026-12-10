@@ -66,7 +66,8 @@ export class ChallengesAnnouncementDialogComponent implements OnInit, OnDestroy 
     this.challengesProgressService.refresh(this.challenge).pipe(
       map(({ progress }) => ({ progress, progressLoaded: true })),
       catchError(() => of({ progress: this.challengesProgressService.userProgress(this.challenge, []), progressLoaded: false })),
-      switchMap(loaded => this.challengesProgressService.groupEarned(this.challenge).pipe(
+      switchMap(loaded => this.challengesProgressService.groupTotals(this.challenge).pipe(
+        map(({ earned }) => earned),
         catchError(() => of(0)),
         map(groupEarned => ({ ...loaded, groupEarned }))
       )),

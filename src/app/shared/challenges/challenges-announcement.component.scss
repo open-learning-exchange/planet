@@ -28,6 +28,11 @@
   margin-right: 10px;
 }
 
+.step mat-icon,
+.step a {
+  flex-shrink: 0;
+}
+
 .step span {
   flex-grow: 1;
 }

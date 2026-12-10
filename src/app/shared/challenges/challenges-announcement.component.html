@@ -14,7 +14,7 @@
           class="thermometer-label"
           [ngClass]="{ outside: goalPercentage() < 8 }"
           >
-          ${{ groupEarned }} / ${{ challenge.goal }}
+          {{ currency }}{{ groupEarned }} / {{ currency }}{{ challenge.goal }}
         </div>
       </div>
     </div>
@@ -132,8 +132,8 @@
         <div i18n>Managers set challenges up and don't take part in them.</div>
       } @else {
         <div>
-          <span i18n>My earnings: <b>${{ progress.earned }}</b></span>
-          <span> / ${{ maxEarnable() }}</span>
+          <span i18n>My earnings: <b>{{ currency }}{{ progress.earned }}</b></span>
+          <span> / {{ currency }}{{ maxEarnable() }}</span>
         </div>
       }
     </div>

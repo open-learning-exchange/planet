@@ -20,7 +20,8 @@ describe('ChallengesService', () => {
   beforeEach(() => {
     couchService = { post: vi.fn().mockReturnValue(of({ docs: [ challenge ] })) };
     userService = { get: vi.fn().mockReturnValue({ name: 'maria' }), userChange$: new Subject() };
-    service = new ChallengesService(couchService, new DialogGuardService({ start: vi.fn(), stop: vi.fn() } as any), userService);
+    const dialogGuard = new DialogGuardService({ start: vi.fn(), stop: vi.fn() } as any);
+    service = new ChallengesService(couchService, dialogGuard, userService, { configuration: {} } as any);
   });
 
   it('reads challenges from the challenges database', () => {
