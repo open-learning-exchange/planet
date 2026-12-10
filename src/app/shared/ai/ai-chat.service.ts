@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, Observable, ReplaySubject, Subject, Subscription } from 'rxjs';
+import { BehaviorSubject, defer, Observable, ReplaySubject, Subject, Subscription } from 'rxjs';
 import { map } from 'rxjs/operators';
 
 import { environment } from '../../../environments/environment';
@@ -45,7 +45,12 @@ import {
   }
 
   listAIProviders(): Observable<Array<AIProvider>> {
-    return this.providerDiscovery$.pipe(
+    return defer(() => {
+      if (this.providerDiscovery.value.state === 'failed') {
+        this.refreshAIProviders();
+      }
+      return this.providerDiscovery$;
+    }).pipe(
       map((discovery) => discovery.state === 'loaded' ? discovery.providers.filter(({ configured }) => configured) : [])
     );
   }

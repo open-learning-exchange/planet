@@ -49,10 +49,7 @@
     margin-bottom: 0.25rem;
 
     img {
-      width: 48px;
-      height: 48px;
-      object-fit: cover;
-      border-radius: 4px;
+      @include m.cover-thumbnail(48px);
       border: 1px solid v.$grey;
     }
   }

@@ -1,6 +1,7 @@
 import { of, throwError } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 
+import { findDocuments } from '@shared/database/mango-queries';
 import { MarkdownRenderService } from '@shared/markdown/markdown-render.service';
 
 import { SubmissionsService } from './submissions.service';
@@ -383,5 +384,19 @@ describe('SubmissionsService survey exports', () => {
 
     expect(totalResponses).toBe(3);
     expect(data).toEqual([ 66.7, 0 ]);
+  });
+
+  it('loads survey results with one trimmed query per survey copy', () => {
+    couchService.findAll.mockImplementation((db: string, query: any) =>
+      of(db === 'exams' ? [ { _id: 'copy-1' } ] : [ { _id: `answer to ${query.selector['parent._id']}` } ]));
+    const loaded = vi.fn();
+    service.submissionsUpdated$.subscribe(loaded);
+
+    service.updateSubmissions({ surveyId: 'survey-1', type: 'survey', fields: [ '_id' ] });
+
+    expect(loaded).toHaveBeenCalledWith([ { _id: 'answer to survey-1' }, { _id: 'answer to copy-1' } ]);
+    expect(couchService.findAll).toHaveBeenCalledWith(
+      'submissions', findDocuments({ 'parent._id': 'copy-1', type: 'survey', status: 'complete' }, [ '_id' ]), {}
+    );
   });
 });

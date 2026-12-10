@@ -97,6 +97,17 @@ describe('SurveysComponent', () => {
     });
   });
 
+  it('saves a public link change without the fields the list adds to each row', () => {
+    couchService.updateDocument = vi.fn().mockReturnValue(NEVER);
+
+    component.toggleSurveyPublicAccess({
+      _id: 'survey-1', name: 'Survey 1', teamId: 'team-1', teamIds: [ 'team-1' ], taken: 3, courseTitle: '', course: undefined
+    });
+
+    expect(couchService.updateDocument)
+      .toHaveBeenCalledWith('exams', { _id: 'survey-1', name: 'Survey 1', teamId: 'team-1', publicAccess: true });
+  });
+
   it('delegates public survey links to the shared copy service', () => {
     component.teamId = 'team-1';
 

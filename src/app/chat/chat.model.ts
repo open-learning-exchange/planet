@@ -3,7 +3,7 @@ export interface ConversationForm {
   _rev: string;
   user: string;
   content: string;
-  aiProvider: AIProvider;
+  aiProvider?: AIProvider;
   context: string;
 }
 

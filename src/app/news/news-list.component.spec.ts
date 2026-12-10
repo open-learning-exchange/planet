@@ -60,6 +60,33 @@ describe('NewsListComponent reply form', () => {
 
     expect(openDialogsForm).toHaveBeenCalledTimes(2);
   });
+
+  const submitForm = (news: any, viewableId: string) => {
+    const component = createComponent();
+    const openDialogsForm = vi.fn(() => ({ afterClosed: () => new Subject<void>() }));
+    component.viewableId = viewableId;
+    component.authGuard = { checkAuthenticationStatus: vi.fn().mockReturnValue(of(true)) };
+    component.dialogGuard = new DialogGuardService({ start: vi.fn(), stop: vi.fn() } as any);
+    component.dialogsFormService = { openDialogsForm };
+    component.postNews = vi.fn();
+    component.openUpdateDialog({ title: 'Edit', placeholder: 'Your message', news });
+    const { onSubmit } = (openDialogsForm.mock.calls[0] as any[])[3];
+    onSubmit({ message: 'edited' }, undefined, {});
+    return component.postNews.mock.calls[0][0];
+  };
+
+  const viewIn = [
+    { _id: 'team-1', section: 'teams' },
+    { _id: 'planet-1', section: 'community', sharedDate: 1 }
+  ];
+
+  it('keeps every view and share date when a shared voice is edited', () => {
+    expect(submitForm({ _id: 'voice-1', viewIn }, 'team-1').viewIn).toEqual(viewIn);
+  });
+
+  it('gives a reply to a shared voice only the view it was written in, without the share date', () => {
+    expect(submitForm({ replyTo: 'voice-1', viewIn }, 'planet-1').viewIn).toEqual([ { _id: 'planet-1', section: 'community' } ]);
+  });
 });
 
 describe('NewsListComponent labels', () => {
@@ -452,5 +479,34 @@ describe('NewsListComponent reply notifications', () => {
 
     expect(sendReplyNotification).not.toHaveBeenCalled();
     expect(component.challengesProgressService.record).not.toHaveBeenCalled();
+  });
+});
+
+describe('NewsListComponent delete', () => {
+  const setup = (isPlaceholder: boolean) => {
+    const voice = { _id: 'news-1', viewIn: [] };
+    const component = createComponent([ { _id: 'news-1', doc: voice } ]);
+    component.viewableId = 'planet-1';
+    component.replyViewing = { _id: 'news-1', doc: voice };
+    component.newsService = { deleteNews: vi.fn().mockReturnValue(of(isPlaceholder)) };
+    component.deleteDialog = { close: vi.fn() };
+    component.showReplies = vi.fn();
+    const { request, onNext } = component.deleteNews(voice);
+    request.subscribe(onNext);
+    return { component, voice };
+  };
+
+  it('keeps the thread open on a voice that became a placeholder', () => {
+    const { component, voice } = setup(true);
+
+    expect(component.newsService.deleteNews).toHaveBeenCalledWith(voice, 'planet-1', false);
+    expect(component.showReplies).not.toHaveBeenCalled();
+    expect(component.deleteDialog.close).toHaveBeenCalled();
+  });
+
+  it('returns to the feed when the open voice was deleted outright', () => {
+    const { component } = setup(false);
+
+    expect(component.showReplies).toHaveBeenCalledWith({ _id: 'root' });
   });
 });
