@@ -8,6 +8,7 @@ import { DeviceType } from '@shared/ui/device-info.service';
 
 import { CommunityComponent } from './community.component';
 import { NewsLabelsDialogComponent } from '../news/news-labels-dialog.component';
+import { LoginDialogComponent, loginDialogConfig } from '../login/login-dialog.component';
 
 describe('CommunityComponent custom labels', () => {
   it('allows community leaders and planet managers to manage community labels', () => {
@@ -159,6 +160,7 @@ describe('CommunityComponent remote exchange behavior', () => {
       { checkConfiguration: vi.fn(() => of(undefined)) } as any,
       challengesService
     );
+    component.tabGroup = { selectedIndex: 0 } as any;
 
     return {
       component, couchService, dialog, dialogsFormService, newsService, routeParamMap, router, stateService, teamsService, userChange$,
@@ -260,10 +262,12 @@ describe('CommunityComponent remote exchange behavior', () => {
     teamsService.getTeamMembers.mockReturnValue(of([ { docType: 'link', title: 'Clinic' } ]));
     component.ngOnInit();
     expect(component.links.length).toBe(1);
+    component.tabGroup.selectedIndex = 4;
 
     currentUser.value = { name: '' };
     userChange$.next(currentUser.value);
     expect(component.links).toEqual([]);
+    expect(component.tabGroup.selectedIndex).toBe(0);
     expect(component.teamLoaded).toBe(false);
 
     currentUser.value = { _id: 'user-2', isUserAdmin: false, roles: [ 'learner' ] };
@@ -299,13 +303,48 @@ describe('CommunityComponent remote exchange behavior', () => {
     const { component, router } = createComponent();
     component.activeReplyId = 'voice-id';
 
-    component.tabChanged({ index: 1 });
+    component.tabChanged({ index: 1, tab: {} as any });
     expect(component.activeReplyId).toBe('voice-id');
-    component.tabChanged({ index: 0 });
+    component.tabChanged({ index: 0, tab: {} as any });
 
     expect(router.navigate).not.toHaveBeenCalled();
     expect(component.activeReplyId).toBeNull();
     expect(component.lastReplyId).toBeNull();
+  });
+
+  it.each([
+    [ 'returns to Our Voices when the guest closes it', undefined, 0 ],
+    [ 'stays on the tab when the guest logs in', 'loggedIn', 3 ]
+  ])('opens the login dialog for a locked tab and %s', (_, loginState, selectedIndex) => {
+    const { component, dialog } = createComponent('nation', null, { name: '' });
+    const closed = new Subject<string>();
+    dialog.open.mockReturnValue({ afterClosed: () => closed });
+    component.tabGroup.selectedIndex = 3;
+
+    component.tabChanged({ index: 3, tab: {} as any });
+    expect(dialog.open).toHaveBeenCalledWith(LoginDialogComponent, loginDialogConfig);
+    closed.next(loginState);
+
+    expect(component.tabGroup.selectedIndex).toBe(selectedIndex);
+  });
+
+  it('keeps a guest on their tab when AuthGuard unsets them again', () => {
+    const { component, userChange$, currentUser } = createComponent('nation', null, { name: '' });
+    component.ngOnInit();
+    component.tabGroup.selectedIndex = 5;
+
+    userChange$.next(currentUser.value);
+
+    expect(component.tabGroup.selectedIndex).toBe(5);
+  });
+
+  it('leaves the calendar tab open to guests', () => {
+    const { component, dialog } = createComponent('nation', null, { name: '' });
+    component.calendarTab = {} as any;
+
+    component.tabChanged({ index: 5, tab: component.calendarTab });
+
+    expect(dialog.open).not.toHaveBeenCalled();
   });
 
   it('blocks local mutation handlers when invoked directly on a remote exchange', () => {

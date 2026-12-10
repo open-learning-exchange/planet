@@ -144,7 +144,7 @@ Common patterns from our components:
 List pages use the two shared toolbars in `shared/tables` instead of their own `mat-toolbar` rows, so every list switches at the same width (1000px):
 
 - Main toolbar, `planet-list-toolbar`: project the back button and title, and pass the filters and search as `#listFilters` and `#listSearch` templates. Above 1000px they sit in one row; at 1000px and below the search opens on its own row and the filters in a bottom sheet. Pass `[activeFilters]`, one chip for each filter that isn't at its default, with a `clear` that restores that default, and bind `(clearFilters)` to the page's reset.
-- Action toolbar, `planet-list-actions`: pass the actions as a `#listActions` template. It has the primary colour background. At 1000px and below it shows "N selected" once rows are ticked, with the actions in a ⋮ menu when the page passes one as `[menu]` and inline otherwise. Declare that `mat-menu` in the page with `mat-menu-item` buttons: a menu gets arrow-key navigation only for items declared inside it, so the `#listActions` buttons can't be reused there.
+- Action toolbar, `planet-list-actions`: pass the actions as a `#listActions` template. It has the primary colour background. At 1000px and below it shows "N selected" once rows are ticked, with the actions in a ⋮ menu when the page passes one as `[menu]` and inline otherwise. Declare that `mat-menu` in the page with `mat-menu-item` buttons: a menu gets arrow-key navigation only for items declared inside it, so the `#listActions` buttons can't be reused there. A bar that keeps its controls inline at every width, like the survey results bar (summary, view toggle and Export menu), adds `class="list-actions-wrap"` so they wrap onto more rows on a phone instead of running off-screen.
 
 Search fields, in these toolbars or anywhere else, use `planet-search-field` from `shared/search`: the search icon sits inside the field, next to its clear button. Fields inside `planet-list-toolbar` reserve no space for hints, so they stay centred in the row.
 
@@ -216,6 +216,9 @@ When creating dialog boxes, follow these button placement rules:
 - Labels:
   - Use "Cancel" and "Submit" for form dialogs
   - Use "Close" and "OK" for confirmation dialogs
+
+### Login Dialog
+Open the login dialog with `loginDialogConfig` from `login/login-dialog.component.ts`, so every entry point shares one dialog id and the blurred backdrop. The public survey's sign-up dialog takes only its `backdropClass`, so it is never mistaken for the login dialog. The blur is free where the browser draws with the GPU (every Android phone) but drops CPU-only computers to 5–10 fps while the dialog is open; removing the `.login-dialog-backdrop` rule in `styles.scss` turns it off everywhere.
 
 ### Text Size
 Keep text at 12px (`0.75rem`) or larger, small uppercase labels and chips included: smaller text is hard to read on a phone.

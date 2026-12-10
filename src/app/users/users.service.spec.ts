@@ -153,3 +153,58 @@ describe('UsersService promoteToAdmin', () => {
     expect(couchService.delete).toHaveBeenCalledWith('tablet_users/org.couchdb.user:alex?rev=1-user');
   });
 });
+
+describe('UsersService admin roles', () => {
+  const createService = (couchService) => new UsersService(
+    couchService as any,
+    {} as any,
+    { configuration: { code: 'planet-a', parentDomain: 'nation' }, couchStateListener: () => NEVER } as any,
+    {} as any,
+    { sendNotificationToUser: vi.fn().mockReturnValue(of({})) } as any
+  );
+
+  it('demotes without reaching the parent', () => {
+    const couchService = { put: vi.fn().mockReturnValue(of({})), delete: vi.fn().mockReturnValue(of({})), findAll: vi.fn() };
+    let demoted = false;
+
+    createService(couchService).demoteFromAdmin({ name: 'alex', roles: [], oldRoles: [ 'learner' ] }).subscribe(() => demoted = true);
+
+    expect(demoted).toBe(true);
+    expect(couchService.findAll).not.toHaveBeenCalled();
+  });
+
+  it('does not grant server admin when the user write fails', () => {
+    const couchService = { put: vi.fn().mockReturnValue(throwError(() => ({ status: 409 }))), delete: vi.fn() };
+
+    createService(couchService).promoteToAdmin({ name: 'alex', roles: [ 'learner' ] }).subscribe({ error: () => {} });
+
+    expect(couchService.put).toHaveBeenCalledTimes(1);
+    expect(couchService.put).toHaveBeenCalledWith('_users/org.couchdb.user:alex', expect.anything());
+  });
+
+  it('refuses to restore roles once the member was deactivated', () => {
+    const couchService = { get: vi.fn().mockReturnValue(of({ _rev: '3-off', name: 'alex', roles: [] })), put: vi.fn() };
+    let failed = false;
+
+    createService(couchService).restoreRoles({ name: 'alex', roles: [ 'learner', 'manager' ] }).subscribe({ error: () => failed = true });
+
+    expect(failed).toBe(true);
+    expect(couchService.put).not.toHaveBeenCalled();
+  });
+
+  it('restores roles onto the latest revision of the user', () => {
+    const couchService = {
+      datePlaceholder: 'now',
+      get: vi.fn().mockReturnValue(of({ _id: 'org.couchdb.user:alex', _rev: '2-removed', name: 'alex', roles: [ 'learner' ] })),
+      put: vi.fn().mockReturnValue(of({}))
+    };
+    const service = createService(couchService);
+    vi.spyOn(service, 'requestUsers').mockImplementation(() => {});
+
+    service.restoreRoles({ _rev: '1-user', name: 'alex', roles: [ 'learner', 'manager' ] }).subscribe();
+
+    expect(couchService.put).toHaveBeenCalledWith(
+      '_users/org.couchdb.user:alex', expect.objectContaining({ _rev: '2-removed', roles: [ 'learner', 'manager' ] })
+    );
+  });
+});
