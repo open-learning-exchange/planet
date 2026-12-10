@@ -66,7 +66,7 @@ describe('ChatSidebarComponent', () => {
     expect(component.selectedConversation).toBe(withTurn);
     expect(component.isLoading).toBe(false);
     expect(chatService.listConversations).toHaveBeenCalledTimes(1);
-    expect(chatService.setSelectedConversationId).not.toHaveBeenCalled();
+    expect(chatService.setSelectedConversationId).toHaveBeenCalledWith({ _id: 'b', title: 'Chat b' });
   });
 
   it('adds a new conversation at the top, selected and ready to rename', () => {
@@ -100,6 +100,7 @@ describe('ChatSidebarComponent', () => {
 
     expect(component.filteredConversations.map(({ _id }) => _id)).toEqual([ 'a', 'b' ]);
     expect(component.selectedConversation).toBeNull();
+    expect(chatService.setSelectedConversationId).not.toHaveBeenCalled();
   });
 
   it('keeps the title editor open when a rename fails', () => {
@@ -116,5 +117,69 @@ describe('ChatSidebarComponent', () => {
     expect(showAlert).toHaveBeenCalled();
     expect(loading.start).toHaveBeenCalledTimes(1);
     expect(loading.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('renames the selected conversation and tells the header its new title', () => {
+    const component = createSidebar();
+    const renamed = { ...conversation('a', 3), _rev: '2-b', title: 'Renamed' };
+    (chatService.updateConversation as ReturnType<typeof vi.fn>).mockReturnValue(of(renamed));
+    const [ first ] = component.conversations;
+    component.selectConversation(first);
+    component.isEditing = true;
+    component.titleForm.a.controls.title.setValue('Renamed');
+
+    component.submitTitle(first);
+
+    expect(chatService.updateConversation).toHaveBeenCalledWith('a', { title: 'Renamed' });
+    expect(chatService.setSelectedConversationId).toHaveBeenLastCalledWith({ _id: 'a', title: 'Renamed' });
+    expect(first.title).toBe('Renamed');
+    expect(component.isEditing).toBe(false);
+    expect(chatService.listConversations).toHaveBeenCalledTimes(1);
+  });
+
+  it('resets edit mode when selecting a different conversation', () => {
+    const component = createSidebar();
+    const [ first, second ] = component.conversations;
+    component.selectConversation(first);
+    component.isEditing = true;
+
+    component.selectConversation(second);
+
+    expect(component.isEditing).toBe(false);
+    expect(component.selectedConversation?._id).toBe('b');
+  });
+
+  it('resets the title and exits edit mode when cancelling a title edit', () => {
+    const component = createSidebar();
+    const [ first ] = component.conversations;
+    component.isEditing = true;
+    component.titleForm.a.controls.title.setValue('Unsaved draft');
+
+    component.cancelEditTitle(first);
+
+    expect(component.isEditing).toBe(false);
+    expect(component.titleForm.a.controls.title.value).toBe('Chat a');
+    expect(chatService.updateConversation).not.toHaveBeenCalled();
+  });
+
+  it('keeps the active search when a saved conversation moves to the top', () => {
+    const component = createSidebar();
+    (chatService.getConversation as ReturnType<typeof vi.fn>).mockReturnValue(of({ ...conversation('c', 5), title: 'Zebra facts' }));
+    component.onSearchChange('zebra');
+
+    saved.next('c');
+
+    expect(component.filteredConversations.map(({ _id }) => _id)).toEqual([ 'c' ]);
+  });
+
+  it('restores the list in memory without refetching when clearing the search', () => {
+    const component = createSidebar();
+
+    component.onSearchChange('nonexistent');
+    expect(component.filteredConversations).toEqual([]);
+
+    component.resetFilter();
+    expect(component.filteredConversations.map(({ _id }) => _id)).toEqual([ 'a', 'b' ]);
+    expect(chatService.listConversations).toHaveBeenCalledTimes(1);
   });
 });

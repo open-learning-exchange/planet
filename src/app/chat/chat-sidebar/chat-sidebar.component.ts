@@ -6,12 +6,10 @@ import { catchError, filter, finalize, switchMap, takeUntil } from 'rxjs/operato
 import { MatDrawerContainer, MatDrawer } from '@angular/material/sidenav';
 import { MatButton, MatMiniFabButton, MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { NgTemplateOutlet } from '@angular/common';
 import { MatFormField, MatError } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatTooltip } from '@angular/material/tooltip';
 import { MatCheckbox } from '@angular/material/checkbox';
-import { CdkOverlayOrigin, CdkConnectedOverlay } from '@angular/cdk/overlay';
 import { MatButtonToggleGroup, MatButtonToggle } from '@angular/material/button-toggle';
 
 import { AiChatService } from '@shared/ai/ai-chat.service';
@@ -52,17 +50,14 @@ interface TitleForm {
     MatIconButton,
     MatTooltip,
     MatCheckbox,
-    CdkOverlayOrigin,
-    CdkConnectedOverlay,
     MatButtonToggleGroup,
     MatButtonToggle,
     ReactiveFormsModule,
     MatError,
     FormErrorMessagesComponent,
-    NgTemplateOutlet,
     PlanetLoadingSpinnerComponent,
-    ChatWindowComponent,
-    TruncateTextPipe
+    TruncateTextPipe,
+    ChatWindowComponent
   ]
 })
 export class ChatSidebarComponent implements OnInit, OnDestroy {
@@ -80,12 +75,10 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
   conversations: Conversation[] = [];
   filteredConversations: Conversation[] = [];
   selectedConversation: Conversation | null = null;
-  lastRenderedConversation: number;
   isEditing = false;
   provider?: AIProvider;
   fullTextSearch = false;
   searchType: 'questions' | 'responses' | null = null;
-  overlayOpen = false;
   readonly deviceType = this.deviceInfoService.deviceType;
   readonly isMobile = this.deviceInfoService.isMobile;
   deviceTypes: typeof DeviceType = DeviceType;
@@ -101,9 +94,7 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
     private formBuilder: NonNullableFormBuilder,
     private planetMessageService: PlanetMessageService,
     private searchService: SearchService
-  ) {
-    this.lastRenderedConversation = -1;
-  }
+  ) {}
 
   ngOnInit() {
     this.titleSearch = '';
@@ -130,7 +121,7 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
         this.conversations = [ saved, ...this.conversations.filter(({ _id }) => _id !== saved._id) ];
         this.titleForm[saved._id] ??= this.buildTitleForm(saved);
         this.selectedConversation = saved;
-        this.lastRenderedConversation = 0;
+        this.chatService.setSelectedConversationId({ _id: saved._id, title: saved.title });
         this.filterConversations();
       });
   }
@@ -169,8 +160,9 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
     this.isEditing = !this.isEditing;
   }
 
-  toggleOverlay() {
-    this.overlayOpen = !this.overlayOpen;
+  cancelEditTitle(conversation: Conversation) {
+    this.titleForm[conversation._id].controls.title.setValue(conversation.title ?? '');
+    this.isEditing = false;
   }
 
   updateConversation(conversation: Conversation, change: ConversationChange) {
@@ -180,6 +172,9 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
     ).subscribe({
       next: (updated) => {
         Object.assign(conversation, updated);
+        if (this.selectedConversation?._id === updated._id) {
+          this.chatService.setSelectedConversationId({ _id: updated._id, title: updated.title });
+        }
         this.isEditing = false;
       },
       error: () => this.planetMessageService.showAlert($localize`The conversation could not be updated.`)
@@ -223,7 +218,7 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
 
               return dateB - dateA;
             });
-          this.filteredConversations = [ ...this.conversations ];
+          this.filterConversations();
           this.initializeFormGroups();
           this.isLoading = false;
         },
@@ -233,7 +228,10 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
       );
   }
 
-  selectConversation(conversation: Conversation, index: number) {
+  selectConversation(conversation: Conversation) {
+    if (this.selectedConversation?._id !== conversation?._id) {
+      this.isEditing = false;
+    }
     this.selectedConversation = conversation;
     if (this.selectedConversation?.aiProvider) {
       const aiProvider: AIProvider = {
@@ -243,15 +241,7 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
     } else {
       this.chatService.setChatAIProvider(undefined);
     }
-    this.chatService.setSelectedConversationId(conversation._id);
-    this.onConversationRender(index);
-  }
-
-  onConversationRender(index: number) {
-    if (index !== this.lastRenderedConversation) {
-      this.isEditing = false;
-    }
-    this.lastRenderedConversation = index;
+    this.chatService.setSelectedConversationId({ _id: conversation._id, title: conversation.title });
   }
 
   onSearchChange(searchValue: string) {
@@ -298,6 +288,10 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
   }
 
   filterConversations() {
+    if (this.titleSearch === '') {
+      this.filteredConversations = [ ...this.conversations ];
+      return;
+    }
     this.filteredConversations = this.conversations.filter(conversation => {
       if (this.fullTextSearch) {
         return this.filterByFullText(conversation);

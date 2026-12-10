@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
+import { CouchService } from '@shared/database/couchdb.service';
 
 @Component({
   templateUrl: './dialogs-loading.component.html',
@@ -26,6 +27,8 @@ import { MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
 })
 
 export class DialogsLoadingComponent {
-  constructor(public dialogRef:
-    MatDialogRef<DialogsLoadingComponent>) { }
+  constructor(
+    public dialogRef: MatDialogRef<DialogsLoadingComponent>,
+    public couchService: CouchService
+  ) { }
 }

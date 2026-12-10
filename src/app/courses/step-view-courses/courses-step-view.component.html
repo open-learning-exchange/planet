@@ -3,103 +3,138 @@
   <span i18n>Course</span>
 </mat-toolbar>
 <div class="space-container">
-  <mat-toolbar class="primary-color font-size-1">
-    <h3 class="margin-lr-3 ellipsis-title"><ng-container i18n>Step</ng-container> {{stepNum}}@if (stepDetail.stepTitle) {
-    <span>: </span>
-  }{{stepDetail.stepTitle}}</h3>
-  <span class="toolbar-fill"></span>
-  <div class="toolbar-actions">
-    @if (resource?._attachments && !showChat) {
-      <button mat-icon-button (click)="this.isGridView = !this.isGridView">
-        <mat-icon>{{isGridView ? 'view_list' : 'view_column'}}</mat-icon>
+  @if (isTabletOrSmaller()) {
+    <mat-toolbar class="step-band">
+      <mat-toolbar-row class="primary-color font-size-1">
+        <h3 class="margin-lr-3 ellipsis-title"><ng-container *ngTemplateOutlet="stepTitle"></ng-container></h3>
+        <span class="toolbar-fill"></span>
+        @if (!isMobile() && resource?._attachments && !showChat) {
+          <ng-container *ngTemplateOutlet="layoutToggle"></ng-container>
+        }
+        @if (hasActionButtons) {
+          <button mat-icon-button [matMenuTriggerFor]="mobileActionsMenu" aria-label="Actions" i18n-aria-label>
+            <mat-icon>more_vert</mat-icon>
+          </button>
+        }
+      </mat-toolbar-row>
+      <mat-toolbar-row class="primary-color step-status-row">
+        @if (canProceedToNextStep()) {
+          <span class="step-status margin-lr-3" i18n>Step {{stepNum}} of {{maxStep}}</span>
+          @if (attempts && !parent) {
+            <span class="margin-lr-3" i18n>Past attempts: {{attempts}}</span>
+          }
+        } @else {
+          <mat-icon class="margin-lr-3">lock</mat-icon>
+          <span class="step-status">
+            @if (stepDetail.passingRequired) {
+              <ng-container i18n>Pass the test to continue</ng-container>
+            } @else {
+              <ng-container i18n>Take the test to continue</ng-container>
+            }
+          </span>
+        }
+        <ng-container *ngTemplateOutlet="stepNav"></ng-container>
+      </mat-toolbar-row>
+    </mat-toolbar>
+  } @else {
+    <mat-toolbar class="primary-color font-size-1">
+      <h3 class="margin-lr-3 ellipsis-title"><ng-container *ngTemplateOutlet="stepTitle"></ng-container></h3>
+      <span class="toolbar-fill"></span>
+      <div class="toolbar-actions">
+        @if (resource?._attachments && !showChat) {
+          <ng-container *ngTemplateOutlet="layoutToggle"></ng-container>
+        }
+        @if (attempts && !parent) {
+          <span class="margin-lr-10" i18n>Past attempts: {{attempts}}</span>
+        }
+        <ng-container *ngTemplateOutlet="actionButtons"></ng-container>
+        <span>{{stepNum}}/{{maxStep}}</span>
+        <ng-container *ngTemplateOutlet="stepNav"></ng-container>
+      </div>
+    </mat-toolbar>
+  }
+
+<ng-template #stepTitle><ng-container i18n>Step</ng-container> {{stepNum}}@if (stepDetail.stepTitle) {<span>: </span>}{{stepDetail.stepTitle}}</ng-template>
+
+<ng-template #layoutToggle>
+  <button mat-icon-button (click)="this.isGridView = !this.isGridView">
+    <mat-icon>{{isGridView ? 'view_list' : 'view_column'}}</mat-icon>
+  </button>
+</ng-template>
+
+<ng-template #stepNav>
+  @if (maxStep !== 1) {
+    <button mat-icon-button [disabled]="stepNum === 1 || isLoading" (click)="changeStep(-1)"><mat-icon>navigate_before</mat-icon></button>
+  }
+  @if (stepNum !== maxStep) {
+    <span class="step-nav-action" [matTooltip]="nextStepTooltip">
+      <button mat-icon-button [disabled]="isLoading || !canProceedToNextStep()" (click)="changeStep(1)" aria-label="Next step" i18n-aria-label>
+        <mat-icon>navigate_next</mat-icon>
+      </button>
+    </span>
+  } @else if (isTabletOrSmaller()) {
+    <span class="step-nav-action" [matTooltip]="nextStepTooltip">
+      <button mat-icon-button [disabled]="isLoading || !canProceedToNextStep()" (click)="backToCourseDetail()" aria-label="Finish" i18n-aria-label>
+        <mat-icon>check</mat-icon>
+      </button>
+    </span>
+  } @else {
+    <span class="step-nav-action" [matTooltip]="nextStepTooltip">
+      <button mat-raised-button color="accent" class="margin-lr-10" [disabled]="isLoading || !canProceedToNextStep()" (click)="backToCourseDetail()" i18n>Finish</button>
+    </span>
+  }
+</ng-template>
+
+  <mat-menu #mobileActionsMenu="matMenu">
+    @if (stepDetail.unavailableResources) {
+      <button mat-menu-item type="button" disabled>
+        <mat-icon>block</mat-icon>
+        <span>{{ stepDetail.unavailableResources + ' ' }}<span i18n>{stepDetail.unavailableResources, plural, =1 {resource is not available.} other {resources are not available.}}</span></span>
       </button>
     }
-    @if (attempts && !parent) {
-      <span class="margin-lr-10" i18n>Past attempts: {{attempts}}</span>
-    }
-    @if (!isMobile()) {
-      <ng-container *ngTemplateOutlet="actionButtons"></ng-container>
-    }
-    @if (isMobile() && hasActionButtons) {
-      <button mat-icon-button [matMenuTriggerFor]="mobileActionsMenu">
-        <mat-icon>more_vert</mat-icon>
+    @if (hasAIProvider && stepDetail?.description) {
+      <button mat-menu-item type="button" (click)="showChat = !showChat">
+        <mat-icon>chat</mat-icon>
+        <span i18n>{showChat, select, true {Hide Course Chat} other {Show Course Chat}}</span>
       </button>
-      <mat-menu #mobileActionsMenu="matMenu">
-        @if (stepDetail.unavailableResources) {
-          <button mat-menu-item type="button" disabled>
-            <mat-icon>block</mat-icon>
-            <span>{{ stepDetail.unavailableResources + ' ' }}<span i18n>{stepDetail.unavailableResources, plural, =1 {resource is not available.} other {resources are not available.}}</span></span>
-          </button>
-        }
-        @if (hasAIProvider && stepDetail?.description) {
-          <button mat-menu-item type="button" (click)="showChat = !showChat">
-            <mat-icon>chat</mat-icon>
-            <span i18n>{showChat, select, true {Hide Course Chat} other {Show Course Chat}}</span>
-          </button>
-        }
-        @if (attempts > 0) {
-          <button mat-menu-item type="button" (click)="openReviewDialog()">
-            <mat-icon>history</mat-icon>
-            <span i18n>Review Attempts</span>
-          </button>
-        }
-        @if (stepDetail?.exam?.questions.length && isUserEnrolled) {
-          <button mat-menu-item type="button" (click)="goToExam()">
-            <mat-icon>assignment</mat-icon>
-            <span i18n>{examText, select, take {Take Test} continue {Continue Test} retake {Retake Test}}</span>
-          </button>
-        }
-        @if (stepDetail?.survey?.questions.length && isUserEnrolled) {
-          <button mat-menu-item type="button" (click)="goToExam('survey')">
-            <mat-icon>description</mat-icon>
-            <span i18n>Take Survey</span>
-          </button>
-        }
-        @if (canManage && stepDetail?.exam?.questions.length) {
-          <button mat-menu-item type="button" (click)="goToExam('exam', true)">
-            <mat-icon>visibility</mat-icon>
-            <span i18n>Preview Test</span>
-          </button>
-        }
-        @if (canManage && stepDetail?.survey?.questions.length) {
-          <button mat-menu-item type="button" (click)="goToExam('survey', true)">
-            <mat-icon>visibility</mat-icon>
-            <span i18n>Preview Survey</span>
-          </button>
-        }
-        @if (stepDetail.resources.length !== 0) {
-          <a mat-menu-item [routerLink]="['/resources/view', resource._id]" target="_blank">
-            <mat-icon>open_in_new</mat-icon>
-            <span i18n>View Resource Details</span>
-          </a>
-        }
-      </mat-menu>
     }
-    <span>{{stepNum}}/{{maxStep}}</span>
-    @if (maxStep !== 1) {
-      <button mat-icon-button [disabled]="stepNum === 1 || isLoading" (click)="changeStep(-1)"><mat-icon>navigate_before</mat-icon></button>
+    @if (attempts > 0) {
+      <button mat-menu-item type="button" (click)="openReviewDialog()">
+        <mat-icon>history</mat-icon>
+        <span i18n>Review Attempts ({{attempts}})</span>
+      </button>
     }
-    @if (stepNum !== maxStep) {
-      <span class="step-nav-action" [matTooltip]="nextStepTooltip">
-        <button mat-icon-button [disabled]="isLoading || !canProceedToNextStep()" (click)="changeStep(1)" aria-label="Next step" i18n-aria-label>
-          <mat-icon>navigate_next</mat-icon>
-        </button>
-      </span>
+    @if (stepDetail?.exam?.questions.length && isUserEnrolled) {
+      <button mat-menu-item type="button" (click)="goToExam()">
+        <mat-icon>assignment</mat-icon>
+        <span i18n>{examText, select, take {Take Test} continue {Continue Test} retake {Retake Test}}</span>
+      </button>
     }
-    @if (stepNum === maxStep && isMobile()) {
-      <span class="step-nav-action" [matTooltip]="nextStepTooltip">
-        <button mat-icon-button [disabled]="isLoading || !canProceedToNextStep()" (click)="backToCourseDetail()" aria-label="Finish" i18n-aria-label>
-          <mat-icon>check</mat-icon>
-        </button>
-      </span>
+    @if (stepDetail?.survey?.questions.length && isUserEnrolled) {
+      <button mat-menu-item type="button" (click)="goToExam('survey')">
+        <mat-icon>description</mat-icon>
+        <span i18n>{surveyText, select, take {Take Survey} continue {Continue Survey} retake {Retake Survey}}</span>
+      </button>
     }
-    @if (stepNum === maxStep && !isMobile()) {
-      <span class="step-nav-action" [matTooltip]="nextStepTooltip">
-        <button mat-raised-button color="accent" class="margin-lr-10" [disabled]="isLoading || !canProceedToNextStep()" (click)="backToCourseDetail()" i18n>Finish</button>
-      </span>
+    @if (canManage && stepDetail?.exam?.questions.length) {
+      <button mat-menu-item type="button" (click)="goToExam('exam', true)">
+        <mat-icon>visibility</mat-icon>
+        <span i18n>Preview Test</span>
+      </button>
     }
-  </div>
-</mat-toolbar>
+    @if (canManage && stepDetail?.survey?.questions.length) {
+      <button mat-menu-item type="button" (click)="goToExam('survey', true)">
+        <mat-icon>visibility</mat-icon>
+        <span i18n>Preview Survey</span>
+      </button>
+    }
+    @if (stepDetail.resources.length !== 0) {
+      <a mat-menu-item [routerLink]="['/resources/view', resource._id]" target="_blank">
+        <mat-icon>open_in_new</mat-icon>
+        <span i18n>View Resource Details</span>
+      </a>
+    }
+  </mat-menu>
 
 <ng-template #actionButtons>
   @if (stepDetail.unavailableResources) {
@@ -140,7 +175,7 @@
       color="accent"
       class="margin-lr-10"
       (click)="goToExam('survey')" i18n>
-      Take Survey
+      {surveyText, select, take {Take Survey} continue {Continue Survey} retake {Retake Survey}}
     </button>
   }
   @if (canManage && (stepDetail?.exam?.questions.length || stepDetail?.survey?.questions.length)) {
@@ -186,38 +221,35 @@
       <div class="flex-view">
         <ng-container *ngTemplateOutlet="stepViewContent"></ng-container>
       </div>
+    } @else if (isMobile() && stepDetail?.description && resource?._attachments) {
+      <mat-tab-group class="tab-scroll-layout" preserveContent [(selectedIndex)]="stepTab">
+        <mat-tab label="Step" i18n-label><ng-container *ngTemplateOutlet="stepPane"></ng-container></mat-tab>
+        <mat-tab label="Resource" i18n-label><ng-container *ngTemplateOutlet="resourcePane"></ng-container></mat-tab>
+      </mat-tab-group>
     } @else {
-      @if (stepDetail?.description) {
-        <planet-markdown class="description img-resize" [content]="stepDetail.description"></planet-markdown>
-      }
-      @if (resource?._attachments) {
-        <div>
-          @if (stepDetail.resources.length > 1) {
-            <mat-button-toggle-group class="full-width-toggle-group" [(ngModel)]="resource" (change)="onResourceChange($event.value)">
-              @for (resource of stepDetail.resources; track resource; let i = $index) {
-                <mat-button-toggle [value]="resource" class="full-width-toggle" [matTooltip]="resource.title">
-                  <planet-resource-icon [resource]="resource" [showTooltip]="false"></planet-resource-icon>{{resource.title}}
-                </mat-button-toggle>
-              }
-            </mat-button-toggle-group>
-          }
-          @if (resource?._attachments) {
-            <planet-resources-viewer
-              [ngClass]="{'center-resource': resource?.mediaType !== 'pdf'}"
-              [resourceId]="resource._id"
-              (resourceUrl)="setResourceUrl($event)">
-            </planet-resources-viewer>
-          }
-        </div>
-      }
+      <ng-container *ngTemplateOutlet="stepViewContent"></ng-container>
     }
     <ng-template #stepViewContent>
+      <ng-container *ngTemplateOutlet="stepPane"></ng-container>
+      <ng-container *ngTemplateOutlet="resourcePane"></ng-container>
+    </ng-template>
+    <ng-template #stepPane>
       @if (stepDetail?.description) {
         <planet-markdown class="description img-resize" [content]="stepDetail.description"></planet-markdown>
       }
+    </ng-template>
+    <ng-template #resourcePane>
       @if (resource?._attachments) {
         <div>
-          @if (stepDetail.resources.length > 1) {
+          @if (stepDetail.resources.length > 1 && isMobile()) {
+            <mat-chip-listbox class="resource-chips" aria-label="Resources" i18n-aria-label hideSingleSelectionIndicator (change)="onResourceChipChange($event)">
+              @for (option of stepDetail.resources; track option) {
+                <mat-chip-option [value]="option" [selected]="option === resource">
+                  <planet-resource-icon [resource]="option" [showTooltip]="false"></planet-resource-icon>{{option.title}}
+                </mat-chip-option>
+              }
+            </mat-chip-listbox>
+          } @else if (stepDetail.resources.length > 1) {
             <mat-button-toggle-group class="full-width-toggle-group" [(ngModel)]="resource" (change)="onResourceChange($event.value)">
               @for (resource of stepDetail.resources; track resource; let i = $index) {
                 <mat-button-toggle [value]="resource" class="full-width-toggle" [matTooltip]="resource.title">
@@ -226,13 +258,11 @@
               }
             </mat-button-toggle-group>
           }
-          @if (resource?._attachments) {
-            <planet-resources-viewer
-              [ngClass]="{'center-resource': resource?.mediaType !== 'pdf'}"
-              [resourceId]="resource._id"
-              (resourceUrl)="setResourceUrl($event)">
-            </planet-resources-viewer>
-          }
+          <planet-resources-viewer
+            [ngClass]="{'center-resource': resource?.mediaType !== 'pdf'}"
+            [resourceId]="resource._id"
+            (resourceUrl)="setResourceUrl($event)">
+          </planet-resources-viewer>
         </div>
       }
     </ng-template>
