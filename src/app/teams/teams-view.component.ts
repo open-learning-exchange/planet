@@ -101,6 +101,8 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
   teamId: string;
   members = [];
   requests = [];
+  // Every stored copy of each request, so adding a member deletes the duplicates that requests hides
+  private requestDocs = [];
   disableAddingMembers = false;
   displayedColumns = [ 'name' ];
   userStatus = 'unrelated';
@@ -178,10 +180,10 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
 
   ngAfterViewChecked() {
     const activeTab: MatTab = this.getActiveTab(this.initTab);
-    if (activeTab && activeTab.position !== 0) {
+    if (activeTab) {
       setTimeout(() => {
         this.tabSelectedIndex = this.tabSelectedIndex + activeTab.position;
-        this.initTab = activeTab.position === 0 ? '' : this.initTab;
+        this.initTab = '';
       }, 0);
     }
   }
@@ -320,7 +322,10 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
       const docsWithName = docs.map(mem => ({ ...mem, name: mem.userId && mem.userId.split(':')[1] }));
       this.leader = docsWithName.find(mem => mem.isLeader) || { userId: this.team.createdBy, userPlanetCode: this.team.teamPlanetCode };
       this.members = docsWithName.filter(mem => mem.docType === 'membership').sort((a, b) => memberSort(a, b, this.leader));
-      this.requests = docsWithName.filter(mem => mem.docType === 'request').sort(requestDateCompare);
+      this.requestDocs = docsWithName.filter(mem => mem.docType === 'request').sort(requestDateCompare);
+      this.requests = this.requestDocs.filter((request, index) =>
+        this.requestDocs.findIndex(other => memberCompare(other, request)) === index
+      );
       // Teams created on myPlanet are stored with a limit of 0, and the services directory has none
       this.disableAddingMembers = this.team.limit > 0 && this.members.length >= this.team.limit;
       this.finances = docs.filter(doc => doc.docType === 'transaction');
@@ -631,7 +636,7 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
   addMembers(selected: any[]) {
     let membershipWriteCompleted = false;
     this.dialogsLoadingService.start();
-    this.teamsService.addMembers(this.team, selected, this.requests).pipe(
+    this.teamsService.addMembers(this.team, selected, this.requestDocs).pipe(
       catchError(error => {
         this.dialogRef.close();
         return this.refreshMembersOnError(error);

@@ -832,6 +832,20 @@ describe('TeamsService.getTeamMembers', () => {
   });
 });
 
+describe('TeamsService.teamIdsWithMembers', () => {
+  it('counts teams with a membership doc or a shelf entry', async () => {
+    const couchService = { findAll: vi.fn((db: string) => of(db === 'teams' ?
+      [ { teamId: 'with-membership' } ] :
+      [ { myTeamIds: [ 'on-shelf' ] } ]
+    )) };
+    const service = new TeamsService(couchService as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+
+    const teamIds = await firstValueFrom(service.teamIdsWithMembers());
+
+    expect([ ...teamIds ]).toEqual([ 'with-membership', 'on-shelf' ]);
+  });
+});
+
 describe('TeamsService.removeResourceLinks', () => {
   const link = {
     _id: 'link-1', _rev: '1-a', docType: 'resourceLink', resourceId: 'res-1', teamId: 'team-1', teamType: 'sync', teamPlanetCode: 'here'
