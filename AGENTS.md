@@ -4,7 +4,7 @@ This file provides shared guidance for AI coding agents working in this reposito
 
 ## Commands
 
-Prerequisites: Node.js v22.12 or later, npm v10, Angular CLI v21. A CouchDB instance must be running (the README describes a Docker Compose setup that exposes CouchDB on port 2200 and `chatapi`/`gateway` on port 5000).
+Prerequisites: Node.js v22.13 or later, npm v10, Angular CLI v21. A CouchDB instance must be running (the README describes a Docker Compose setup that exposes CouchDB on port 2200 and `chatapi`/`gateway` on port 5000).
 
 ### Angular app (root)
 
@@ -26,7 +26,7 @@ Independent Node service; requires its own `.env` (see `gateway/README.md`) with
 - `cd gateway && npm install && npm run dev` — nodemon + ts-node.
 - `npm run build` — `tsc`.
 - `npm test` — type-check, then Vitest. Install root dependencies first; Vitest resolves from the root.
-- `npm run lint` / `npm run lint-fix` — uses legacy ESLint config (`ESLINT_USE_FLAT_CONFIG=false`); the root app uses flat config (`eslint.config.mjs`), so don't try to unify them casually.
+- `npm run lint` / `npm run lint-fix` — ESLint flat config in `gateway/eslint.config.mjs`, separate from the root's `eslint.config.mjs` (which ignores `gateway/`): the gateway has its own rules and dependencies, so don't merge the two casually.
 - Only one `gateway` instance can bind the port at a time; stop the Docker gateway container before `npm run dev`.
 
 ### CouchDB bootstrap
@@ -42,9 +42,9 @@ Planet Learning is an Angular 21 + CouchDB learning platform. There are two tier
 - `src/app/` — feature-per-directory Angular app. Each feature owns its own `*-router.module.ts` and is lazy-loaded from `src/app/app-router.module.ts`, which mounts `HomeModule` at `''` (guarded by `UserGuard` + `UnsavedChangesGuard`) and `LoginModule` at `/login` (guarded by `AuthGuard`). Unknown routes fall through to `PageNotFoundComponent`.
 - `src/app/shared/` — cross-feature code, grouped by the capability each file serves rather than by file kind. Put a new shared file in the bucket matching what it *achieves*; there is deliberately no `services/`, `directives/`, or `constants/` bucket. Import shared files through the `@shared/*` alias (`@shared/ui/planet-message.service`); files in the same bucket import each other relatively (`./sibling`).
   - `ai/` — gateway chat transport and prompt constants.
-  - `auth/` — route guards, `user.service.ts`, role/beta directives, password change.
+  - `auth/` — route guards, `auth.service.ts` (login, signup and logout through CouchDB's `/_session` and `_users`), `user.service.ts`, role/beta directives, password change.
   - `android/`, `calendar/`, `certifications/`, `challenges/`, `charts/`, `demographics/`, `ratings/`, `search/` — one capability each, dialogs included.
-  - `database/` — `couchdb.service.ts` (HTTP wrapper; every request goes through `setOpts` / `couchDBReq`, which injects `withCredentials` and surfaces 403s via `PlanetMessageService` — prefer it over raw `HttpClient`), `mango-queries.ts`, `sync.service.ts`, and the PouchDB mirror `pouch.service.ts` + `pouch-auth.service.ts` for offline-capable data (no databases are currently registered for mirroring; register new offline databases in the `databases` Set so `configureDBs()` creates the local mirror).
+  - `database/` — `couchdb.service.ts` (HTTP wrapper; every request goes through `setOpts` / `couchDBReq`, which injects `withCredentials` and surfaces 403s via `PlanetMessageService` — prefer it over raw `HttpClient`), `mango-queries.ts` and `sync.service.ts`.
   - `dialogs/` — the generic dialog framework (form, prompt, view, list, loading); only these take the `Dialogs` prefix. Put a dialog tied to a capability in that capability's folder, even when other features open it, and name it after that capability (`challenges/challenges-announcement-dialog.component.ts`, `chat/chat-share-dialog.component.ts`).
   - `export/` — CSV and PDF generation. `forms/` — inputs and validation directives, with `tags/` for the tag inputs.
   - `language/`, `markdown/`, `tables/`, `text/` (formatting pipes), `ui/` (display primitives, `device-info.service.ts` breakpoints and `planet-message.service.ts`), `unsaved-changes/`.
