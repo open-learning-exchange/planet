@@ -8,6 +8,9 @@ import { listProviders } from './providers/clients';
 import { chat, chatNoSave } from './services/chat.service';
 import { chatUsage, conversationChange, getConversation, listConversations, updateConversation } from './services/history.service';
 
+// Under nginx's 150 s proxy_read_timeout, so a model that thinks for minutes before writing keeps its socket
+const HEARTBEAT_MS = 30000;
+
 const isValidData = (data: any) => data && typeof data === 'object' && !Array.isArray(data) && Object.keys(data).length > 0;
 
 const respondWithConversation = (res: any, next: any, conversation?: DbDoc) => conversation ?
@@ -78,6 +81,7 @@ export function registerChatApiWebSocket(wss: WebSocket.Server) {
       return;
     }
     ws.on('message', async (data) => {
+      const heartbeat = setInterval(() => ws.ping(), HEARTBEAT_MS);
       try {
         const payload = JSON.parse(data.toString());
         if (!isValidData(payload)) {
@@ -85,9 +89,14 @@ export function registerChatApiWebSocket(wss: WebSocket.Server) {
           return;
         }
 
-        const chatResponse = await chat(payload, session, true, (response) => {
-          ws.send(JSON.stringify({ 'type': 'partial', response }));
-        });
+        const sendPartial = (response: string) => ws.send(JSON.stringify({ 'type': 'partial', response }));
+        if (payload.save === false) {
+          const completionText = await chatNoSave(payload.content, payload.aiProvider, payload.context, sendPartial);
+          ws.send(JSON.stringify({ 'type': 'final', completionText }));
+          return;
+        }
+
+        const chatResponse = await chat(payload, session, true, sendPartial);
 
         ws.send(JSON.stringify({
           'type': 'final',
@@ -96,6 +105,8 @@ export function registerChatApiWebSocket(wss: WebSocket.Server) {
         }));
       } catch (error) {
         ws.send(JSON.stringify({ 'type': 'error', 'error': toHttpError(error).message }));
+      } finally {
+        clearInterval(heartbeat);
       }
     });
 
