@@ -1,3 +1,4 @@
+import { of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { ReportsService } from './reports.service';
@@ -10,6 +11,16 @@ describe('ReportsService', () => {
 
   beforeEach(() => {
     service = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+  });
+
+  it('leaves deleted voices out of the voices created', () => {
+    const couchService = { get: vi.fn(() => of({ rows: [ { doc: { _id: 'kept' } }, { doc: { _id: 'placeholder', deletedDate: 1 } } ] })) };
+    service = new ReportsService(couchService as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+    const voices = vi.fn();
+
+    service.getVoicesCreated().subscribe(voices);
+
+    expect(voices).toHaveBeenCalledWith([ { _id: 'kept' } ]);
   });
 
   describe('appendGender', () => {
