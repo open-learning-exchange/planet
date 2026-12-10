@@ -7,7 +7,7 @@ const normalizedOrigin = (value: string): string | undefined => {
   try {
     const origin = new URL(value).origin;
     return origin === 'null' ? undefined : origin;
-  } catch (error) {
+  } catch {
     return undefined;
   }
 };
@@ -28,7 +28,7 @@ export const requestScheme = (headers: IncomingHttpHeaders): string | undefined 
 const isSameHost = (origin: URL, host: string): boolean => {
   try {
     return new URL(`${origin.protocol}//${host}`).host === origin.host;
-  } catch (error) {
+  } catch {
     return false;
   }
 };
@@ -37,7 +37,7 @@ export const isTrustedOrigin = (origin: string, host: string | undefined, scheme
   let parsed: URL;
   try {
     parsed = new URL(origin);
-  } catch (error) {
+  } catch {
     return false;
   }
   if (host && (!scheme || parsed.protocol === `${scheme}:`) && isSameHost(parsed, host)) {

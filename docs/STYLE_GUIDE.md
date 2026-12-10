@@ -217,6 +217,9 @@ When creating dialog boxes, follow these button placement rules:
   - Use "Cancel" and "Submit" for form dialogs
   - Use "Close" and "OK" for confirmation dialogs
 
+### Login Dialog
+Open the login dialog with `loginDialogConfig` from `login/login-dialog.component.ts`, so every entry point shares one dialog id and the blurred backdrop. The public survey's sign-up dialog takes only its `backdropClass`, so it is never mistaken for the login dialog. The blur is free where the browser draws with the GPU (every Android phone) but drops CPU-only computers to 5–10 fps while the dialog is open; removing the `.login-dialog-backdrop` rule in `styles.scss` turns it off everywhere.
+
 ### Text Size
 Keep text at 12px (`0.75rem`) or larger, small uppercase labels and chips included: smaller text is hard to read on a phone.
 

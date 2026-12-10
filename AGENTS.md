@@ -4,7 +4,7 @@ This file provides shared guidance for AI coding agents working in this reposito
 
 ## Commands
 
-Prerequisites: Node.js v22.12 or later, npm v10, Angular CLI v21. A CouchDB instance must be running (the README describes a Docker Compose setup that exposes CouchDB on port 2200 and `chatapi`/`gateway` on port 5000).
+Prerequisites: Node.js v22.13 or later, npm v10, Angular CLI v21. A CouchDB instance must be running (the README describes a Docker Compose setup that exposes CouchDB on port 2200 and `chatapi`/`gateway` on port 5000).
 
 ### Angular app (root)
 
@@ -26,7 +26,7 @@ Independent Node service; requires its own `.env` (see `gateway/README.md`) with
 - `cd gateway && npm install && npm run dev` — nodemon + ts-node.
 - `npm run build` — `tsc`.
 - `npm test` — type-check, then Vitest. Install root dependencies first; Vitest resolves from the root.
-- `npm run lint` / `npm run lint-fix` — uses legacy ESLint config (`ESLINT_USE_FLAT_CONFIG=false`); the root app uses flat config (`eslint.config.mjs`), so don't try to unify them casually.
+- `npm run lint` / `npm run lint-fix` — ESLint flat config in `gateway/eslint.config.mjs`, separate from the root's `eslint.config.mjs` (which ignores `gateway/`): the gateway has its own rules and dependencies, so don't merge the two casually.
 - Only one `gateway` instance can bind the port at a time; stop the Docker gateway container before `npm run dev`.
 
 ### CouchDB bootstrap
