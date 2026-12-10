@@ -3,7 +3,7 @@ export interface ConversationForm {
   _rev: string;
   user: string;
   content: string;
-  aiProvider: AIProvider;
+  aiProvider?: AIProvider;
   context: string;
 }
 
@@ -30,7 +30,7 @@ export interface Message {
 
 export type ChatStreamMessage =
   | { type: 'partial', response: string }
-  | { type: 'final', completionText: string, couchDBResponse: { id: string, rev: string } };
+  | { type: 'final', completionText: string, couchDBResponse?: { id: string, rev: string } };
 
 export type ProviderName = string;
 
