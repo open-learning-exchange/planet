@@ -15,8 +15,6 @@ export async function fetchResourceAttachments(docId: string): Promise<Record<st
   return doc._attachments || {};
 }
 
-// Not nano's attachment.getAsStream: when CouchDB drops the connection mid-download,
-// the error on its inner stream goes unhandled and the process exits (apache/couchdb-nano#236)
 export async function streamResourceAttachment(docId: string, attachmentName: string, signal: AbortSignal): Promise<Readable> {
   const response = await fetch(
     `${couchBaseUrl}/resources/${encodeURIComponent(docId)}/${encodeURIComponent(attachmentName)}`,
