@@ -11,12 +11,6 @@ import { parseGender } from '@shared/demographics/gender.constants';
 
 import { environment } from '../../../environments/environment';
 
-// Holds the currently logged in user information
-// If available full profile from _users db, if not object in userCtx property of response from a GET _session
-// userCtx object = { 'name': <user name>, 'roles': [ <user roles...> ] }
-
-// Also handles writing log information for user sessions
-
 @Injectable({
   providedIn: 'root'
 })
@@ -42,7 +36,6 @@ export class UserService {
   credentials: any;
   emptyShelf = { meetupIds: [], resourceIds: [], courseIds: [], myTeamIds: [] };
 
-  // Create an observable for components that need to react to user changes can subscribe to
   private userChange = new Subject<any>();
   userChange$ = this.userChange.asObservable();
   private shelfChange = new BehaviorSubject<any>(this.emptyShelf);
@@ -222,11 +215,9 @@ export class UserService {
   updateUser(userInfo) {
     const planetConfiguration = this.stateService.configuration;
     return this.findUserDoc(userInfo.name).pipe(switchMap((savedDoc) => {
-      // Credentials come from the saved doc: the caller's copy may lack them, and the logged-in user's must never land on another member
       const newUserInfo = {
         ...userInfo,
         ...this.getCredentials(savedDoc),
-        // Fix for Health & Achievements forms which can initialize middle name to undefined
         middleName: userInfo.middleName || '',
         roles: userInfo.roles.filter(role => role.indexOf('_') === -1)
       };
