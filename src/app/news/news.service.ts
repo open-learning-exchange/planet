@@ -6,6 +6,7 @@ import { CouchService } from '@shared/database/couchdb.service';
 import { StateService } from '@shared/state.service';
 import { UserService } from '@shared/auth/user.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
+import { AiChatService } from '@shared/ai/ai-chat.service';
 import { avatarCopyId } from '@shared/ui/avatar.component';
 import { findDocuments } from '@shared/database/mango-queries';
 import { dedupeObjectArray, planetAndParentId } from '@shared/utils';
@@ -24,7 +25,8 @@ export class NewsService {
     private couchService: CouchService,
     private stateService: StateService,
     private userService: UserService,
-    private planetMessageService: PlanetMessageService
+    private planetMessageService: PlanetMessageService,
+    private aiChatService: AiChatService
   ) {}
 
   requestNews({ selectors, viewId } = this.currentOptions) {
@@ -39,7 +41,9 @@ export class NewsService {
         )
       )
     ).subscribe(({ newsItems, avatarMap }) => {
-      this.newsUpdated$.next(this.withoutEmptyPlaceholders(newsItems).map((item: any) => (
+      // Chat voices from before share links hold a whole copy; hidden
+      const visible = newsItems.filter((item: any) => !item.chat || item.news?.shareId);
+      this.newsUpdated$.next(this.withoutEmptyPlaceholders(visible).map((item: any) => (
         {
           doc: item,
           sharedDate: this.findShareDate(item, viewId),
@@ -107,7 +111,14 @@ export class NewsService {
     if (viewIn.length > 0) {
       return this.postNews({ ...post, viewIn }, $localize`Message deleted`).pipe(map(() => false));
     }
-    return this.couchService.post(`${this.dbName}/_find`, findDocuments({ replyTo: post._id }, [ '_id' ], 0, 1)).pipe(
+    const stopShare = post.chat && post.user?.name === this.userService.get().name ?
+      // Stopped first, so a failure keeps the voice
+      this.aiChatService.stopSharing(post.news.shareId).pipe(
+        catchError(error => error.status === 404 ? of(undefined) : throwError(error))
+      ) :
+      of(undefined);
+    return stopShare.pipe(
+      switchMap(() => this.couchService.post(`${this.dbName}/_find`, findDocuments({ replyTo: post._id }, [ '_id' ], 0, 1))),
       switchMap(({ docs }) => {
         const hasReplies = docs.length > 0;
         const { message, images, labels, reactions, chat, news, _attachments, ...placeholder } = post;

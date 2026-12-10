@@ -1,8 +1,9 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { NonNullableFormBuilder, FormGroup, FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
+import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { EMPTY, Subject } from 'rxjs';
-import { catchError, filter, finalize, switchMap, takeUntil } from 'rxjs/operators';
+import { catchError, filter, finalize, startWith, switchMap, takeUntil } from 'rxjs/operators';
 import { MatDrawerContainer, MatDrawer } from '@angular/material/sidenav';
 import { MatButton, MatMiniFabButton, MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -57,7 +58,8 @@ interface TitleForm {
     FormErrorMessagesComponent,
     PlanetLoadingSpinnerComponent,
     TruncateTextPipe,
-    ChatWindowComponent
+    ChatWindowComponent,
+    RouterOutlet
   ]
 })
 export class ChatSidebarComponent implements OnInit, OnDestroy {
@@ -85,6 +87,7 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
   titleForm: Record<string, FormGroup<TitleForm>> = {};
   trackByFn = trackById;
   isLoading = true;
+  readingShare = false;
 
   constructor(
     private chatService: AiChatService,
@@ -93,7 +96,9 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
     private dialogsLoadingService: DialogsLoadingService,
     private formBuilder: NonNullableFormBuilder,
     private planetMessageService: PlanetMessageService,
-    private searchService: SearchService
+    private searchService: SearchService,
+    private router: Router,
+    private route: ActivatedRoute
   ) {}
 
   ngOnInit() {
@@ -101,6 +106,8 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
     this.getChatHistory();
     this.subscribeToSavedConversations();
     this.subscribeToAIService();
+    this.router.events.pipe(filter(event => event instanceof NavigationEnd), startWith(null), takeUntil(this.onDestroy$))
+      .subscribe(() => this.readingShare = !!this.route.firstChild);
   }
 
   ngOnDestroy() {
@@ -138,6 +145,7 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
   }
 
   newChat() {
+    this.leaveShare();
     this.chatService.sendNewChatSelectedSignal();
     this.chatService.setChatAIProvider(undefined);
     this.selectedConversation = null;
@@ -228,7 +236,15 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
       );
   }
 
+  // The window stays mounted under a share, so it still hears this selection
+  private leaveShare() {
+    if (this.readingShare) {
+      this.router.navigate([ '/chat' ]);
+    }
+  }
+
   selectConversation(conversation: Conversation) {
+    this.leaveShare();
     if (this.selectedConversation?._id !== conversation?._id) {
       this.isEditing = false;
     }
@@ -301,19 +317,11 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
   }
 
   openShareDialog(conversation) {
-    const dialogRef = this.dialog.open(ChatShareDialogComponent, {
+    this.dialog.open(ChatShareDialogComponent, {
       width: '50vw',
       panelClass: 'fit-screen-dialog',
       maxHeight: '90vh',
-      data: {
-        news: conversation,
-      }
-    });
-
-    dialogRef.afterClosed().subscribe((result) => {
-      if (result) {
-        this.updateConversation(conversation, { shared: true });
-      }
+      data: { conversation }
     });
   }
 }
