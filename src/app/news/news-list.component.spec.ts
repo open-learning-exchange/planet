@@ -482,6 +482,31 @@ describe('NewsListComponent reply notifications', () => {
   });
 });
 
+describe('NewsListComponent community sharing', () => {
+  it('names the community and shares only after confirming', () => {
+    const component = createComponent();
+    component.isMainPostShared = false;
+    let dialogData: any;
+    const share$ = new Subject<void>();
+    component.newsService.shareNews = vi.fn().mockReturnValue(share$);
+    component.stateService = { configuration: { name: 'mutugiX1' } };
+    component.dialog = { open: vi.fn((_, config) => {
+      dialogData = config.data;
+      return { close: vi.fn() };
+    }) };
+
+    component.shareNews({ news: { _id: 'root' }, local: true });
+
+    expect(dialogData.extraMessage).toContain('Everyone in mutugiX1');
+    expect(component.isMainPostShared).toBe(false);
+
+    dialogData.okClick.request.subscribe(dialogData.okClick.onNext);
+    share$.next();
+
+    expect(component.isMainPostShared).toBe(true);
+  });
+});
+
 describe('NewsListComponent delete', () => {
   const setup = (isPlaceholder: boolean) => {
     const voice = { _id: 'news-1', viewIn: [] };
