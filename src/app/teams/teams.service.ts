@@ -536,8 +536,6 @@ export class TeamsService {
     return this.couchService.bulkDocs('teams', links);
   }
 
-  // Other planets' teams may still have their own copy of the resource.
-  // Tombstones keep their fields so the teams replicator still matches them.
   removeResourceLinks(resourceIds: string[]) {
     const selector = { docType: 'resourceLink', resourceId: { $in: resourceIds }, teamPlanetCode: this.stateService.configuration.code };
     return this.couchService.findAll(this.dbName, findDocuments(selector)).pipe(
