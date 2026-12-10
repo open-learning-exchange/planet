@@ -76,7 +76,6 @@ export class CsvService {
     return { title, filename: $localize`Report of ${title} on ${reportDate}`, showTitle: true };
   }
 
-  // No preview: the caller's table on the page already is one
   downloadTable({ rows, columns, title }: { rows: Array<Record<string, any>>, columns: string[], title: string }) {
     this.download(rows, columns, { ...this.default, ...this.reportOptions(title) });
   }
