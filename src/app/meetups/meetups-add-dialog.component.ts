@@ -1,7 +1,6 @@
 import { Component, Inject, ViewChild } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef, MatDialog } from '@angular/material/dialog';
 
-import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { CanComponentDeactivate } from '@shared/unsaved-changes/unsaved-changes.guard';
 import { guardDialogClose } from '@shared/unsaved-changes/dialog-close-guard';
 
@@ -44,7 +43,6 @@ export class MeetupsAddDialogComponent implements CanComponentDeactivate {
   constructor(
     public dialogRef: MatDialogRef<MeetupsAddDialogComponent>,
     @Inject(MAT_DIALOG_DATA) public data: any,
-    private dialogsLoadingService: DialogsLoadingService,
     private dialog: MatDialog
   ) {
     this.link = this.data.link || this.link;
@@ -75,7 +73,6 @@ export class MeetupsAddDialogComponent implements CanComponentDeactivate {
     if (typeof this.data?.onMeetupsChange === 'function') {
       this.data.onMeetupsChange();
     }
-    this.dialogsLoadingService.stop();
     this.dialogRef.close();
   }
 

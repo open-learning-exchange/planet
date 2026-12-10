@@ -5,7 +5,7 @@ import {
 } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatDialog, MatDialogContent, MatDialogActions, MatDialogClose } from '@angular/material/dialog';
-import { switchMap } from 'rxjs/operators';
+import { finalize, switchMap } from 'rxjs/operators';
 import { ImageCroppedEvent, ImageCropperComponent } from 'ngx-image-cropper';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconButton, MatButton } from '@angular/material/button';
@@ -30,7 +30,8 @@ import { warningMsg } from '@shared/unsaved-changes/unsaved-changes-prompt.compo
 import { CouchService } from '@shared/database/couchdb.service';
 import { FormErrorMessagesComponent } from '@shared/forms/form-error-messages.component';
 import { PlanetNumberValidatorDirective } from '@shared/forms/planet-number-validator.directive';
-import { SubmitDirective } from '@shared/dialogs/submit.directive';
+import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
+import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { genderOptions, parseGender } from '@shared/demographics/gender.constants';
 
 import { CustomValidators } from '../../validators/custom-validators';
@@ -81,7 +82,6 @@ interface UsersUpdateFormGroup {
     PlanetNumberValidatorDirective,
     MatHint,
     MatButton,
-    SubmitDirective,
     CdkScrollable,
     MatDialogContent,
     ImageCropperComponent,
@@ -128,7 +128,9 @@ export class UsersUpdateComponent implements OnInit, CanComponentDeactivate {
     private userService: UserService,
     private stateService: StateService,
     private validatorService: ValidatorService,
-    private dialog: MatDialog
+    private dialog: MatDialog,
+    private dialogsLoadingService: DialogsLoadingService,
+    private planetMessageService: PlanetMessageService
   ) {
     this.userData();
     const nav = this.router.currentNavigation();
@@ -219,6 +221,7 @@ export class UsersUpdateComponent implements OnInit, CanComponentDeactivate {
       return;
     }
     this.hasUnsavedChanges = this.getHasUnsavedChanges();
+    this.dialogsLoadingService.start();
     this.submitUser();
   }
 
@@ -231,17 +234,15 @@ export class UsersUpdateComponent implements OnInit, CanComponentDeactivate {
       const attachment = this.file ? this.createAttachmentObj(this.file) : {};
       const updatedUser: UserDocument = { ...this.user, ...this.editForm.getRawValue(), ...attachment };
       this.userService.updateUser(updatedUser).pipe(
-        switchMap(() => this.userService.addImageForReplication(true))
+        switchMap(() => this.userService.addImageForReplication(true)),
+        finalize(() => this.dialogsLoadingService.stop())
       ).subscribe(() => {
         this.avatarChanged = false;
         this.editForm.markAsPristine();
         this.initialFormValues = { ...this.editForm.getRawValue() };
         this.hasUnsavedChanges = false;
         this.goBack();
-      }, (err) => {
-        // Connect to an error display component to show user that an error has occurred
-        console.log(err);
-      });
+      }, () => this.planetMessageService.showAlert($localize`There was a problem saving your changes.`));
     }
   }
 
@@ -321,13 +322,14 @@ export class UsersUpdateComponent implements OnInit, CanComponentDeactivate {
   appendToSurvey(user: SubmissionUserPayload) {
     const submissionId = this.route.snapshot.params.id;
     this.couchService.get('submissions/' + submissionId).pipe(
-      switchMap((submission) => this.couchService.put('submissions/' + submissionId, { ...submission, user }))
+      switchMap((submission) => this.couchService.put('submissions/' + submissionId, { ...submission, user })),
+      finalize(() => this.dialogsLoadingService.stop())
     ).subscribe(() => {
       this.avatarChanged = false;
       this.initialFormValues = { ...this.editForm.getRawValue() };
       this.hasUnsavedChanges = false;
       this.goBack();
-    });
+    }, () => this.planetMessageService.showAlert($localize`There was a problem saving your changes.`));
   }
 
   canDeactivate(): boolean {

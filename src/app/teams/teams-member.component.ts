@@ -7,6 +7,7 @@ import { MatSelectionList, MatSelectionListChange, MatListOption, MatListItemTit
 
 import { UserService } from '@shared/auth/user.service';
 import { StateService } from '@shared/state.service';
+import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { TruncateTextPipe } from '@shared/text/truncate-text.pipe';
 import { TimeAgoPipe } from '@shared/text/time-ago.pipe';
 import { AvatarAttachment, AvatarComponent } from '@shared/ui/avatar.component';
@@ -67,7 +68,8 @@ export class TeamsMemberComponent implements OnInit, OnChanges {
     private userService: UserService,
     private stateService: StateService,
     private tasksService: TasksService,
-    private usersProfileDialogService: UsersProfileDialogService
+    private usersProfileDialogService: UsersProfileDialogService,
+    private planetMessageService: PlanetMessageService
   ) {}
 
   get isTeamLeader() {
@@ -120,7 +122,14 @@ export class TeamsMemberComponent implements OnInit, OnChanges {
   toggleTask(event: MatSelectionListChange) {
     const [ option ] = event.options;
 
-    this.tasksService.setTaskStatus(option.value, option.selected ? 'completed' : 'to_do').subscribe();
+    this.tasksService.setTaskStatus(option.value, option.selected ? 'completed' : 'to_do').subscribe({
+      // Replacing the option's value object would make Material deselect it
+      next: res => Object.assign(option.value, res.doc),
+      error: () => {
+        option.selected = !!option.value.completed;
+        this.planetMessageService.showAlert($localize`There was a problem updating the task status.`);
+      }
+    });
   }
 
 }

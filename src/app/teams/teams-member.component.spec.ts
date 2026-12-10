@@ -1,8 +1,10 @@
 import { vi } from 'vitest';
 import { SimpleChange, SimpleChanges } from '@angular/core';
+import { of, throwError } from 'rxjs';
 
 import { UserService } from '@shared/auth/user.service';
 import { StateService } from '@shared/state.service';
+import { PlanetMessageService } from '@shared/ui/planet-message.service';
 
 import { TasksService } from '../tasks/tasks.service';
 import { UsersProfileDialogService } from '../users/users-profile/users-profile-dialog.service';
@@ -11,6 +13,8 @@ import { TeamsMemberComponent } from './teams-member.component';
 describe('TeamsMemberComponent', () => {
   let component: TeamsMemberComponent;
   let usersProfileDialogService: { open: ReturnType<typeof vi.fn> };
+  let tasksService: { setTaskStatus: ReturnType<typeof vi.fn> };
+  let planetMessageService: { showAlert: ReturnType<typeof vi.fn> };
 
   const currentUser = { _id: 'org.couchdb.user:ann', isUserAdmin: false };
   const planetCode = 'kal';
@@ -19,11 +23,14 @@ describe('TeamsMemberComponent', () => {
 
   beforeEach(() => {
     usersProfileDialogService = { open: vi.fn() };
+    tasksService = { setTaskStatus: vi.fn() };
+    planetMessageService = { showAlert: vi.fn() };
     component = new TeamsMemberComponent(
       { get: () => currentUser } as any as UserService,
       { configuration: { code: planetCode } } as any as StateService,
-      {} as any as TasksService,
-      usersProfileDialogService as any as UsersProfileDialogService
+      tasksService as any as TasksService,
+      usersProfileDialogService as any as UsersProfileDialogService,
+      planetMessageService as any as PlanetMessageService
     );
   });
 
@@ -215,6 +222,43 @@ describe('TeamsMemberComponent', () => {
       component.openMemberDialog(member);
 
       expect(usersProfileDialogService.open).toHaveBeenCalledWith({ member });
+    });
+  });
+
+  describe('task toggle', () => {
+    const toggle = (selected: boolean, completed = !selected) => {
+      const option = { value: { _id: 'task-1', _rev: '1-a', completed }, selected };
+      component.toggleTask({ options: [ option ] } as any);
+      return option;
+    };
+
+    it('saves a checked box as completed and an unchecked one as to do', () => {
+      tasksService.setTaskStatus.mockReturnValue(of({ doc: {} }));
+
+      toggle(true);
+      toggle(false);
+
+      expect(tasksService.setTaskStatus.mock.calls.map(([ , status ]) => status)).toEqual([ 'completed', 'to_do' ]);
+    });
+
+    it('keeps the saved revision on the same task object for the next toggle', () => {
+      tasksService.setTaskStatus.mockReturnValue(of({ doc: { _id: 'task-1', _rev: '2-b', completed: true } }));
+
+      const task = { _id: 'task-1', _rev: '1-a', completed: false };
+      const option = { value: task, selected: true };
+
+      component.toggleTask({ options: [ option ] } as any);
+
+      expect(option.value).toBe(task);
+      expect(task).toEqual(expect.objectContaining({ _rev: '2-b', completed: true }));
+    });
+
+    it('puts the box back to the saved state and alerts when the save fails', () => {
+      tasksService.setTaskStatus.mockReturnValue(throwError(() => new Error('offline')));
+
+      expect(toggle(true).selected).toBe(false);
+      expect(toggle(false).selected).toBe(true);
+      expect(planetMessageService.showAlert).toHaveBeenCalledTimes(2);
     });
   });
 });

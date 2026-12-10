@@ -3,7 +3,7 @@ import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { RouterTestingModule } from '@angular/router/testing';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { ActivatedRoute } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
@@ -13,6 +13,8 @@ import { CouchService } from '@shared/database/couchdb.service';
 import { MaterialModule } from '@shared/material.module';
 import { UserService } from '@shared/auth/user.service';
 import { StateService } from '@shared/state.service';
+import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
+import { PlanetMessageService } from '@shared/ui/planet-message.service';
 
 import { UsersUpdateComponent } from './users-update.component';
 import { ValidatorService } from '../../validators/validator.service';
@@ -33,6 +35,8 @@ describe('UserUpdateProfileComponent', () => {
     updateUser: vi.fn().mockReturnValue(of({})),
     addImageForReplication: vi.fn().mockReturnValue(of({}))
   };
+  const dialogsLoadingServiceMock = { start: vi.fn(), stop: vi.fn() };
+  const planetMessageServiceMock = { showAlert: vi.fn() };
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -58,7 +62,9 @@ describe('UserUpdateProfileComponent', () => {
         { provide: UserService, useValue: userServiceMock },
         { provide: StateService, useValue: { configuration: {} } },
         { provide: ValidatorService, useValue: { notDateInFuture$: vi.fn().mockReturnValue(of(null)) } },
-        { provide: MatDialog, useValue: { open: vi.fn(), openDialogs: [] } }
+        { provide: MatDialog, useValue: { open: vi.fn(), openDialogs: [] } },
+        { provide: DialogsLoadingService, useValue: dialogsLoadingServiceMock },
+        { provide: PlanetMessageService, useValue: planetMessageServiceMock }
       ]
     }).compileComponents();
   });
@@ -73,6 +79,17 @@ describe('UserUpdateProfileComponent', () => {
     expect(component).toBeTruthy();
     expect(couchServiceMock.get).toHaveBeenCalledWith('_users/org.couchdb.user:testuser');
     expect(component.currentProfileImg).toMatch(/\/_users\/org\.couchdb\.user%3Atestuser\/img\?v=md5-current$/);
+  });
+
+  it('releases the page and stays on it when the save fails', () => {
+    userServiceMock.updateUser.mockReturnValueOnce(throwError(() => ({ status: 500 })));
+    const goBack = vi.spyOn(component, 'goBack').mockImplementation(() => undefined);
+
+    component.submitUser();
+
+    expect(dialogsLoadingServiceMock.stop).toHaveBeenCalled();
+    expect(planetMessageServiceMock.showAlert).toHaveBeenCalled();
+    expect(goBack).not.toHaveBeenCalled();
   });
 
   it('always writes profile images under the stable img attachment key', () => {

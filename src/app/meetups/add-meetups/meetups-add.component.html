@@ -120,6 +120,6 @@
 <ng-template #actionButtons>
   <div [class.mat-mdc-dialog-actions]="!isDialog">
     <button class="margin-lr-2" mat-raised-button type="button" (click)="cancel()" i18n>Cancel</button>
-    <button mat-raised-button type="submit" form="meetup-form" color="primary" [planetSubmit]="meetupForm.valid" [disabled]="!meetupForm.dirty" i18n>Save</button>
+    <button mat-raised-button type="submit" form="meetup-form" color="primary" [disabled]="!meetupForm.dirty" i18n>Save</button>
   </div>
 </ng-template>

@@ -643,10 +643,10 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
     };
     this.dialogsFormService.openDialogsForm($localize`Select Date Range for Data Export`, fields, formGroup, {
       onSubmit: (formValue: any, _form, dialogRef) => {
-        this.getTeamMembers(formValue.team).subscribe(members => {
+        this.getTeamMembers(formValue.team).pipe(finalize(() => this.dialogsLoadingService.stop())).subscribe(members => {
           this.exportCSV(reportType, { startDate: formValue.startDate, endDate: formValue.endDate }, members, formValue.sortBy);
           dialogRef.close();
-        });
+        }, () => this.planetMessageService.showAlert($localize`There was a problem exporting the data.`));
       }
     });
   }
@@ -820,7 +820,6 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
         this.exportChatData(dateRange, members, sortBy);
         break;
     }
-    this.dialogsLoadingService.stop();
   }
 
   exportChatData(dateRange: any, members: any[], sortBy: string) {

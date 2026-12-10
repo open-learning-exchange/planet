@@ -480,6 +480,19 @@ describe('NewsListComponent reply notifications', () => {
     expect(sendReplyNotification).not.toHaveBeenCalled();
     expect(component.challengesProgressService.record).not.toHaveBeenCalled();
   });
+
+  it('keeps the dialog open, releases the page and alerts when the save fails', () => {
+    const { component, posted$, dialogRef, sendReplyNotification } = setup('/', true);
+    component.planetMessageService = { showAlert: vi.fn() };
+
+    component.postNews({ replyTo: 'news-1' }, { message: 'Thanks' }, dialogRef);
+    posted$.error(new Error('offline'));
+
+    expect(dialogRef.close).not.toHaveBeenCalled();
+    expect(component.dialogsLoadingService.stop).toHaveBeenCalledOnce();
+    expect(component.planetMessageService.showAlert).toHaveBeenCalled();
+    expect(sendReplyNotification).not.toHaveBeenCalled();
+  });
 });
 
 describe('NewsListComponent delete', () => {
