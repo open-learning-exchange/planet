@@ -48,17 +48,18 @@ export class ChatComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit() {
-    this.chatService.listAIProviders()
-      .pipe(takeUntil(this.onDestroy$))
-      .subscribe((providers) => {
-        this.aiServices = providers;
-        this.activeService = this.aiServices[0]?.name;
-        this.displayToggle = this.aiServices.length > 0;
-        if (this.activeService) {
-          this.chatService.toggleAIServiceSignal(this.activeService);
-        }
-      });
+    this.chatService.toggleAIService$.pipe(takeUntil(this.onDestroy$)).subscribe((aiService) => {
+      this.activeService = aiService;
+    });
     this.subscribeToAIService();
+    this.chatService.listAIProviders().pipe(takeUntil(this.onDestroy$)).subscribe((providers) => {
+      this.aiServices = providers;
+      this.displayToggle = providers.length > 0;
+      if (providers.length > 0 && !providers.some(({ name }) => name === this.activeService)) {
+        this.activeService = providers[0].name;
+        this.toggleAIService();
+      }
+    });
     this.subscribeToSelectedConversation();
     this.selectedConversationTitle = '';
   }
@@ -72,7 +73,7 @@ export class ChatComponent implements OnInit, OnDestroy {
     this.chatService.currentChatAIProvider$
       .pipe(takeUntil(this.onDestroy$))
       .subscribe((aiService => {
-        if (aiService) {
+        if (this.aiServices.some(({ name }) => name === aiService?.name)) {
           this.activeService = aiService.name;
           this.toggleAIService();
         }

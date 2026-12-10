@@ -18,7 +18,7 @@ import { MatSidenavContainer, MatSidenav, MatSidenavContent } from '@angular/mat
 import { UserService } from '@shared/auth/user.service';
 import { CouchService } from '@shared/database/couchdb.service';
 import { findDocuments } from '@shared/database/mango-queries';
-import { PouchAuthService } from '@shared/database/pouch-auth.service';
+import { AuthService } from '@shared/auth/auth.service';
 import { StateService } from '@shared/state.service';
 import { DeviceInfoService } from '@shared/ui/device-info.service';
 import { AvatarComponent, mayHaveAvatar } from '@shared/ui/avatar.component';
@@ -103,7 +103,7 @@ export class HomeComponent implements OnInit, DoCheck, AfterViewChecked, OnDestr
     private couchService: CouchService,
     private router: Router,
     private userService: UserService,
-    private pouchAuthService: PouchAuthService,
+    private authService: AuthService,
     private stateService: StateService,
     private deviceInfoService: DeviceInfoService,
     private notificationsService: NotificationsService,
@@ -222,7 +222,7 @@ export class HomeComponent implements OnInit, DoCheck, AfterViewChecked, OnDestr
     const isLocalAdmin = !!localAdminName && localAdminName === this.userService.get().name;
     this.userService.endSessionLog().pipe(
       catchError(errorCatch),
-      switchMap(() => this.pouchAuthService.logout()),
+      switchMap(() => this.authService.logout()),
       catchError(errorCatch)
     ).subscribe(() => {
       if (isLocalAdmin && configuration.parentDomain) {

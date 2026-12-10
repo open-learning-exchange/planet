@@ -4,9 +4,9 @@ import { filter, switchMap, map } from 'rxjs/operators';
 import { Router, ActivatedRouteSnapshot, RouterStateSnapshot, CanActivateFn } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 
-import { PouchAuthService } from '@shared/database/pouch-auth.service';
 import { StateService } from '@shared/state.service';
 
+import { AuthService } from './auth.service';
 import { UserService } from './user.service';
 import { LoginDialogComponent, loginDialogConfig, loginDialogId } from '../../login/login-dialog.component';
 
@@ -18,13 +18,13 @@ export class AuthGuard {
   constructor(
     private userService: UserService,
     private router: Router,
-    private pouchAuthService: PouchAuthService,
+    private authService: AuthService,
     private dialog: MatDialog,
     private stateService: StateService
   ) { }
 
   private getSession$() {
-    return this.pouchAuthService.getSessionInfo();
+    return this.authService.getSessionInfo();
   }
 
   private checkUser(url: any, roles: any[]): Observable<boolean> {
