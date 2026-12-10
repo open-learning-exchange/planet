@@ -454,3 +454,32 @@ describe('NewsListComponent reply notifications', () => {
     expect(component.challengesProgressService.record).not.toHaveBeenCalled();
   });
 });
+
+describe('NewsListComponent delete', () => {
+  const setup = (isPlaceholder: boolean) => {
+    const voice = { _id: 'news-1', viewIn: [] };
+    const component = createComponent([ { _id: 'news-1', doc: voice } ]);
+    component.viewableId = 'planet-1';
+    component.replyViewing = { _id: 'news-1', doc: voice };
+    component.newsService = { deleteNews: vi.fn().mockReturnValue(of(isPlaceholder)) };
+    component.deleteDialog = { close: vi.fn() };
+    component.showReplies = vi.fn();
+    const { request, onNext } = component.deleteNews(voice);
+    request.subscribe(onNext);
+    return { component, voice };
+  };
+
+  it('keeps the thread open on a voice that became a placeholder', () => {
+    const { component, voice } = setup(true);
+
+    expect(component.newsService.deleteNews).toHaveBeenCalledWith(voice, 'planet-1', false);
+    expect(component.showReplies).not.toHaveBeenCalled();
+    expect(component.deleteDialog.close).toHaveBeenCalled();
+  });
+
+  it('returns to the feed when the open voice was deleted outright', () => {
+    const { component } = setup(false);
+
+    expect(component.showReplies).toHaveBeenCalledWith({ _id: 'root' });
+  });
+});
