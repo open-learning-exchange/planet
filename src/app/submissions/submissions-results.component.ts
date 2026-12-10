@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges } from '@angular/core';
+import { Component, ElementRef, Input, OnChanges } from '@angular/core';
 import type { ChartDataset, ChartOptions } from 'chart.js';
 
 import { chartColors } from '@shared/charts/chart.utils';
@@ -21,6 +21,9 @@ interface QuestionChart {
 
 const chartableTypes = [ 'select', 'selectMultiple', 'ratingScale' ];
 
+export const chartableQuestionIndexes = (questions: any[] = []): number[] =>
+  questions.flatMap((question, index) => chartableTypes.includes(question.type) ? [ index ] : []);
+
 @Component({
   selector: 'planet-submissions-results',
   templateUrl: './submissions-results.component.html',
@@ -33,13 +36,15 @@ export class SubmissionsResultsComponent implements OnChanges {
   @Input() submissions: any[] = [];
   questionCharts: QuestionChart[] = [];
 
-  constructor(private submissionsService: SubmissionsService) {}
+  constructor(private submissionsService: SubmissionsService, private elementRef: ElementRef<HTMLElement>) {}
 
   ngOnChanges() {
-    this.questionCharts = (this.survey?.questions || [])
-      .map((question, index) => ({ ...question, index }))
-      .filter(question => chartableTypes.includes(question.type))
-      .map(question => this.questionChart(question));
+    const questions = this.survey?.questions;
+    this.questionCharts = chartableQuestionIndexes(questions).map(index => this.questionChart({ ...questions[index], index }));
+  }
+
+  showQuestion(index: number) {
+    this.elementRef.nativeElement.querySelector(`#survey-question-card-${index + 1}`).scrollIntoView();
   }
 
   private questionChart(question): QuestionChart {

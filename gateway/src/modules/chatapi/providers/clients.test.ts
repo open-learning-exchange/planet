@@ -1,3 +1,4 @@
+import Anthropic from '@anthropic-ai/sdk';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ 'getKeys': vi.fn(), 'getConfiguration': vi.fn() }));
@@ -20,7 +21,8 @@ describe('provider clients', () => {
       { 'name': 'openai', 'label': 'OpenAI', 'configured': false },
       { 'name': 'perplexity', 'label': 'Perplexity', 'configured': false },
       { 'name': 'deepseek', 'label': 'DeepSeek', 'configured': true },
-      { 'name': 'gemini', 'label': 'Gemini', 'configured': false }
+      { 'name': 'gemini', 'label': 'Gemini', 'configured': false },
+      { 'name': 'anthropic', 'label': 'Claude', 'configured': false }
     ]);
   });
 
@@ -41,5 +43,11 @@ describe('provider clients', () => {
     await expect(providerClient()).resolves.toMatchObject({ 'name': 'deepseek', 'model': 'deepseek-model' });
     mocks.getKeys.mockResolvedValue({ 'gemini': 'gemini-key' });
     await expect(providerClient()).rejects.toMatchObject({ 'statusCode': 503 });
+  });
+
+  it('gives Anthropic a client of its own SDK', async () => {
+    mocks.getKeys.mockResolvedValue({ 'anthropic': 'anthropic-key' });
+    mocks.getConfiguration.mockResolvedValue({ 'models': { 'anthropic': 'anthropic-model' } });
+    await expect(providerClient({ 'name': 'anthropic' })).resolves.toMatchObject({ 'client': expect.any(Anthropic) });
   });
 });

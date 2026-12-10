@@ -1,3 +1,4 @@
+import Anthropic from '@anthropic-ai/sdk';
 import OpenAI from 'openai';
 
 import { HttpError } from '../../../middleware/errors';
@@ -8,7 +9,7 @@ import { PROVIDER_NAMES, PROVIDER_REGISTRY, ProviderName } from './registry';
 
 export interface ProviderClient {
   name: ProviderName;
-  client: OpenAI;
+  client: OpenAI | Anthropic;
   model: string;
 }
 
@@ -34,9 +35,10 @@ export async function providerClient(aiProvider?: AIProvider): Promise<ProviderC
   if (!configured(name)) {
     throw new HttpError(503, `${PROVIDER_REGISTRY[name].label} is not configured on this planet`);
   }
+  const { api, baseURL } = PROVIDER_REGISTRY[name];
   return {
     name,
-    'client': new OpenAI({ 'apiKey': keys[name], 'baseURL': PROVIDER_REGISTRY[name].baseURL }),
+    'client': api === 'messages' ? new Anthropic({ 'apiKey': keys[name] }) : new OpenAI({ 'apiKey': keys[name], baseURL }),
     'model': models[name]
   };
 }

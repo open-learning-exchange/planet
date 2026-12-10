@@ -39,27 +39,29 @@
         <mat-cell *matCellDef="let element" class="card-title">
           <h3 class="team-name">
             @if (element.doc?.coverFileName) {
-              <img class="team-table-cover" [src]="coverImageUrl(element.doc)" alt="" loading="lazy" decoding="async" />
+              <img class="list-cover" [src]="coverImageUrl(element.doc)" alt="" loading="lazy" decoding="async" />
             }
-            <a (click)="$event.stopPropagation(); teamClick(element.doc._id, element.doc.teamType)"
-               (keydown.space)="$event.preventDefault(); $event.stopPropagation(); !$event.repeat && teamClick(element.doc._id, element.doc.teamType)"
-               (keydown.enter)="$event.stopPropagation(); !$event.repeat && teamClick(element.doc._id, element.doc.teamType)"
-               tabindex="0" role="button"
-               [attr.aria-label]="element.doc.name"
-               [attr.aria-pressed]="isDialog ? selectedIds.includes(element.doc._id) : null">
-              {{element.doc.name | truncateText:150}}
-            </a>
-            @if (element.userStatus === 'member' && mode === 'enterprise') {
-              <mat-icon class="margin-lr-3" i18n-title title="Joined Enterprise" [inline]="true">check</mat-icon>
-            }
-            @if (element.userStatus === 'member' && mode !== 'enterprise') {
-              <mat-icon class="margin-lr-3" i18n-title title="Joined Team" [inline]="true">check</mat-icon>
-            }
-            @if (myTeamsFilter==='on') {
-              <span class="team-type-label">
-                ({{getTeamTypeLabel(element)}})
-              </span>
-            }
+            <span class="team-name-text">
+              <a (click)="$event.stopPropagation(); teamClick(element.doc._id, element.doc.teamType)"
+                 (keydown.space)="$event.preventDefault(); $event.stopPropagation(); !$event.repeat && teamClick(element.doc._id, element.doc.teamType)"
+                 (keydown.enter)="$event.stopPropagation(); !$event.repeat && teamClick(element.doc._id, element.doc.teamType)"
+                 tabindex="0" role="button"
+                 [attr.aria-label]="element.doc.name"
+                 [attr.aria-pressed]="isDialog ? selectedIds.includes(element.doc._id) : null">
+                {{element.doc.name | truncateText:150}}
+              </a>
+              @if (element.userStatus === 'member' && mode === 'enterprise') {
+                <mat-icon class="margin-lr-3" i18n-title title="Joined Enterprise" [inline]="true">check</mat-icon>
+              }
+              @if (element.userStatus === 'member' && mode !== 'enterprise') {
+                <mat-icon class="margin-lr-3" i18n-title title="Joined Team" [inline]="true">check</mat-icon>
+              }
+              @if (myTeamsFilter==='on') {
+                <span class="team-type-label">
+                  ({{getTeamTypeLabel(element)}})
+                </span>
+              }
+            </span>
           </h3>
         </mat-cell>
       </ng-container>

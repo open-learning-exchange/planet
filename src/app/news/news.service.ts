@@ -39,7 +39,7 @@ export class NewsService {
         )
       )
     ).subscribe(({ newsItems, avatarMap }) => {
-      this.newsUpdated$.next(newsItems.map((item: any) => (
+      this.newsUpdated$.next(this.withoutEmptyPlaceholders(newsItems).map((item: any) => (
         {
           doc: item,
           sharedDate: this.findShareDate(item, viewId),
@@ -48,6 +48,17 @@ export class NewsService {
         }
       )));
     });
+  }
+
+  private withoutEmptyPlaceholders(newsItems: any[]) {
+    let items = newsItems;
+    let previousLength;
+    do {
+      previousLength = items.length;
+      const repliedToIds = new Set(items.map(item => item.replyTo));
+      items = items.filter(item => !item.deletedDate || repliedToIds.has(item._id));
+    } while (items.length < previousLength);
+    return items;
   }
 
   findAvatarAttachment(user: any, attachments: Map<string, any>) {
@@ -92,16 +103,19 @@ export class NewsService {
   }
 
   deleteNews(post, viewId, deleteFromAllViews = false) {
-    if (deleteFromAllViews) {
-      return this.postNews({ ...post, _deleted: true }, $localize`Message deleted`);
-    } else {
-      const updatedViewIn = post.viewIn.filter(view => view._id !== viewId);
-      if (updatedViewIn.length === 0) {
-        return this.postNews({ ...post, _deleted: true }, $localize`Message deleted`);
-      } else {
-        return this.postNews({ ...post, viewIn: updatedViewIn }, $localize`Message deleted`);
-      }
+    const viewIn = deleteFromAllViews ? [] : post.viewIn.filter(view => view._id !== viewId);
+    if (viewIn.length > 0) {
+      return this.postNews({ ...post, viewIn }, $localize`Message deleted`).pipe(map(() => false));
     }
+    return this.couchService.post(`${this.dbName}/_find`, findDocuments({ replyTo: post._id }, [ '_id' ], 0, 1)).pipe(
+      switchMap(({ docs }) => {
+        const hasReplies = docs.length > 0;
+        const { message, images, labels, reactions, chat, news, _attachments, ...placeholder } = post;
+        const deletedDate = this.couchService.datePlaceholder;
+        const deletedDoc = hasReplies ? { ...placeholder, message: '', deletedDate } : { ...placeholder, message: '', _deleted: true };
+        return this.postNews(deletedDoc, $localize`Message deleted`, false).pipe(map(() => hasReplies));
+      })
+    );
   }
 
   createImagesArray(post, message) {
@@ -109,10 +123,6 @@ export class NewsService {
       ...(post.images || []),
       ...(post.message.images || [])
     ].filter(image => message.indexOf(image.resourceId) > -1), [ 'resourceId' ]);
-  }
-
-  rearrangeRepliesForDelete(replies: any[] = [], newReplyToId: string) {
-    return this.couchService.bulkDocs(this.dbName, replies.map(reply => ({ ...reply.doc, replyTo: newReplyToId })));
   }
 
   shareNews(news, planets?: any[], successMessage = $localize`Message has been successfully shared`) {

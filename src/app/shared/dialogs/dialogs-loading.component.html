@@ -1,4 +1,11 @@
-<h1 mat-dialog-title i18n>Loading</h1>
+@let progress = couchService.uploadProgress();
+@if (progress === null) {
+  <h1 mat-dialog-title i18n>Loading</h1>
+} @else if (progress < 100) {
+  <h1 mat-dialog-title i18n>Uploading {{ progress }}%</h1>
+} @else {
+  <h1 mat-dialog-title i18n>Saving...</h1>
+}
 <div>
   <img class="logo-spinner" src="assets/cropped-ole-ico-logo-180x180.png" />
 </div>

@@ -3,7 +3,7 @@ import {
 } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { ActivatedRoute, Router, NavigationEnd } from '@angular/router';
-import { forkJoin, of, Subject, Subscription, merge } from 'rxjs';
+import { of, Subject, Subscription, merge } from 'rxjs';
 import { debounceTime, filter, finalize, map, startWith, switchMap } from 'rxjs/operators';
 import { NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -447,25 +447,15 @@ export class NewsListComponent implements OnInit, OnChanges, AfterViewInit, OnDe
   }
 
   deleteNews(news) {
-    const isMainStory = this.replyViewing._id === news._id;
-    const parentId = isMainStory ? this.replyViewing.doc.replyTo || 'root' : this.replyViewing._id;
-    const deleteFromAllViews = this.viewableBy === 'teams';
     return {
-      request: forkJoin([
-        this.newsService.deleteNews(
-          news,
-          this.viewableId,
-          deleteFromAllViews
-        ),
-        this.newsService.rearrangeRepliesForDelete(this.replyObject[news._id], parentId)
-      ]),
-      onNext: (data) => {
-        if (isMainStory) {
-          this.showReplies({ _id: parentId });
+      request: this.newsService.deleteNews(news, this.viewableId, this.viewableBy === 'teams'),
+      onNext: (isPlaceholder: boolean) => {
+        if (this.replyViewing._id === news._id && !isPlaceholder) {
+          this.showReplies({ _id: news.replyTo || 'root' });
         }
         this.deleteDialog.close();
       },
-      onError: (error) => {
+      onError: () => {
         this.planetMessageService.showAlert($localize`There was a problem deleting this message.`);
       }
     };

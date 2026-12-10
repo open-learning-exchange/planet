@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpEventType, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -106,6 +106,41 @@ describe('CouchService', () => {
 
     expect(sentDoc._id).toMatch(/^[0-9a-f]{32}$/);
     expect(url).toBe(`${environment.couchAddress}/resources/${sentDoc._id}`);
+  });
+
+  it('reports the percentage sent while uploading and returns only the response body', () => {
+    const results = [];
+    const progress = [];
+    couchService.putDocumentWithFiles('resources', { _id: 'res-1' }, { 'a.pdf': file }).subscribe(res => results.push(res));
+    httpMock.expectOne(request => request.url.endsWith('/time')).flush(1000);
+    const put = httpMock.expectOne(request => request.method === 'PUT');
+    expect(put.request.reportProgress).toBe(true);
+
+    put.event({ type: HttpEventType.UploadProgress, loaded: 0, total: 300 });
+    progress.push(couchService.uploadProgress());
+    put.event({ type: HttpEventType.UploadProgress, loaded: 299, total: 300 });
+    progress.push(couchService.uploadProgress());
+    put.event({ type: HttpEventType.UploadProgress, loaded: 300, total: 300 });
+    progress.push(couchService.uploadProgress());
+    put.flush({ ok: true, id: 'res-1', rev: '1-a' });
+
+    expect(progress).toEqual([ 0, 99, 100 ]);
+    expect(results).toEqual([ { ok: true, id: 'res-1', rev: '1-a' } ]);
+    expect(couchService.uploadProgress()).toBeNull();
+  });
+
+  it('clears the progress when the upload fails', () => {
+    let failed = false;
+    couchService.putDocumentWithFiles('resources', { _id: 'res-1' }, { 'a.pdf': file }).subscribe({ error: () => failed = true });
+    httpMock.expectOne(request => request.url.endsWith('/time')).flush(1000);
+    const put = httpMock.expectOne(request => request.method === 'PUT');
+
+    put.event({ type: HttpEventType.UploadProgress, loaded: 120, total: 300 });
+    expect(couchService.uploadProgress()).toBe(40);
+    put.error(new ProgressEvent('error'));
+
+    expect(failed).toBe(true);
+    expect(couchService.uploadProgress()).toBeNull();
   });
 
 });

@@ -21,7 +21,7 @@ describe('SubmissionsResultsComponent', () => {
 
   it('charts each choice and rating scale question from its own answers', () => {
     // aggregateQuestionResponses needs none of the service's dependencies
-    const component = new SubmissionsResultsComponent(Object.create(SubmissionsService.prototype));
+    const component = new SubmissionsResultsComponent(Object.create(SubmissionsService.prototype), undefined);
     component.survey = survey;
     component.submissions = submissions;
     component.ngOnChanges();
