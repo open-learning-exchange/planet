@@ -477,3 +477,37 @@ describe('NewsListItemComponent reactions template', () => {
     expect(fixture.debugElement.query(By.css('.km-reply-count')).nativeElement.textContent).toContain('3 replies');
   });
 });
+
+describe('NewsListItemComponent deleted voice', () => {
+  it('shows only the deleted notice and the replies, with no author or actions', async () => {
+    await TestBed.configureTestingModule({
+      imports: [NewsListItemComponent],
+      providers: [
+        { provide: Router, useValue: { url: '/community', navigate: vi.fn() } },
+        { provide: UserService, useValue: { get: () => ({ _id: 'user', name: 'user', isUserAdmin: true }), userChange$: of(undefined) } },
+        { provide: NewsService, useValue: { postSharedWithCommunity: vi.fn(() => false) } },
+        { provide: StateService, useValue: { configuration: { code: 'local', planetType: 'community' } } },
+        { provide: MatDialog, useValue: {} },
+        { provide: AuthGuard, useValue: {} },
+        { provide: LinkCopyService, useValue: { copyLink: vi.fn() } },
+        { provide: DeviceInfoService, useValue: { isMobile: signal(false) } },
+        provideNoopAnimations()
+      ]
+    }).compileComponents();
+    const fixture = TestBed.createComponent(NewsListItemComponent);
+    fixture.componentRef.setInput('item', {
+      _id: 'voice',
+      doc: {
+        _id: 'voice', createdOn: 'local', message: 'edited on an older planet', deletedDate: 1, time: 0,
+        user: { _id: 'user', name: 'user' }, viewIn: []
+      }
+    });
+    fixture.componentRef.setInput('replyObject', { voice: [ { _id: 'reply' } ] });
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.css('.km-deleted-voice'))).not.toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('edited on an older planet');
+    expect(fixture.debugElement.query(By.css('.km-reply-count'))).not.toBeNull();
+    expect(fixture.debugElement.query(By.css('mat-card-actions'))).toBeNull();
+  });
+});

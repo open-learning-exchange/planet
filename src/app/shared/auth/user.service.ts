@@ -3,7 +3,7 @@ import { switchMap, map, tap } from 'rxjs/operators';
 import { of, Observable, Subject, BehaviorSubject, forkJoin, throwError } from 'rxjs';
 
 import { CouchService } from '@shared/database/couchdb.service';
-import { PouchAuthService } from '@shared/database/pouch-auth.service';
+import { AuthService } from './auth.service';
 import { findDocuments } from '@shared/database/mango-queries';
 import { addToArray, removeFromArray, dedupeShelfReduce } from '@shared/utils';
 import { StateService } from '@shared/state.service';
@@ -61,7 +61,7 @@ export class UserService {
   constructor(
     private couchService: CouchService,
     private stateService: StateService,
-    private pouchAuthService: PouchAuthService
+    private authService: AuthService
   ) {}
 
   set(user: any): any {
@@ -92,7 +92,7 @@ export class UserService {
     return this.findUserDoc(user.name)
       .pipe(switchMap((userData) => {
         if (userData?.isArchived) {
-          return this.pouchAuthService.logout().pipe(switchMap(() => throwError(() => ({ isArchived: true }))));
+          return this.authService.logout().pipe(switchMap(() => throwError(() => ({ isArchived: true }))));
         }
         if (userData) {
           this.credentials = this.getCredentials(userData);

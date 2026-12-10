@@ -10,8 +10,9 @@ import { ChatWindowComponent } from './chat-window.component';
 describe('ChatWindowComponent streaming', () => {
   let stream: Subject<ChatStreamMessage>;
   let selectedConversation: BehaviorSubject<object | null>;
+  let sent: any;
 
-  const sendTurn = (openConversation?: object) => {
+  const sendTurn = (openConversation?: object, pickedProvider?: string) => {
     stream = new Subject<ChatStreamMessage>();
     selectedConversation = new BehaviorSubject<object | null>(null);
     TestBed.configureTestingModule({
@@ -19,10 +20,13 @@ describe('ChatWindowComponent streaming', () => {
         {
           provide: AiChatService,
           useValue: {
-            streamPrompt: () => stream,
+            streamPrompt: (data: object) => {
+              sent = data;
+              return stream;
+            },
             selectedConversationId$: selectedConversation,
             newChatSelected$: NEVER,
-            toggleAIService$: NEVER,
+            toggleAIService$: pickedProvider ? of(pickedProvider) : NEVER,
             listAIProviders: () => of([ { name: 'openai' } ]),
             setChatAIProvider: () => {},
             sendNewChatAddedSignal: () => {},
@@ -67,6 +71,18 @@ describe('ChatWindowComponent streaming', () => {
     expect(component.conversations[component.conversations.length - 1]).toEqual(
       expect.objectContaining({ query: 'Hi', response: 'Hello' })
     );
+  });
+
+  it('names the first configured provider when none was picked', () => {
+    sendTurn();
+
+    expect(sent.aiProvider).toEqual({ name: 'openai' });
+  });
+
+  it('sends the first configured provider when the picked one is no longer configured', () => {
+    sendTurn(undefined, 'deepseek');
+
+    expect(sent.aiProvider).toEqual({ name: 'openai' });
   });
 
   it('shows a stream error after the partial reply of the turn that sent it', () => {

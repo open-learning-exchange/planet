@@ -14,7 +14,7 @@ import { SharedComponentsModule } from '@shared/shared-components.module';
 import { CouchService } from '@shared/database/couchdb.service';
 import { UserService } from '@shared/auth/user.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
-import { PouchAuthService } from '@shared/database/pouch-auth.service';
+import { AuthService } from '@shared/auth/auth.service';
 import { StateService } from '@shared/state.service';
 
 import { CustomValidators } from '../validators/custom-validators';
@@ -64,7 +64,7 @@ export class LoginFormComponent implements OnInit {
     private fb: NonNullableFormBuilder,
     private planetMessageService: PlanetMessageService,
     private validatorService: ValidatorService,
-    private pouchAuthService: PouchAuthService,
+    private authService: AuthService,
     private stateService: StateService,
     private loginTasksService: LoginTasksService
   ) {
@@ -123,7 +123,7 @@ export class LoginFormComponent implements OnInit {
       roles: configuration.autoAccept ? [ 'learner' ] : []
     };
 
-    this.pouchAuthService.signup(name, password, opts).pipe(
+    this.authService.signup(name, password, opts).pipe(
       switchMap(() => this.couchService.put('shelf/org.couchdb.user:' + name, {}))
     ).subscribe(
       res => {
@@ -140,7 +140,7 @@ export class LoginFormComponent implements OnInit {
     const userId = `org.couchdb.user:${name}`;
 
     if (this.isDialog) {
-      this.pouchAuthService.login(name, password).pipe(
+      this.authService.login(name, password).pipe(
         switchMap((userCtx) => this.userService.setUserAndShelf(userCtx))
       ).subscribe(() => {
         this.loginEvent.emit('loggedIn');
@@ -148,7 +148,7 @@ export class LoginFormComponent implements OnInit {
       }, this.loginError.bind(this));
       return;
     }
-    this.pouchAuthService.login(name, password).pipe(
+    this.authService.login(name, password).pipe(
       switchMap(() => (isCreate ?
         from(this.router.navigate([ 'users/update/' + name ])) :
         from(this.reRoute())

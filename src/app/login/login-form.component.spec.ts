@@ -5,7 +5,7 @@ import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { CouchService } from '@shared/database/couchdb.service';
-import { PouchAuthService } from '@shared/database/pouch-auth.service';
+import { AuthService } from '@shared/auth/auth.service';
 import { UserService } from '@shared/auth/user.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { StateService } from '@shared/state.service';
@@ -20,7 +20,7 @@ describe('LoginFormComponent', () => {
     put: vi.fn(),
     updateDocument: vi.fn()
   };
-  const pouchAuthService = { login: vi.fn(), signup: vi.fn() };
+  const authService = { login: vi.fn(), signup: vi.fn() };
   const userService = { setUserAndShelf: vi.fn(), findUserDoc: vi.fn() };
   const loginTasksService = { runPostLoginTasks: vi.fn(), postLoginTasks$: vi.fn() };
   const planetMessageService = { showAlert: vi.fn(), showMessage: vi.fn() };
@@ -32,7 +32,7 @@ describe('LoginFormComponent', () => {
       providers: [
         provideRouter([]),
         { provide: CouchService, useValue: couchService },
-        { provide: PouchAuthService, useValue: pouchAuthService },
+        { provide: AuthService, useValue: authService },
         { provide: UserService, useValue: userService },
         { provide: LoginTasksService, useValue: loginTasksService },
         { provide: PlanetMessageService, useValue: planetMessageService },
@@ -58,7 +58,7 @@ describe('LoginFormComponent', () => {
     vi.clearAllMocks();
     couchService.put.mockReturnValue(of({ id: 'org.couchdb.user:ann' }));
     couchService.updateDocument.mockReturnValue(of({}));
-    pouchAuthService.login.mockReturnValue(of({ name: 'ann', roles: [] }));
+    authService.login.mockReturnValue(of({ name: 'ann', roles: [] }));
     userService.setUserAndShelf.mockReturnValue(of(true));
     loginTasksService.postLoginTasks$.mockReturnValue(of({}));
   });
@@ -99,20 +99,20 @@ describe('LoginFormComponent', () => {
 
     component.onSubmit();
 
-    expect(pouchAuthService.login).not.toHaveBeenCalled();
-    expect(pouchAuthService.signup).not.toHaveBeenCalled();
+    expect(authService.login).not.toHaveBeenCalled();
+    expect(authService.signup).not.toHaveBeenCalled();
   });
 
   it.each([
     [ true, [ 'learner' ] ],
     [ false, [] ]
   ])('signs up with autoAccept %s, then creates the shelf, welcomes and logs in', (autoAccept, roles) => {
-    pouchAuthService.signup.mockReturnValue(of({}));
+    authService.signup.mockReturnValue(of({}));
     const { component, configuration } = setup({ isDialog: true, createMode: true, autoAccept });
 
     submit(component);
 
-    expect(pouchAuthService.signup).toHaveBeenCalledWith('ann', 'pw', expect.objectContaining({ roles }));
+    expect(authService.signup).toHaveBeenCalledWith('ann', 'pw', expect.objectContaining({ roles }));
     expect(couchService.put).toHaveBeenCalledWith('shelf/org.couchdb.user:ann', {});
     expect(couchService.updateDocument).toHaveBeenCalledWith(
       'notifications', expect.objectContaining({ user: 'org.couchdb.user:ann', type: 'register' })
@@ -121,13 +121,13 @@ describe('LoginFormComponent', () => {
   });
 
   it('alerts when signing up fails', () => {
-    pouchAuthService.signup.mockReturnValue(throwError(() => 'conflict'));
+    authService.signup.mockReturnValue(throwError(() => 'conflict'));
     const { component } = setup({ isDialog: true, createMode: true });
 
     submit(component);
 
     expect(planetMessageService.showAlert).toHaveBeenCalledWith('An error occurred please try again');
-    expect(pouchAuthService.login).not.toHaveBeenCalled();
+    expect(authService.login).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -135,7 +135,7 @@ describe('LoginFormComponent', () => {
     [ 'there is no such member', of(undefined), 'Member ann is not registered' ],
     [ 'Planet cannot be reached', throwError(() => ({ status: 0 })), 'There was an error connecting to Planet' ]
   ])('after a failed login, looks the member up and alerts when %s', (_, findResult, message) => {
-    pouchAuthService.login.mockReturnValue(throwError(() => 'unauthorized'));
+    authService.login.mockReturnValue(throwError(() => 'unauthorized'));
     userService.findUserDoc.mockReturnValue(findResult);
     const { component } = setup({ isDialog: true });
 

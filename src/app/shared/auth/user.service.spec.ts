@@ -13,9 +13,9 @@ describe('UserService.setUserAndShelf', () => {
       get: vi.fn().mockReturnValue(of(publicDoc)),
       put: vi.fn().mockReturnValue(of({ ok: true }))
     };
-    const pouchAuthService = { logout: vi.fn().mockReturnValue(of([])) };
-    const service = new UserService(couchService as any, { configuration: {} } as any, pouchAuthService as any);
-    return { couchService, pouchAuthService, service };
+    const authService = { logout: vi.fn().mockReturnValue(of([])) };
+    const service = new UserService(couchService as any, { configuration: {} } as any, authService as any);
+    return { couchService, authService, service };
   };
 
   it('reads the member\'s doc through _find, which the browser never answers from its cache', () => {
@@ -58,12 +58,12 @@ describe('UserService.setUserAndShelf', () => {
   });
 
   it('logs an archived member out instead of signing them in', () => {
-    const { pouchAuthService, service } = setup([ { ...publicDoc, isArchived: true } ]);
+    const { authService, service } = setup([ { ...publicDoc, isArchived: true } ]);
     const error = vi.fn();
 
     service.setUserAndShelf({ name: 'ann', roles: [] }).subscribe({ error });
 
-    expect(pouchAuthService.logout).toHaveBeenCalled();
+    expect(authService.logout).toHaveBeenCalled();
     expect(error).toHaveBeenCalledWith({ isArchived: true });
     expect(service.get().name).toBe('');
   });
