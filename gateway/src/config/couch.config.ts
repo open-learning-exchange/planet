@@ -18,7 +18,6 @@ const withoutCredentials = (url: string) => {
 // Session checks must reach CouchDB as the member, never with the gateway's admin credentials
 const couchBaseUrl = withoutCredentials(couchUrl || defaultCouchUrl);
 
-// A header rather than URL userinfo: nano 11 URI-decodes the URL's password, and one with a stray % stops the gateway from starting
 const couchAdminHeaders: Record<string, string> = couchUser && couchPass ?
   { 'authorization': `Basic ${Buffer.from(`${couchUser}:${couchPass}`).toString('base64')}` } :
   {};
