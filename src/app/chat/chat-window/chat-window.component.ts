@@ -239,7 +239,6 @@ export class ChatWindowComponent implements OnInit, OnDestroy, AfterViewInit {
       return;
     }
     event.preventDefault();
-    // Not onSubmit(): the spinner opens only on a click, and a disabled button ignores the click.
     this.submitButton.nativeElement.click();
   }
 
