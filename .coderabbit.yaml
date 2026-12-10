@@ -40,8 +40,8 @@ reviews:
   path_instructions:
     - path: "src/app/**"
       instructions: >-
-        Database access goes through CouchDbService (setOpts / couchDBReq) or
-        the PouchDB services -- flag raw HttpClient calls at CouchDB.
+        Database access goes through CouchDbService (setOpts / couchDBReq) --
+        flag raw HttpClient calls at CouchDB.
         Validators belong in src/app/validators/. Flag hard-coded colors and
         breakpoints (use _variables.scss, mat-color(), the screen-sizes mixin)
         and the reserved names planet-db-host and planet-db-port. Features are

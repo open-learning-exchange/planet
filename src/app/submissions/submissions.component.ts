@@ -36,7 +36,8 @@ import { SearchFieldComponent } from '@shared/search/search-field.component';
 import { formatDate, parseDate } from '@shared/utils';
 
 import { SubmissionsService, submissionTeamId } from './submissions.service';
-import { chartableQuestionIndexes, SubmissionsResultsComponent } from './submissions-results.component';
+import { SubmissionsResultsComponent } from './submissions-results.component';
+import { chartableQuestionIndexes } from './survey-aggregates';
 import { CoursesService } from '../courses/courses.service';
 import { endOfDay, startOfDay } from '../manager-dashboard/reports/reports.utils';
 
