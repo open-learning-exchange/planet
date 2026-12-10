@@ -227,7 +227,7 @@ export class UsersTableComponent implements OnInit, OnDestroy, AfterViewInit, On
     this.openUserPrompt({
       user,
       changeType: 'delete',
-      extraMessage: user.requestId ? $localize`Planet associated with it will be disconnected.` : '',
+      extraMessage: '',
       request: () => this.usersService.deleteUser(user),
       onSuccess: () => this.planetMessageService.showMessage($localize`User deleted: ${user.name}`),
       errorMessage: $localize`There was a problem deleting this user.`
