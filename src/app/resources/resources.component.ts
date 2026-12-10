@@ -60,7 +60,9 @@ import { SearchFieldComponent } from '@shared/search/search-field.component';
 
 import { ResourcesService } from './resources.service';
 import { environment } from '../../environments/environment';
-import { formatResourceAttachmentSize, resourceAttachmentFilename, resourceFileTypeValue } from './resources.utils';
+import {
+  formatResourceAttachmentSize, resourceAttachmentFilename, resourceDownloadFilename, resourceFileTypeValue
+} from './resources.utils';
 import { ResourcesSearchComponent, resourcesSearchCategories } from './search-resources/resources-search.component';
 import { levelList } from './resources.constants';
 import { FeedbackDirective } from '../feedback/feedback.directive';
@@ -267,6 +269,7 @@ export class ResourcesComponent implements OnInit, AfterViewInit, OnDestroy {
         ...resource,
         libraryInfo: myLibraryIndex > -1,
         downloadUrl: downloadFilename ? this.urlPrefix + couchAttachmentPath(resource._id, downloadFilename) : '',
+        downloadName: resourceDownloadFilename(resource.doc.title, downloadFilename),
         downloadFileSize: formatResourceAttachmentSize(resource.doc, downloadFilename)
       };
     });

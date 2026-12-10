@@ -1,5 +1,5 @@
 import {
-  formatResourceAttachmentSize, formatResourceAttachmentsSize, resourceAttachmentFilename, resourceFileType
+  formatResourceAttachmentSize, formatResourceAttachmentsSize, resourceAttachmentFilename, resourceDownloadFilename, resourceFileType
 } from './resources.utils';
 
 describe('resource attachment utilities', () => {
@@ -74,6 +74,16 @@ describe('resource attachment utilities', () => {
     [ 'the start file of a bundle', { openWhichFile: 'week1.pdf', _attachments: { 'week1.pdf': {}, 'week2.pdf': {} } }, 'pdf' ]
   ])('classifies the file type from %s', (_, doc, fileType) => {
     expect(resourceFileType(doc)?.value).toBe(fileType);
+  });
+
+  it.each([
+    [ 'the title and the stored extension', { title: 'image', _attachments: { 'review-image-1024x587.jpg': {} } }, 'image.jpg' ],
+    [ 'a title that already ends with the extension', { title: 'Notes.PDF', _attachments: { 'notes.pdf': {} } }, 'Notes.PDF' ],
+    [ 'a web bundle', { title: 'Game', openWhichFile: 'g/index.html', _attachments: { 'g/index.html': {}, 'a.js': {} } }, 'Game.html' ],
+    [ 'a stored file without an extension', { title: 'Lesson', _attachments: { 'v1.2/lesson': {} } }, 'Lesson' ],
+    [ 'no name when there is no title, so the browser keeps the stored one', { title: ' ', _attachments: { 'g/index.html': {} } }, '' ]
+  ])('names the download from %s', (_, doc, filename) => {
+    expect(resourceDownloadFilename(doc.title, resourceAttachmentFilename(doc))).toBe(filename);
   });
 
 });

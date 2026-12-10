@@ -65,6 +65,7 @@ export class ResourcesViewComponent implements OnInit, OnDestroy {
   resourceSrc = '';
   formattedFileSize = '';
   downloadFileSize = '';
+  downloadFilename = '';
   pdfSrc: any;
   contentType = '';
   isUserEnrolled = false;

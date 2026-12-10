@@ -44,7 +44,7 @@
       </button>
     }
     @if (resource?.doc?.isDownloadable && resourceSrc) {
-      <a mat-menu-item [href]="resourceSrc" download>
+      <a mat-menu-item [href]="resourceSrc" [attr.download]="downloadFilename">
         <mat-icon>file_download</mat-icon>
         <span i18n>Download</span>@if (downloadFileSize) {<span> ({{ downloadFileSize }})</span>}
       </a>
@@ -82,7 +82,7 @@
       </button>
     }
     @if (resource?.doc?.isDownloadable && resourceSrc) {
-      <a mat-button [href]="resourceSrc" download>
+      <a mat-button [href]="resourceSrc" [attr.download]="downloadFilename">
         <mat-icon>file_download</mat-icon><span i18n>Download</span>@if (downloadFileSize) {<span> ({{ downloadFileSize }})</span>}
       </a>
     }
@@ -157,6 +157,7 @@
     @if (resource?.doc?._attachments) {
       <planet-resources-viewer
         [resourceId]="resourceId"
+        (downloadFilename)="downloadFilename = $event"
         (resourceUrl)="setResourceUrl($event)">
       </planet-resources-viewer>
     } @else {
