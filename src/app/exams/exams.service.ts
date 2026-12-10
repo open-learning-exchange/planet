@@ -144,9 +144,9 @@ export class ExamsService {
     const examDocument = {
       createdDate: date,
       createdBy: this.userService.get().name,
+      sourcePlanet: this.stateService.configuration.code,
       ...examData,
-      updatedDate: date,
-      sourcePlanet: this.stateService.configuration.code
+      updatedDate: date
     };
     return this.couchService.updateDocument(this.dbName, examDocument);
   }

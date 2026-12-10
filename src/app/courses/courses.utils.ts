@@ -14,6 +14,15 @@ export const attemptPasses = ({ status, grade, parent: { questions, passingPerce
   return status === 'complete' && totalMarks > 0 && grade * 100 >= passMark * totalMarks;
 };
 
+// Only responses to this revision count, because openSubmission opens one of those (or a new one)
+export const surveyButtonText = (responses: any[], parentId: string, rev: string): 'continue' | 'retake' | 'take' => {
+  const current = responses.filter(response => response.parentId === parentId && response.parent._rev === rev);
+  if (current.some(response => response.status !== 'pending')) {
+    return 'retake';
+  }
+  return current.some(response => response.answers?.length > 0) ? 'continue' : 'take';
+};
+
 const stepPassed = (progress: any[], stepNum: number) => progress.some((p: any) => p.stepNum === stepNum && p.passed);
 
 // Index of the first step whose exam must be passed and isn't (-1 when none); every later step is locked behind it
