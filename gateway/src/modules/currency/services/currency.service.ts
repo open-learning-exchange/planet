@@ -58,35 +58,44 @@ const fetchCurrencyRate = async (timestamp: string | number) => {
   }).replace(/\//g, '-');
 
   if (!isValidDate(date, parsedTimestamp)) {
-    throw new Error('Number must parse to valid date after 1st January 1999 and before current time');
+    return {
+      'error': 'Invalid date',
+      'description': 'Number must parse to valid date after 1st January 1999 and before current time'
+    };
   }
 
   const key = (await getKeys('currency'))[CURRENCY_PROVIDER];
   if (!key) {
-    throw new Error('The exchange rate provider is not configured');
+    return { 'error': 'Service Unavailable', 'description': 'The exchange rate provider is not configured' };
   }
 
-  const apiResponse = await fetch(`https://openexchangerates.org/api/historical/${date}.json?app_id=${key}&symbols=GTQ`);
-  const data = await apiResponse.json();
-  return data;
+  try {
+    const apiResponse = await fetch(`https://openexchangerates.org/api/historical/${date}.json?app_id=${key}&symbols=GTQ`);
+    const data = await apiResponse.json();
+    return data;
+  } catch (error) {
+    // Do not throw error here so transactions can be updated even if currency service unavailable/errors
+    return error;
+  }
 };
 
 export const getCurrencyRate = async (req: Request<CurrencyParams>, res: Response) => {
 
   const { timestamp } = req.params;
 
-  try {
-    const response = await fetchCurrencyRate(timestamp || Date.now());
-    return res.status(200).json({
-      'status': 'Success',
-      response
-    });
-  } catch (error: any) {
+  const response = await fetchCurrencyRate(timestamp || Date.now());
+  if (response.error) {
+    // See https://docs.openexchangerates.org/reference/errors for error format from API
+    const error = response.error;
     return res.status(error.status || 400).json({
-      'error': error.error,
+      'error': error.message || error.error,
       'message': error.description || error.message || 'Request to currency exchange API failed.'
     });
   }
+  return res.status(200).json({
+    'status': 'Success',
+    response
+  });
 
 };
 
@@ -142,7 +151,7 @@ export const submitTransaction = async (req: Request, res: Response): Promise<vo
       _attachments,
       _id,
       _rev,
-      ...(exchangeRate && !exchangeRate.error ? { exchangeRate } : {}),
+      ...(exchangeRate ? { exchangeRate } : {}),
       ...(status ? { status } : {}),
       // _attachments will be set by the caller if needed
     };
