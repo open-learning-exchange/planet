@@ -139,10 +139,8 @@ export class UsersProfileComponent implements OnInit, OnDestroy {
   }
 
   profileView() {
-    // Only the dialog's link may show early: with an empty userDetail, planetChangePassword targets the logged-in user
     this.editable = this.isDialog && this.canEdit();
     const configuration = this.stateService.configuration;
-    // A password change here saves this doc back
     const userDoc$ = userRelationship(this.planetCode, configuration) === 'local' ?
       this.userService.findUserDoc(this.urlName) :
       this.couchService.get(userDocPath(this.urlName, this.planetCode, configuration));
