@@ -256,7 +256,6 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
     }
   }
 
-  // A survey sent by the parent planet has no exams doc here, only the copy each of its responses carries
   private loadSurvey() {
     this.surveyRequest = this.couchService.get(`exams/${this.surveyId}`).pipe(
       catchError(() => this.couchService.post('submissions/_find', findDocuments({ 'parent._id': this.surveyId }, [ 'parent' ], 0, 1)).pipe(
