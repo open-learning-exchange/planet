@@ -38,7 +38,6 @@ describe('LoginTasksService parent account repair', () => {
     const service = new LoginTasksService(
       couchService as any,
       userService as any,
-      { replicateFromRemoteDBs: vi.fn().mockReturnValue([]) } as any,
       syncService as any,
       { configuration: { ...configuration, registrationRequest } } as any,
       { userDatabaseName: vi.fn().mockReturnValue('userdb'), userHealthSecurity: vi.fn().mockReturnValue(of('secured')) } as any,
@@ -225,7 +224,6 @@ describe('LoginTasksService', () => {
     const service = new LoginTasksService(
       {} as any,
       userService as any,
-      { replicateFromRemoteDBs: vi.fn().mockReturnValue([]) } as any,
       {} as any,
       { configuration: { planetType: 'community' } } as any,
       healthService as any,

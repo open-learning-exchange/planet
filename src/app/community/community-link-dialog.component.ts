@@ -1,7 +1,8 @@
 import { Component, Inject } from '@angular/core';
 import { NonNullableFormBuilder, FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatDialogRef, MAT_DIALOG_DATA, MatDialogTitle, MatDialogContent, MatDialogActions } from '@angular/material/dialog';
-import { finalize } from 'rxjs/operators';
+import { of } from 'rxjs';
+import { catchError, finalize, map, switchMap } from 'rxjs/operators';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { MatFormField, MatLabel, MatError } from '@angular/material/form-field';
 import { MatSelect, MatSelectTrigger } from '@angular/material/select';
@@ -22,7 +23,6 @@ import { TeamsComponent } from '../teams/teams.component';
 interface CommunityLinkForm {
   title: FormControl<string>;
   route: FormControl<string>;
-  linkId: FormControl<string>;
   teamType: FormControl<string>;
   icon: FormControl<string>;
   platform: FormControl<string>;
@@ -101,22 +101,46 @@ export class CommunityLinkDialogComponent {
     private validatorService: ValidatorService,
     private dialogsLoadingService: DialogsLoadingService
   ) {
+    const editLink = this.data?.link;
+    const isSocialEdit = editLink?.teamType === 'social';
+    const initialPlatform = isSocialEdit ? (editLink.icon || 'website') : '';
+    const selectors = { teamId: this.data.teamId, docType: 'link', ...(editLink ? { _id: { $ne: editLink._id } } : {}) };
+
     this.linkForm = this.fb.group({
-      title: this.fb.control('', {
+      title: this.fb.control(editLink?.title || '', {
         validators: [CustomValidators.required],
-        asyncValidators: [ac => this.validatorService.isUnique$('teams', 'title', ac, {})]
+        asyncValidators: [ac => this.validatorService.isUnique$('teams', 'title', ac, {
+          exceptions: editLink ? [ editLink.title ] : [],
+          selectors
+        })]
       }),
-      route: this.fb.control('', { validators: [CustomValidators.required] }),
-      linkId: this.fb.control(''),
-      teamType: this.fb.control(''),
-      icon: this.fb.control(''),
-      platform: this.fb.control('')
+      route: this.fb.control(editLink?.route || '', { validators: [CustomValidators.required] }),
+      teamType: this.fb.control(editLink?.teamType || ''),
+      icon: this.fb.control(editLink?.icon || ''),
+      platform: this.fb.control(initialPlatform)
     });
+
+    if (editLink) {
+      if (isSocialEdit) {
+        this.selectedLink = this.links[2];
+        this.onPlatformSelect(initialPlatform);
+      } else {
+        this.selectedLink = editLink.route?.startsWith('/enterprises/') ? this.links[1] : this.links[0];
+      }
+    }
+  }
+
+  get isEditMode(): boolean {
+    return !!this.data?.link;
+  }
+
+  clearTarget() {
+    this.linkForm.controls.route.setAsyncValidators([]);
+    this.linkForm.patchValue({ route: '', teamType: '', icon: '', platform: '' });
   }
 
   teamSelect({ mode, teamId, teamType }: TeamSelectionEvent) {
     this.linkForm.controls.route.setValue(this.teamsService.teamLinkRoute(mode, teamId));
-    this.linkForm.controls.linkId.setValue(teamId);
     this.linkForm.controls.teamType.setValue(teamType);
     this.linkForm.controls.icon.setValue(mode === 'team' ? 'groups' : 'work');
   }
@@ -124,22 +148,31 @@ export class CommunityLinkDialogComponent {
   linkSubmit() {
     const linkTitle = this.linkForm.controls.title.value;
     const link = this.linkForm.getRawValue();
+    const request$ = this.isEditMode
+      ? this.teamsService.updateServicesLink(this.data.link, link)
+      : this.teamsService.createServicesLink(link);
 
     this.dialogsLoadingService.start();
-    this.teamsService.createServicesLink(link).pipe(
+    request$.pipe(
+      switchMap(() => this.data.getLinks().pipe(map(() => true), catchError(() => of(false)))),
       finalize(() => this.dialogsLoadingService.stop())
     ).subscribe({
-      next: () => {
+      next: (reloaded: boolean) => {
         this.dialogRef.close();
-        this.planetMessageService.showMessage($localize`Added link: ${linkTitle}`);
-        this.data.getLinks().subscribe({
-          error: () => this.planetMessageService.showAlert(
-            $localize`There was a problem refreshing the links. Reload the page to see the new link.`
-          )
-        });
+        if (reloaded) {
+          this.planetMessageService.showMessage(
+            this.isEditMode ? $localize`Updated link: ${linkTitle}` : $localize`Added link: ${linkTitle}`
+          );
+        } else {
+          this.planetMessageService.showAlert(
+            $localize`There was a problem refreshing the links. Reload the page to see the updated links.`
+          );
+        }
       },
       error: () => {
-        this.planetMessageService.showAlert($localize`Error adding link`);
+        this.planetMessageService.showAlert(
+          this.isEditMode ? $localize`Error updating link` : $localize`Error adding link`
+        );
       }
     });
   }

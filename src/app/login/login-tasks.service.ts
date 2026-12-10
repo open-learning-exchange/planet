@@ -1,11 +1,10 @@
 import { Injectable } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { catchError, defaultIfEmpty, map, switchMap } from 'rxjs/operators';
+import { catchError, map, switchMap } from 'rxjs/operators';
 import { forkJoin, of, throwError } from 'rxjs';
 
 import { CouchService } from '@shared/database/couchdb.service';
 import { UserService } from '@shared/auth/user.service';
-import { PouchService } from '@shared/database/pouch.service';
 import { SyncService } from '@shared/database/sync.service';
 import { StateService } from '@shared/state.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
@@ -25,7 +24,6 @@ export class LoginTasksService {
   constructor(
     private couchService: CouchService,
     private userService: UserService,
-    private pouchService: PouchService,
     private syncService: SyncService,
     private stateService: StateService,
     private healthService: HealthService,
@@ -35,9 +33,7 @@ export class LoginTasksService {
   ) {}
 
   postLoginTasks$(name: string, password: string, isCreate: boolean, userId: string, configuration: any) {
-    return forkJoin(this.pouchService.replicateFromRemoteDBs()).pipe(
-      defaultIfEmpty([]),
-      switchMap(this.createSession(name, password)),
+    return this.createSession(name, password).pipe(
       switchMap((sessionData) => {
         const adminName = configuration.adminName.split('@')[0];
         return isCreate ? this.sendNotifications(adminName, name) : of(sessionData);
@@ -64,17 +60,14 @@ export class LoginTasksService {
 
   private createSession(name: string, password: string) {
     const msg = this.stateService.configuration.planetType === 'community' ? 'nation' : 'center';
-    return () => {
-      const obsArr = this.loginObservables(name, password);
-      return forkJoin(obsArr).pipe(catchError(error => {
-        if (error.status === 401) {
-          this.planetMessageService.showMessage($localize`Can not login to ${msg} planet.`);
-        } else {
-          this.planetMessageService.showMessage($localize`Error connecting to ${msg}.`);
-        }
-        return of(error);
-      }));
-    };
+    return forkJoin(this.loginObservables(name, password)).pipe(catchError(error => {
+      if (error.status === 401) {
+        this.planetMessageService.showMessage($localize`Can not login to ${msg} planet.`);
+      } else {
+        this.planetMessageService.showMessage($localize`Error connecting to ${msg}.`);
+      }
+      return of(error);
+    }));
   }
 
   private loginObservables(name: string, password: string) {

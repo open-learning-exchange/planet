@@ -60,13 +60,13 @@ function storedAttachments(digest = 'md5-a') {
 beforeEach(async () => {
   vi.clearAllMocks();
   vi.resetModules();
-  ({ aiChat } = await import('./chat-helpers.utils'));
+  ({ aiChat } = await import('./chat-helpers.utils.js'));
   mocks.responsesCreate.mockResolvedValue({ 'status': 'completed', 'output_text': 'answer' });
   mocks.completionsCreate.mockResolvedValue({ 'choices': [ { 'message': { 'content': 'answer' } } ] });
   mocks.fetchAttachments.mockResolvedValue(storedAttachments());
-  mocks.streamAttachment.mockReturnValue('stream');
-  mocks.extractText.mockImplementation(async (open: () => unknown) => {
-    open();
+  mocks.streamAttachment.mockResolvedValue('stream');
+  mocks.extractText.mockImplementation(async (open: (signal: AbortSignal) => unknown) => {
+    open(new AbortController().signal);
     return 'PDF TEXT';
   });
 });
@@ -81,7 +81,7 @@ describe('OpenAI chat turns', () => {
     expect(params.input).toEqual([ { 'role': 'user', 'content': referenced('earlier question') }, ...history.slice(1) ]);
     expect(mocks.fetchAttachments).toHaveBeenCalledWith('resource-1');
     expect(mocks.streamAttachment).toHaveBeenCalledTimes(1);
-    expect(mocks.streamAttachment).toHaveBeenCalledWith('resource-1', 'guide.pdf');
+    expect(mocks.streamAttachment).toHaveBeenCalledWith('resource-1', 'guide.pdf', expect.any(AbortSignal));
   });
 
   it('extracts attachment text for streaming turns too', async () => {
@@ -294,6 +294,43 @@ describe('provider deadline and failures', () => {
     })());
 
     await expect(aiChat(history, provider('deepseek'), '', '', () => undefined)).rejects.toMatchObject({ 'statusCode': 502 });
+  });
+
+  it('waits longer for the first text when asked, for a model that thinks before writing', async () => {
+    vi.useFakeTimers();
+    mocks.completionsCreate.mockResolvedValue((async function* () {
+      await new Promise((resolve) => setTimeout(resolve, 300000));
+      yield { 'choices': [ { 'delta': { 'content': 'answer' } } ] };
+    })());
+
+    const reply = aiChat(history, provider('deepseek'), '', '', () => undefined, 600000);
+    await vi.advanceTimersByTimeAsync(300000);
+    await expect(reply).resolves.toEqual('answer');
+  });
+
+  it('goes back to 120 s between texts once the first text arrives', async () => {
+    vi.useFakeTimers();
+    mocks.completionsCreate.mockResolvedValue((async function* () {
+      await new Promise((resolve) => setTimeout(resolve, 300000));
+      yield { 'choices': [ { 'delta': { 'content': 'one ' } } ] };
+      await new Promise((resolve) => setTimeout(resolve, 130000));
+      yield { 'choices': [ { 'delta': { 'content': 'two' } } ] };
+    })());
+
+    const reply = expect(aiChat(history, provider('deepseek'), '', '', () => undefined, 600000))
+      .rejects.toMatchObject({ 'statusCode': 504 });
+    await vi.advanceTimersByTimeAsync(430000);
+    await reply;
+  });
+
+  it('says when the prompt is too long for the model, streamed or not, however the provider words it', async () => {
+    const tooLong = { 'statusCode': 502, 'message': 'The request is too long for this AI model' };
+    const providerError = (message: string) => Object.assign(new Error(message), { 'status': 400 });
+    mocks.responsesCreate.mockRejectedValue(providerError('400 Your input exceeds the context window of this model.'));
+    mocks.completionsCreate.mockRejectedValue(providerError('400 This model\'s maximum context length is 65536 tokens.'));
+
+    await expect(aiChat(history, provider('openai'), '')).rejects.toMatchObject(tooLong);
+    await expect(aiChat(history, provider('deepseek'), '', '', () => undefined)).rejects.toMatchObject(tooLong);
   });
 
   it('answers 502 without the provider\'s own message', async () => {

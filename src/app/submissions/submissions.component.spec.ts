@@ -4,7 +4,7 @@ import { convertToParamMap } from '@angular/router';
 
 import { findDocuments } from '@shared/database/mango-queries';
 
-import { SubmissionsComponent } from './submissions.component';
+import { SubmissionsComponent, surveyResultFields } from './submissions.component';
 
 describe('SubmissionsComponent', () => {
   const createComponent = () => new SubmissionsComponent(
@@ -93,6 +93,34 @@ describe('SubmissionsComponent', () => {
     expect(component.activeFilters).toEqual([]);
   });
 
+  it('hands a response the results in their filtered and sorted order for next and previous', () => {
+    const component = createResultsComponent();
+    const router = (component as any).router;
+    component.ngOnInit();
+    const response = (id: string, day: number) =>
+      ({ _id: id, type: 'survey', status: 'complete', parent: { name: 'Survey' }, lastUpdateTime: new Date(2026, 10, day).getTime() });
+    component.submissions.data = [ response('late', 20), response('early', 1), response('middle', 15) ];
+    component.setSurveyFilter({ from: new Date(2026, 10, 10) });
+    component.submissions.sort =
+      { active: 'lastUpdateTime', direction: 'asc', sortChange: new Subject(), initialized: new Subject() } as any;
+    router.navigate.mockClear();
+
+    component.submissionAction(component.submissions.filteredData[0]);
+
+    expect(router.navigate).toHaveBeenCalledWith(
+      [ './exam', expect.objectContaining({ submissionId: 'late', mode: 'view' }) ],
+      expect.objectContaining({ state: { responseIds: [ 'middle', 'late' ] } })
+    );
+  });
+
+  it('loads the owner view with every copy and only the fields the results page reads', () => {
+    const component = createResultsComponent();
+    component.ngOnInit();
+
+    expect((component as any).submissionsService.updateSubmissions)
+      .toHaveBeenCalledWith({ surveyId: 'survey-1', type: 'survey', fields: surveyResultFields });
+  });
+
   it('follows the results filter in the url and writes changes back in place', () => {
     const query = new BehaviorSubject(convertToParamMap({ from: '2026-11-10', to: '2026-11-20', team: 'team-a' }));
     const component = createResultsComponent(query);
@@ -143,7 +171,7 @@ describe('SubmissionsComponent', () => {
     courses$.next([]);
 
     expect(updateSubmissions).toHaveBeenCalledWith(
-      { query: findDocuments({ 'parent._id': 'copy-1', type: 'survey', status: 'complete' }) }
+      { query: findDocuments({ 'parent._id': 'copy-1', type: 'survey', status: 'complete' }, surveyResultFields) }
     );
     expect(findAll).not.toHaveBeenCalled();
     expect(component.displayedColumns).not.toContain('team');
