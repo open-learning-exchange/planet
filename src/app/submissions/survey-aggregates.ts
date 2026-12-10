@@ -39,8 +39,13 @@ export interface SurveyAggregates {
   scorecards: ScorecardRun[];
 }
 
+const chartableTypes = [ 'select', 'selectMultiple', 'ratingScale' ];
+
 export const isChartable = (aggregate: QuestionAggregate): aggregate is ChoiceAggregate | RatingAggregate =>
-  aggregate.type !== 'input' && aggregate.type !== 'textarea';
+  chartableTypes.includes(aggregate.type);
+
+export const chartableQuestionIndexes = (questions: any[] = []): number[] =>
+  questions.flatMap((question, index) => chartableTypes.includes(question.type) ? [ index ] : []);
 
 const oneDecimal = (value: number) => parseFloat(value.toFixed(1));
 

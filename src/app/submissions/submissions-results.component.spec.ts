@@ -19,7 +19,7 @@ describe('SubmissionsResultsComponent', () => {
   ];
 
   it('charts each choice and rating scale question from its own answers', () => {
-    const component = new SubmissionsResultsComponent();
+    const component = new SubmissionsResultsComponent(undefined);
     component.survey = survey;
     component.submissions = submissions;
     component.ngOnChanges();

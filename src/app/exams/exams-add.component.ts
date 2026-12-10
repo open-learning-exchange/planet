@@ -66,12 +66,8 @@ interface ExamInfo {
   type: 'courses' | 'surveys';
   teamShareAllowed: boolean;
   teamId?: string | null;
+  sourceSurveyId?: string;
   images?: ImageInfo[];
-  _id?: string;
-  _rev?: string;
-}
-
-interface ExamDocumentInfo {
   _id?: string;
   _rev?: string;
 }
@@ -115,7 +111,7 @@ export class ExamsAddComponent implements OnInit, CanComponentDeactivate, ErrorS
   hasUnsavedChanges = false;
   private initialFormState = '';
   examForm!: FormGroup<ExamFormControls>;
-  documentInfo: ExamDocumentInfo = {};
+  storedFields: Record<string, any> = {};
   pageType: 'Add' | 'Update' | 'Copy' = 'Add';
   courseName = '';
   examType: 'exam' | 'survey';
@@ -205,14 +201,14 @@ export class ExamsAddComponent implements OnInit, CanComponentDeactivate, ErrorS
         of([])
     ]).subscribe(([ exam, submissions ]) => {
       this.pageType = 'Update';
-      this.documentInfo = { _rev: exam._rev, _id: exam._id };
+      this.storedFields = exam;
       this.examForm.controls.name.setAsyncValidators(this.nameValidator(exam.name));
       this.examForm.patchValue(exam);
       this.images = exam.images || [];
       this.initializeQuestions(exam.questions);
       if (submissions.length > 0) {
         this.pageType = 'Copy';
-        this.documentInfo = {};
+        this.storedFields = exam.teamId ? { teamId: exam.teamId } : {};
         this.examForm.patchValue({ name: `${this.examForm.controls.name.value} - COPY` });
         this.examForm.controls.name.setAsyncValidators(this.nameValidator());
       }
@@ -225,9 +221,13 @@ export class ExamsAddComponent implements OnInit, CanComponentDeactivate, ErrorS
     if (this.examForm.valid) {
       const formValue = this.examForm.getRawValue();
       const serializedExam = this.serializeExamData(formValue);
-      const examInfo: ExamInfo = { ...serializedExam, ...(this.teamId ? { teamId: this.teamId } : {}) };
+      const examInfo: ExamInfo = { ...this.storedFields, ...serializedExam, ...(this.teamId ? { teamId: this.teamId } : {}) };
+      // The source survey's results read an adopted copy's answers by question position, so new questions make it its own survey.
+      if (JSON.stringify(formValue.questions) !== JSON.stringify(JSON.parse(this.initialFormState).questions)) {
+        delete examInfo.sourceSurveyId;
+      }
       this.showFormError = false;
-      this.addExam({ ...examInfo, ...this.documentInfo }, reRoute);
+      this.addExam(examInfo, reRoute);
     } else {
       if (this.examForm.controls.name.invalid) {
         this.isQuestionsActive = false;
@@ -276,10 +276,10 @@ export class ExamsAddComponent implements OnInit, CanComponentDeactivate, ErrorS
       examInfo.name = examInfo.name || this.newExamName(exams, namePrefix);
       return this.examsService.createExamDocument(examInfo);
     }), switchMap((res) => {
-      this.documentInfo = { _id: res.id, _rev: res.rev };
+      this.storedFields = res.doc;
       this.initialFormState = JSON.stringify(this.examForm.getRawValue());
       this.hasUnsavedChanges = false;
-      return this.examType === 'exam' || this.isCourseContent ? this.appendToCourse(examInfo, this.examType) : of(true);
+      return this.examType === 'exam' || this.isCourseContent ? this.appendToCourse(res.doc, this.examType) : of(true);
     }), finalize(() => this.dialogsLoadingService.stop())).subscribe((isPublished) => {
       if (reRoute) {
         this.goBack();
@@ -291,7 +291,7 @@ export class ExamsAddComponent implements OnInit, CanComponentDeactivate, ErrorS
   }
 
   appendToCourse(info: ExamInfo, type: 'exam' | 'survey'): Observable<boolean> {
-    const courseExam = { ...info, ...this.documentInfo, totalMarks: type === 'exam' ? this.totalMarks(info) : undefined };
+    const courseExam = { ...info, totalMarks: type === 'exam' ? this.totalMarks(info) : undefined };
     this.coursesService.course.steps[this.coursesService.stepIndex][type] = courseExam;
     const courseId = this.coursesService.course.courseId;
     if (this.pageType !== 'Update' || !courseId) {

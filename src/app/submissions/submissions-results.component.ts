@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges } from '@angular/core';
+import { Component, ElementRef, Input, OnChanges } from '@angular/core';
 import type { ChartDataset, ChartOptions } from 'chart.js';
 
 import { chartColors } from '@shared/charts/chart.utils';
@@ -31,11 +31,17 @@ export class SubmissionsResultsComponent implements OnChanges {
   @Input() submissions: any[] = [];
   questionCharts: QuestionChart[] = [];
 
+  constructor(private elementRef: ElementRef<HTMLElement>) {}
+
   ngOnChanges() {
     const questions = this.survey?.questions || [];
     this.questionCharts = aggregateSurvey(questions, this.submissions).questions
       .filter(isChartable)
       .map(aggregate => this.questionChart(aggregate, questions[aggregate.index].body));
+  }
+
+  showQuestion(index: number) {
+    this.elementRef.nativeElement.querySelector(`#survey-question-card-${index + 1}`).scrollIntoView();
   }
 
   private questionChart(aggregate: ChoiceAggregate | RatingAggregate, body: string): QuestionChart {
