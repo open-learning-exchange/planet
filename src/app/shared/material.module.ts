@@ -37,11 +37,22 @@ import { MatPaginatorIntl } from '@angular/material/paginator';
 
 import { CustomMatPaginatorIntl } from '@shared/tables/custom-mat-paginator-intl.service';
 
+// Each build follows the communities that use it, not CLDR: Spanish is for Guatemala (Sunday) and Somali keeps Saturday (#4878)
+const firstDays: Record<string, number> = { fr: 1, ar: 6, so: 6 };
+
+export const firstDayOfWeek = (locale: string): number => firstDays[locale.split('-')[0]] ?? 0;
+
 /** Adapts the native JS Date for use with cdk-based components that work with dates. */
 @Injectable()
 export class CustomDateAdapter extends NativeDateAdapter {
   getFirstDayOfWeek(): number {
-    return 6;
+    return firstDayOfWeek(this.locale);
+  }
+
+  // Date.parse reads a date-only ISO string as UTC midnight, which is the previous day west of UTC
+  parse(value: any, parseFormat?: any): Date | null {
+    const yearFirst = typeof value === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    return yearFirst ? new Date(+yearFirst[1], +yearFirst[2] - 1, +yearFirst[3]) : super.parse(value, parseFormat);
   }
 }
 
