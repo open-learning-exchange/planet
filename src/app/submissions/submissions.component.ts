@@ -451,7 +451,6 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
     }
   }
 
-  // The Data tab's sort when it's open, otherwise the page's order
   downloadCsv() {
     const { columns, rows } = this.submissionsService.surveyTable(this.survey, this.submissions.filteredData, this.teamNames);
     this.csvService.downloadTable({
