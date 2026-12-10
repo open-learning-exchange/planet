@@ -29,7 +29,7 @@ import { environment } from '../../../environments/environment';
 import { ResourcesService } from '../resources.service';
 import * as constants from '../resources.constants';
 import { ResourcesViewerComponent } from './resources-viewer.component';
-import { formatResourceAttachmentSize, formatResourceAttachmentsSize, resourceDownloadFilename } from '../resources.utils';
+import { formatResourceAttachmentSize, formatResourceAttachmentsSize } from '../resources.utils';
 
 @Component({
   templateUrl: './resources-view.component.html',
@@ -126,7 +126,6 @@ export class ResourcesViewComponent implements OnInit, OnDestroy {
         const attachmentCount = Object.keys(this.resource.doc?._attachments || {}).length;
         this.formattedFileSize = attachmentCount > 1 ? formatResourceAttachmentsSize(this.resource.doc) : '';
         this.downloadFileSize = formatResourceAttachmentSize(this.resource.doc);
-        this.downloadFilename = resourceDownloadFilename(this.resource.doc);
         this.isUserEnrolled = this.userService.shelf.resourceIds.includes(this.resource._id);
         this.canManage = (this.currentUser.isUserAdmin && !this.parent) ||
           (this.currentUser.name === this.resource.doc.addedBy && this.resource.doc.sourcePlanet === this.planetConfiguration.code);

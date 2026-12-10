@@ -22,7 +22,7 @@ import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner
 import { couchAttachmentPath } from '@shared/utils';
 
 import { environment } from '../../../environments/environment';
-import { formatResourceAttachmentSize, resourceAttachmentFilename } from '../resources.utils';
+import { formatResourceAttachmentSize, resourceAttachmentFilename, resourceDownloadFilename } from '../resources.utils';
 
 @Component({
   selector: 'planet-resources-viewer',
@@ -39,6 +39,7 @@ export class ResourcesViewerComponent implements OnChanges, OnDestroy {
   @Input() resourceId: string;
   @Input() isDialog = false;
   @Output() resourceUrl = new EventEmitter<any>();
+  @Output() downloadFilename = new EventEmitter<string>();
   isLoading = true;
   resourceMissing = false;
   mediaType: string;
@@ -143,6 +144,7 @@ export class ResourcesViewerComponent implements OnChanges, OnDestroy {
       this.contentType = '';
       this.resourceSrc = '';
       this.pdfSrc = undefined;
+      this.downloadFilename.emit('');
       this.resourceUrl.emit('');
       return;
     }
@@ -172,7 +174,8 @@ export class ResourcesViewerComponent implements OnChanges, OnDestroy {
         this.loadCsvTable(resource._id, filename);
       }
     }
-    // Emit resource src so parent component can use for links
+    // Emit filename and src from the same document so parent download links stay consistent
+    this.downloadFilename.emit(resourceDownloadFilename(resource));
     this.resourceUrl.emit(this.resourceSrc);
   }
 
