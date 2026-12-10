@@ -10,6 +10,9 @@ import { chatUsage, conversationChange, getConversation, listConversations, upda
 import { getSharedChat, MAX_PREVIEW_IDS, shareConversation, sharePreviews, stopSharing } from './services/share.service';
 import { isPlainDocId } from './utils/db.utils';
 
+// Under nginx's 150 s proxy_read_timeout, so a model that thinks for minutes before writing keeps its socket
+const HEARTBEAT_MS = 30000;
+
 const isValidData = (data: any) => data && typeof data === 'object' && !Array.isArray(data) && Object.keys(data).length > 0;
 
 const respondWithConversation = (res: any, next: any, conversation?: DbDoc) => conversation ?
@@ -25,7 +28,7 @@ const shareAudience = ({ audience, teamId }: any = {}): ShareAudience | undefine
 
 export function registerChatApiRoutes(app: Router) {
   app.post('/chat', async (req: any, res: any, next: any) => {
-    const { data, save } = req.body;
+    const { data, save } = req.body ?? {};
 
     if (!isValidData(data)) {
       return next(new HttpError(400, 'The "data" field must be a non-empty object'));
@@ -117,6 +120,7 @@ export function registerChatApiWebSocket(wss: WebSocket.Server) {
       return;
     }
     ws.on('message', async (data) => {
+      const heartbeat = setInterval(() => ws.ping(), HEARTBEAT_MS);
       try {
         const payload = JSON.parse(data.toString());
         if (!isValidData(payload)) {
@@ -124,9 +128,14 @@ export function registerChatApiWebSocket(wss: WebSocket.Server) {
           return;
         }
 
-        const chatResponse = await chat(payload, session, true, (response) => {
-          ws.send(JSON.stringify({ 'type': 'partial', response }));
-        });
+        const sendPartial = (response: string) => ws.send(JSON.stringify({ 'type': 'partial', response }));
+        if (payload.save === false) {
+          const completionText = await chatNoSave(payload.content, payload.aiProvider, payload.context, sendPartial);
+          ws.send(JSON.stringify({ 'type': 'final', completionText }));
+          return;
+        }
+
+        const chatResponse = await chat(payload, session, true, sendPartial);
 
         ws.send(JSON.stringify({
           'type': 'final',
@@ -135,6 +144,8 @@ export function registerChatApiWebSocket(wss: WebSocket.Server) {
         }));
       } catch (error) {
         ws.send(JSON.stringify({ 'type': 'error', 'error': toHttpError(error).message }));
+      } finally {
+        clearInterval(heartbeat);
       }
     });
 

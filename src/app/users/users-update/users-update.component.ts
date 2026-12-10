@@ -95,7 +95,6 @@ export class UsersUpdateComponent implements OnInit, CanComponentDeactivate {
   initialFormValues: UsersUpdateFormValue | null = null;
   educationLevel = educationLevel;
   genderOptions = genderOptions;
-  readonly dbName = '_users'; // make database name a constant
   editForm: FormGroup<UsersUpdateFormGroup>;
   currentProfileImg = 'assets/image.png';
   previewSrc = 'assets/image.png';
@@ -143,8 +142,11 @@ export class UsersUpdateComponent implements OnInit, CanComponentDeactivate {
       return;
     }
     this.urlName = this.route.snapshot.paramMap.get('name') || '';
-    this.couchService.get(this.dbName + '/org.couchdb.user:' + this.urlName)
+    this.userService.findUserDoc(this.urlName)
       .subscribe((data: UserDocument) => {
+        if (!data) {
+          return;
+        }
         this.user = data;
         if (this.user.gender || this.user.name !== this.userService.get().name) {
           this.redirectUrl = '../../profile/' + this.user.name;

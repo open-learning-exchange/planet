@@ -105,29 +105,21 @@ export class UsersService {
   }
 
   demoteFromAdmin(user) {
-    const planetConfig = this.stateService.configuration;
-    const parentUserId = `org.couchdb.user:${user.name}@${planetConfig.code}`;
-    return this.couchService.findAll(
-      this.dbName,
-      { selector: { _id: parentUserId } },
-      { domain: planetConfig.parentDomain }
-    ).pipe(switchMap(([ parentUser ]: any[]) =>
-      forkJoin([
-        this.couchService.delete(`${this.adminConfig}${user.name}`),
-        // TODO: When changing to a sync strategy for updating parent uncomment next line
-        // this.couchService.delete(`_users/${parentUserId}${parentUser ? `?rev=${parentUser._rev}` : ''}`),
-        this.setRoles({ ...user, isUserAdmin: false }, user.oldRoles)
-      ])
-    ));
+    return forkJoin([
+      this.couchService.delete(`${this.adminConfig}${user.name}`),
+      this.setRoles({ ...user, isUserAdmin: false }, user.oldRoles)
+    ]);
   }
 
   promoteToAdmin(user) {
     const { name, password_scheme, derived_key, salt, iterations } = user;
-    return forkJoin([
-      this.couchService.put(`${this.adminConfig}${name}`, `-${password_scheme}-${derived_key},${salt},${iterations}`),
-      this.setRoles({ ...user, isUserAdmin: true }, []),
-      this.removeFromTabletUsers(user)
-    ]);
+    // The _users write goes first so a stale doc (409) can't still grant server admin
+    return this.setRoles({ ...user, isUserAdmin: true }, []).pipe(
+      switchMap(() => forkJoin([
+        this.couchService.put(`${this.adminConfig}${name}`, `-${password_scheme}-${derived_key},${salt},${iterations}`),
+        this.removeFromTabletUsers(user)
+      ]))
+    );
   }
 
   toggleManagerStatus(user) {
@@ -213,6 +205,16 @@ export class UsersService {
       }
       return observers;
     }, [])).pipe(map((responses) => this.requestUsers(true)));
+  }
+
+  restoreRoles(user) {
+    return this.couchService.get('_users/org.couchdb.user:' + user.name).pipe(
+      switchMap(latestUser => latestUser.isUserAdmin || latestUser.roles.length === 0 ?
+        throwError(() => new Error('Member changed since the role was removed')) :
+        this.setRoles(latestUser, user.roles)
+      ),
+      map(() => this.requestUsers(true))
+    );
   }
 
   sendNotifications(user) {

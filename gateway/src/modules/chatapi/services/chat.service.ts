@@ -12,6 +12,8 @@ import { ProviderClient, providerClient } from '../providers/clients';
 
 const MAX_TURNS = 40;
 const TITLE_MAX_LENGTH = 60;
+// A reasoning model can think for minutes on a large prompt before its first word
+const ONE_SHOT_FIRST_TEXT_MS = 10 * 60 * 1000;
 
 const notOwner = () => new HttpError(403, 'Only the owner can continue this conversation');
 const missing = (error: any): never => {
@@ -96,7 +98,8 @@ export async function chat(data: any, session: SessionInfo, stream?: boolean, ca
 export async function chatNoSave(
   content: any,
   aiProvider?: AIProvider,
-  context?: any
+  context?: any,
+  callback?: (response: string) => void
 ): Promise<string> {
   const provider = await checkTurn(content, aiProvider);
   const messages: ChatMessage[] = [];
@@ -104,5 +107,5 @@ export async function chatNoSave(
   messages.push({ 'role': 'user', content });
 
   // One-off prompts such as survey analysis carry their own instructions, so they skip the Planet prompt
-  return await aiChat(messages, provider, '', context);
+  return await aiChat(messages, provider, '', context, callback, callback ? ONE_SHOT_FIRST_TEXT_MS : undefined);
 }

@@ -144,7 +144,7 @@ Common patterns from our components:
 List pages use the two shared toolbars in `shared/tables` instead of their own `mat-toolbar` rows, so every list switches at the same width (1000px):
 
 - Main toolbar, `planet-list-toolbar`: project the back button and title, and pass the filters and search as `#listFilters` and `#listSearch` templates. Above 1000px they sit in one row; at 1000px and below the search opens on its own row and the filters in a bottom sheet. Pass `[activeFilters]`, one chip for each filter that isn't at its default, with a `clear` that restores that default, and bind `(clearFilters)` to the page's reset.
-- Action toolbar, `planet-list-actions`: pass the actions as a `#listActions` template. It has the primary colour background. At 1000px and below it shows "N selected" once rows are ticked, with the actions in a ⋮ menu when the page passes one as `[menu]` and inline otherwise. Declare that `mat-menu` in the page with `mat-menu-item` buttons: a menu gets arrow-key navigation only for items declared inside it, so the `#listActions` buttons can't be reused there.
+- Action toolbar, `planet-list-actions`: pass the actions as a `#listActions` template. It has the primary colour background. At 1000px and below it shows "N selected" once rows are ticked, with the actions in a ⋮ menu when the page passes one as `[menu]` and inline otherwise. Declare that `mat-menu` in the page with `mat-menu-item` buttons: a menu gets arrow-key navigation only for items declared inside it, so the `#listActions` buttons can't be reused there. A bar that keeps its controls inline at every width, like the survey results bar (summary, view toggle and Export menu), adds `class="list-actions-wrap"` so they wrap onto more rows on a phone instead of running off-screen.
 
 Search fields, in these toolbars or anywhere else, use `planet-search-field` from `shared/search`: the search icon sits inside the field, next to its clear button. Fields inside `planet-list-toolbar` reserve no space for hints, so they stay centred in the row.
 
@@ -159,7 +159,8 @@ Every ⋮ menu lists its actions as `mat-menu-item`s, each with an icon and a la
 ### Lists on phones and tablets
 Up to `$screen-md`, a `mat-table` with the `card-mode` class shows each row as a full-width card (rules in `styles.scss`). On desktop it does the same, always in the phone layout, while the table itself is at most `$screen-sm` wide, as in a dialog or a narrow panel. Opt a list in by putting a role class on its cells, never by styling its columns for phones:
 
-- `card-title` on exactly one cell; `card-select` on the selection column's header and row cells; `card-image` for an avatar or cover; `card-menu` for a ⋮ menu cell; `card-actions` for the action buttons, which become labelled text buttons.
+- `card-title` on exactly one cell; `card-select` on the selection column's header and row cells; `card-image` for an avatar column; `card-menu` for a ⋮ menu cell; `card-actions` for the action buttons, which become labelled text buttons.
+- A list cover (teams, courses) is a 72px `<img class="list-cover" loading="lazy">` (56px on phones) in the `card-title` cell, at every width. In a `list-content-menu` cell it is the cell's first child, and `:has(> .list-cover)` gives that item a cover column beside the title, tags and description; items without a cover keep the plain layout. In phone cards the cover drops below the title, beside the tags and meta line, so the title row matches an uncovered card. In a plain title cell (teams) it sits before a `team-name-text` span holding the link and its labels, and only a heading with a cover becomes flex. Build its URL with `coverUrl` from `@shared/ui/cover`, passing the parent domain in parent views, since a Nation item's cover lives on the Nation.
 - `card-value` for a number or amount that should be read down the list (a balance, a count): it sits in the row's last column, right-aligned, and the detail lines pack beside it. Use it for one to three values with short labels; that column takes up to half the row, so a long label squeezes the title and the detail lines on a phone.
 - Every other cell is a detail line. Start it with `<span class="card-label" i18n>…</span>` using the column header's exact text, so translators get no new string. Put the label inside the same `@if` as its value, so a blank cell renders empty and is hidden. A value that explains itself, such as the date under a ledger row's title, may go without a label.
 - From `$screen-sm` up, `card-actions` ends the title row instead of taking its own line, and the detail lines run across the width under the title line, unless the row has a `card-value` cell or sits in a `.card-table`.
@@ -215,6 +216,9 @@ When creating dialog boxes, follow these button placement rules:
 - Labels:
   - Use "Cancel" and "Submit" for form dialogs
   - Use "Close" and "OK" for confirmation dialogs
+
+### Login Dialog
+Open the login dialog with `loginDialogConfig` from `login/login-dialog.component.ts`, so every entry point shares one dialog id and the blurred backdrop. The public survey's sign-up dialog takes only its `backdropClass`, so it is never mistaken for the login dialog. The blur is free where the browser draws with the GPU (every Android phone) but drops CPU-only computers to 5–10 fps while the dialog is open; removing the `.login-dialog-backdrop` rule in `styles.scss` turns it off everywhere.
 
 ### Text Size
 Keep text at 12px (`0.75rem`) or larger, small uppercase labels and chips included: smaller text is hard to read on a phone.

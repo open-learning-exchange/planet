@@ -31,7 +31,7 @@ function attachmentText(resourceId: string, attachmentName: string, digest: stri
   }
 
   // Copies the slice, so the cache doesn't pin the whole extracted text
-  const text = extractPdfText(() => streamResourceAttachment(resourceId, attachmentName))
+  const text = extractPdfText((signal) => streamResourceAttachment(resourceId, attachmentName, signal))
     .then((extracted) => Buffer.from(extracted.slice(0, REFERENCE_MAX_LENGTH + 1)).toString());
   text.catch(() => {
     if (extractedTexts.get(key) === text) {
@@ -106,18 +106,26 @@ async function withReference(messages: ChatMessage[], context: any): Promise<Cha
   return [ { ...first, 'content': `${referenceBlock}\n\n${first.content}` }, ...rest ];
 }
 
+// Providers share no error code for it, so match the wording each one uses
+const isTooLong = (error: any): boolean =>
+  [ 400, 413 ].includes(error?.status) && /context|too long|input token/i.test(String(error?.message));
+
 // Races the call, because the SDK sleeps through a Retry-After without watching the signal, and ends a stream quietly when it aborts
 async function withDeadline(
   provider: ProviderClient,
   call: (signal: AbortSignal, send: (text: string) => void) => Promise<string>,
-  callback?: (text: string) => void
+  callback?: (text: string) => void,
+  firstTextMs = PROVIDER_DEADLINE_MS
 ): Promise<string> {
   const deadline = new AbortController();
-  const timer = setTimeout(() => deadline.abort(), PROVIDER_DEADLINE_MS);
+  let waitMs = firstTextMs;
+  let timer = setTimeout(() => deadline.abort(), waitMs);
   const expired = new Promise<never>((resolve, reject) => deadline.signal.addEventListener('abort', reject));
   const send = (text: string) => {
     if (text) {
-      timer.refresh();
+      clearTimeout(timer);
+      waitMs = PROVIDER_DEADLINE_MS;
+      timer = setTimeout(() => deadline.abort(), waitMs);
     }
     callback?.(text);
   };
@@ -126,9 +134,9 @@ async function withDeadline(
   } catch (error) {
     if (!deadline.signal.aborted) {
       console.error(`AI provider ${provider.name} failed: ${error}`); // eslint-disable-line no-console
-      throw new HttpError(502, 'The AI provider could not answer');
+      throw new HttpError(502, isTooLong(error) ? 'The request is too long for this AI model' : 'The AI provider could not answer');
     }
-    console.error(`AI provider ${provider.name} sent no text for ${PROVIDER_DEADLINE_MS} ms`); // eslint-disable-line no-console
+    console.error(`AI provider ${provider.name} sent no text for ${waitMs} ms`); // eslint-disable-line no-console
     throw new HttpError(504, 'The AI provider took too long to answer');
   } finally {
     clearTimeout(timer);
@@ -140,7 +148,8 @@ export async function aiChat(
   provider: ProviderClient,
   instructions: string,
   context: any = '',
-  callback?: (response: string) => void
+  callback?: (response: string) => void,
+  firstTextMs?: number
 ): Promise<string> {
   return withDeadline(provider, async (signal, send) => {
     const result = await runProviderChat(provider, {
@@ -151,5 +160,5 @@ export async function aiChat(
       signal
     });
     return result.text;
-  }, callback);
+  }, callback, firstTextMs);
 }

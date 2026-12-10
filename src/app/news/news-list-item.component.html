@@ -67,42 +67,46 @@
   </mat-card-header>
   <mat-card-content>
     <div>
-      <!-- A share without a note is posted with '</br>' as its message -->
-      @if (item.doc.message !== '</br>') {
-        <planet-markdown class="img-resize" [content]="item.doc.message" [previewMode]="showLess" [limit]="previewLimit"></planet-markdown>
-      }
-      @if (item.doc.chat) {
-        <div class="chat-container">
-          <div class="chat-share-body">
-            <strong class="chat-share-title">{{ chatPreview?.title || item.doc.news.title }}</strong>
-            @if (item.doc.createdOn !== planetCode) {
-              <p class="chat-share-note" i18n>This chat lives on Planet {{ item.doc.createdOn }}. Open it from there.</p>
-            } @else if (chatPreview) {
-              @for (turn of chatPreview.turns; track $index) {
-                <planet-markdown class="conversation-query" [content]="turn.query" profile="chat"></planet-markdown>
-                <planet-markdown class="conversation-response" [content]="turn.response" profile="chat"></planet-markdown>
+      @if (item.doc.deletedDate) {
+        <p class="km-deleted-voice" i18n>This message was deleted</p>
+      } @else {
+        <!-- A share without a note is posted with '</br>' as its message -->
+        @if (item.doc.message !== '</br>') {
+          <planet-markdown class="img-resize" [content]="item.doc.message" [previewMode]="showLess" [limit]="previewLimit"></planet-markdown>
+        }
+        @if (item.doc.chat) {
+          <div class="chat-container">
+            <div class="chat-share-body">
+              <strong class="chat-share-title">{{ chatPreview?.title || item.doc.news.title }}</strong>
+              @if (item.doc.createdOn !== planetCode) {
+                <p class="chat-share-note" i18n>This chat lives on Planet {{ item.doc.createdOn }}. Open it from there.</p>
+              } @else if (chatPreview) {
+                @for (turn of chatPreview.turns; track $index) {
+                  <planet-markdown class="conversation-query" [content]="turn.query" profile="chat"></planet-markdown>
+                  <planet-markdown class="conversation-response" [content]="turn.response" profile="chat"></planet-markdown>
+                }
+              } @else if (chatPreview === null) {
+                <p class="chat-share-note" i18n>This chat isn't shared with you, or it may have been unshared.</p>
               }
-            } @else if (chatPreview === null) {
-              <p class="chat-share-note" i18n>This chat isn't shared with you, or it may have been unshared.</p>
+            </div>
+            @if (item.doc.createdOn === planetCode && chatPreview) {
+              <div class="chat-share-open">
+                <mat-icon class="small-icon">lock</mat-icon>
+                <span i18n>Read-only</span>
+                @if (chatPreview.live) {
+                  <span class="chat-share-kind live" i18n>Up to date</span>
+                } @else {
+                  <span class="chat-share-kind" i18n>Snapshot</span>
+                }
+                @if (moreChatMessages > 0) {
+                  <span i18n>· {{ moreChatMessages }} more chat messages</span>
+                }
+                <span class="toolbar-fill"></span>
+                <a mat-stroked-button [routerLink]="[ '/chat/shared', item.doc.news.shareId ]" [state]="chatReturnState" i18n>Open chat</a>
+              </div>
             }
           </div>
-          @if (item.doc.createdOn === planetCode && chatPreview) {
-            <div class="chat-share-open">
-              <mat-icon class="small-icon">lock</mat-icon>
-              <span i18n>Read-only</span>
-              @if (chatPreview.live) {
-                <span class="chat-share-kind live" i18n>Up to date</span>
-              } @else {
-                <span class="chat-share-kind" i18n>Snapshot</span>
-              }
-              @if (moreChatMessages > 0) {
-                <span i18n>· {{ moreChatMessages }} more chat messages</span>
-              }
-              <span class="toolbar-fill"></span>
-              <a mat-stroked-button [routerLink]="[ '/chat/shared', item.doc.news.shareId ]" [state]="chatReturnState" i18n>Open chat</a>
-            </div>
-          }
-        </div>
+        }
       }
     </div>
     @let replyCount = replyObject[item.doc._id]?.length;
@@ -142,83 +146,85 @@
       </div>
     }
   </mat-card-content>
-  <mat-card-actions class="flex-vertical-center">
-    @if (item.avatarAttachment) {
-      <planet-avatar class="cursor-pointer profile-outline" [username]="item.doc.user.name" [planetCode]="item.doc.user.planetCode"
-        [attachment]="item.avatarAttachment" (click)="openMemberDialog(item.doc.user, $event)"></planet-avatar>
-    } @else {
-      <img class="cursor-pointer profile-outline" src="assets/image.png" alt="" (click)="openMemberDialog(item.doc.user, $event)">
-    }
-    <button mat-button type="button" class="cursor-pointer user-name-truncate margin-lr-8" (click)="openMemberDialog(item.doc.user, $event)">
-      <span class="user-name-truncate-text ellipsis">
-        {{(item.doc.user | fullName) || item.doc.user.name}}
-      </span>
-    </button>
-    <span class="toolbar-fill"></span>
-    @if (!readOnly && (editable || item.public === true)) {
-      <button mat-button type="button" (click)="addReply(item.doc)" i18n>Reply</button>
-      <button class="km-react-voice" mat-icon-button type="button" matTooltip="Reactions" i18n-matTooltip aria-label="Reactions" i18n-aria-label [matMenuTriggerFor]="reactionMenu">
-        <mat-icon>mood</mat-icon>
+  @if (!item.doc.deletedDate) {
+    <mat-card-actions class="flex-vertical-center">
+      @if (item.avatarAttachment) {
+        <planet-avatar class="cursor-pointer profile-outline" [username]="item.doc.user.name" [planetCode]="item.doc.user.planetCode"
+          [attachment]="item.avatarAttachment" (click)="openMemberDialog(item.doc.user, $event)"></planet-avatar>
+      } @else {
+        <img class="cursor-pointer profile-outline" src="assets/image.png" alt="" (click)="openMemberDialog(item.doc.user, $event)">
+      }
+      <button mat-button type="button" class="cursor-pointer user-name-truncate margin-lr-8" (click)="openMemberDialog(item.doc.user, $event)">
+        <span class="user-name-truncate-text ellipsis">
+          {{(item.doc.user | fullName) || item.doc.user.name}}
+        </span>
       </button>
-    }
-    @if (isMobile()) {
-      @if (!readOnly) {
-        <button class="menu km-voice-menu" mat-icon-button [matMenuTriggerFor]="actionsMenu" aria-label="More actions" i18n-aria-label>
-          <mat-icon>more_vert</mat-icon>
+      <span class="toolbar-fill"></span>
+      @if (!readOnly && (editable || item.public === true)) {
+        <button mat-button type="button" (click)="addReply(item.doc)" i18n>Reply</button>
+        <button class="km-react-voice" mat-icon-button type="button" matTooltip="Reactions" i18n-matTooltip aria-label="Reactions" i18n-aria-label [matMenuTriggerFor]="reactionMenu">
+          <mat-icon>mood</mat-icon>
         </button>
-        <mat-menu #actionsMenu="matMenu">
-          <button class="km-copy-voice" mat-menu-item type="button" (click)="copyLink(item.doc)">
-            <mat-icon>link</mat-icon>
-            <span i18n>Copy Voice Link</span>
+      }
+      @if (isMobile()) {
+        @if (!readOnly) {
+          <button class="menu km-voice-menu" mat-icon-button [matMenuTriggerFor]="actionsMenu" aria-label="More actions" i18n-aria-label>
+            <mat-icon>more_vert</mat-icon>
           </button>
-          @if (canModifyNews) {
-            <button class="km-edit-voice" mat-menu-item type="button" (click)="editNews(item.doc)">
-              <mat-icon>edit</mat-icon>
-              <span i18n>Edit Voice</span>
+          <mat-menu #actionsMenu="matMenu">
+            <button class="km-copy-voice" mat-menu-item type="button" (click)="copyLink(item.doc)">
+              <mat-icon>link</mat-icon>
+              <span i18n>Copy Voice Link</span>
             </button>
-            <button class="km-delete-voice" mat-menu-item type="button" (click)="openDeleteDialog(item.doc)">
-              <mat-icon>delete</mat-icon>
-              <span i18n>Delete Voice</span>
-            </button>
-            @if (canEditLabels && labels.listed.length > 0) {
-              <button mat-menu-item type="button" [matMenuTriggerFor]="labelMenu">
-                <mat-icon>label</mat-icon>
-                <span i18n>Add Label</span>
+            @if (canModifyNews) {
+              <button class="km-edit-voice" mat-menu-item type="button" (click)="editNews(item.doc)">
+                <mat-icon>edit</mat-icon>
+                <span i18n>Edit Voice</span>
               </button>
-            }
-            @if (showShare) {
-              <button mat-menu-item type="button" (click)="shareStory(item.doc)">
-                <mat-icon>share</mat-icon>
-                <span i18n>Share with {
+              <button class="km-delete-voice" mat-menu-item type="button" (click)="openDeleteDialog(item.doc)">
+                <mat-icon>delete</mat-icon>
+                <span i18n>Delete Voice</span>
+              </button>
+              @if (canEditLabels && labels.listed.length > 0) {
+                <button mat-menu-item type="button" [matMenuTriggerFor]="labelMenu">
+                  <mat-icon>label</mat-icon>
+                  <span i18n>Add Label</span>
+                </button>
+              }
+              @if (showShare) {
+                <button mat-menu-item type="button" (click)="shareStory(item.doc)">
+                  <mat-icon>share</mat-icon>
+                  <span i18n>Share with {
       shareTarget, select, community {Community} nation {Nation} center {Earth}
     }</span>
-              </button>
+                </button>
+              }
             }
-          }
-        </mat-menu>
-      }
-    } @else {
-      @if (!readOnly) {
-        <button class="km-copy-voice" mat-icon-button type="button" matTooltip="Copy Voice Link" i18n-matTooltip aria-label="Copy Voice Link" i18n-aria-label (click)="copyLink(item.doc)">
-          <mat-icon>link</mat-icon>
-        </button>
-      }
-      @if (canModifyNews) {
+          </mat-menu>
+        }
+      } @else {
         @if (!readOnly) {
-          <button class="km-edit-voice" mat-icon-button type="button" matTooltip="Edit Voice" i18n-matTooltip (click)="editNews(item.doc)"><mat-icon>edit</mat-icon></button>
-          <button class="km-delete-voice" mat-icon-button type="button" matTooltip="Delete Voice" i18n-matTooltip (click)="openDeleteDialog(item.doc)"><mat-icon>delete</mat-icon></button>
+          <button class="km-copy-voice" mat-icon-button type="button" matTooltip="Copy Voice Link" i18n-matTooltip aria-label="Copy Voice Link" i18n-aria-label (click)="copyLink(item.doc)">
+            <mat-icon>link</mat-icon>
+          </button>
         }
-        @if (!readOnly && canEditLabels && labels.listed.length > 0) {
-          <button mat-button i18n [matMenuTriggerFor]="labelMenu">Add Label</button>
-        }
-        @if (showShare) {
-          <button mat-button (click)="shareStory(item.doc)" i18n>Share with {
+        @if (canModifyNews) {
+          @if (!readOnly) {
+            <button class="km-edit-voice" mat-icon-button type="button" matTooltip="Edit Voice" i18n-matTooltip (click)="editNews(item.doc)"><mat-icon>edit</mat-icon></button>
+            <button class="km-delete-voice" mat-icon-button type="button" matTooltip="Delete Voice" i18n-matTooltip (click)="openDeleteDialog(item.doc)"><mat-icon>delete</mat-icon></button>
+          }
+          @if (!readOnly && canEditLabels && labels.listed.length > 0) {
+            <button mat-button i18n [matMenuTriggerFor]="labelMenu">Add Label</button>
+          }
+          @if (showShare) {
+            <button mat-button (click)="shareStory(item.doc)" i18n>Share with {
       shareTarget, select, community {Community} nation {Nation} center {Earth}
     }</button>
+          }
         }
       }
-    }
-  </mat-card-actions>
+    </mat-card-actions>
+  }
 </mat-card>
 
 <mat-menu #labelMenu="matMenu">

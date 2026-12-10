@@ -27,7 +27,7 @@ describe('SyncDirective loading', () => {
     dialogsLoadingService = { start: vi.fn(), stop: vi.fn() };
     directive = new SyncDirective(
       couchService,
-      new UserService(couchService, {} as any),
+      new UserService(couchService, {} as any, {} as any),
       syncService,
       planetMessageService,
       { addAdminLog: vi.fn().mockReturnValue(of({})) } as any,

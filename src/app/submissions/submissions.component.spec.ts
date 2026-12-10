@@ -1,10 +1,10 @@
 import { vi } from 'vitest';
-import { BehaviorSubject, Subject } from 'rxjs';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { convertToParamMap } from '@angular/router';
 
 import { findDocuments } from '@shared/database/mango-queries';
 
-import { SubmissionsComponent } from './submissions.component';
+import { SubmissionsComponent, surveyResultFields } from './submissions.component';
 
 describe('SubmissionsComponent', () => {
   const createComponent = () => new SubmissionsComponent(
@@ -16,8 +16,32 @@ describe('SubmissionsComponent', () => {
     { configuration: {} } as any,
     { start: vi.fn() } as any,
     {} as any,
+    {} as any,
+    {} as any,
+    {} as any,
+    {} as any,
     {} as any
   );
+
+  it('loads a survey sent by the parent planet from the copy its responses carry', () => {
+    const sentSurvey = { _id: 'nation-survey', name: 'Nation survey', questions: [ { body: 'Q1', type: 'input' } ] };
+    const couchService = {
+      get: vi.fn().mockReturnValue(throwError(() => ({ status: 404 }))),
+      post: vi.fn().mockReturnValue(of({ docs: [ { parent: sentSurvey } ] }))
+    };
+    const component = new SubmissionsComponent(
+      {} as any, { snapshot: { paramMap: convertToParamMap({ surveyId: 'nation-survey' }) } } as any, {} as any, {} as any,
+      {} as any, { configuration: {} } as any, { start: vi.fn() } as any, couchService as any, {} as any, {} as any, {} as any,
+      {} as any, {} as any
+    );
+
+    (component as any).loadSurvey();
+
+    expect(couchService.post).toHaveBeenCalledWith(
+      'submissions/_find', findDocuments({ 'parent._id': 'nation-survey' }, [ 'parent' ], 0, 1)
+    );
+    expect(component.survey).toEqual(sentSurvey);
+  });
 
   it('keeps the search input synchronized with the table filter', () => {
     const component = createComponent();
@@ -74,6 +98,10 @@ describe('SubmissionsComponent', () => {
     { configuration: {} } as any,
     { start: vi.fn() } as any,
     { get: () => new Subject(), findAll: () => new Subject() } as any,
+    {} as any,
+    {} as any,
+    {} as any,
+    {} as any,
     {} as any
   );
 
@@ -91,6 +119,34 @@ describe('SubmissionsComponent', () => {
     component.resetFilter();
     expect(component.submissions.filteredData.map((s: any) => s._id)).toEqual([ 'early', 'late' ]);
     expect(component.activeFilters).toEqual([]);
+  });
+
+  it('hands a response the results in their filtered and sorted order for next and previous', () => {
+    const component = createResultsComponent();
+    const router = (component as any).router;
+    component.ngOnInit();
+    const response = (id: string, day: number) =>
+      ({ _id: id, type: 'survey', status: 'complete', parent: { name: 'Survey' }, lastUpdateTime: new Date(2026, 10, day).getTime() });
+    component.submissions.data = [ response('late', 20), response('early', 1), response('middle', 15) ];
+    component.setSurveyFilter({ from: new Date(2026, 10, 10) });
+    component.submissions.sort =
+      { active: 'lastUpdateTime', direction: 'asc', sortChange: new Subject(), initialized: new Subject() } as any;
+    router.navigate.mockClear();
+
+    component.submissionAction(component.submissions.filteredData[0]);
+
+    expect(router.navigate).toHaveBeenCalledWith(
+      [ './exam', expect.objectContaining({ submissionId: 'late', mode: 'view' }) ],
+      expect.objectContaining({ state: { responseIds: [ 'middle', 'late' ] } })
+    );
+  });
+
+  it('loads the owner view with every copy and only the fields the results page reads', () => {
+    const component = createResultsComponent();
+    component.ngOnInit();
+
+    expect((component as any).submissionsService.updateSubmissions)
+      .toHaveBeenCalledWith({ surveyId: 'survey-1', type: 'survey', fields: surveyResultFields });
   });
 
   it('follows the results filter in the url and writes changes back in place', () => {
@@ -133,6 +189,10 @@ describe('SubmissionsComponent', () => {
       { configuration: {} } as any,
       { start: vi.fn(), stop: vi.fn() } as any,
       { get: () => new Subject(), findAll } as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
       {} as any
     );
     component.ngOnInit();
@@ -143,7 +203,7 @@ describe('SubmissionsComponent', () => {
     courses$.next([]);
 
     expect(updateSubmissions).toHaveBeenCalledWith(
-      { query: findDocuments({ 'parent._id': 'copy-1', type: 'survey', status: 'complete' }) }
+      { query: findDocuments({ 'parent._id': 'copy-1', type: 'survey', status: 'complete' }, surveyResultFields) }
     );
     expect(findAll).not.toHaveBeenCalled();
     expect(component.displayedColumns).not.toContain('team');

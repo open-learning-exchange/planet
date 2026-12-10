@@ -41,7 +41,7 @@
     @if (isLoading && !useDialogLoading) {
       <planet-loading-spinner text="Loading surveys..." i18n-text></planet-loading-spinner>
     }
-    <mat-table #table class="min-width-table card-mode" [dataSource]="surveys" matSort matSortActive="createdDate" matSortDirection="desc" [matSortDisableClear]="true" [class.hidden]="isLoading && !useDialogLoading">
+    <mat-table #table class="min-width-table card-mode" [dataSource]="surveys" matSort matSortActive="updatedDate" matSortDirection="desc" [matSortDisableClear]="true" [class.hidden]="isLoading && !useDialogLoading">
       <ng-container matColumnDef="select">
         <mat-header-cell *matHeaderCellDef class="card-select">
           <mat-checkbox (change)="$event ? pageSelection.masterToggle() : null"
@@ -73,11 +73,11 @@
           <span class="cursor-pointer course-title" [routerLink]="['/courses/view', element.course._id]">{{element.courseTitle}}</span>
         }</mat-cell>
       </ng-container>
-      <ng-container matColumnDef="createdDate">
-        <mat-header-cell *matHeaderCellDef mat-sort-header="createdDate" i18n>Created/Updated on</mat-header-cell>
+      <ng-container matColumnDef="updatedDate">
+        <mat-header-cell *matHeaderCellDef mat-sort-header="updatedDate" i18n>Created/Updated on</mat-header-cell>
         <mat-cell *matCellDef="let element">
           <span class="card-label" i18n>Created/Updated on</span>
-          {{element.createdDate | date: 'mediumDate'}}
+          {{element.updatedDate | date: 'mediumDate'}}
         </mat-cell>
       </ng-container>
       <ng-container matColumnDef="action">
@@ -139,14 +139,14 @@
                 </button>
               </div>
             }
-            @if (!teamId) {
-              <div [matTooltip]="getActionTooltip(element, 'submissions')">
-                <button mat-raised-button color="primary" (click)="viewSurveySubmissions(element)" [disabled]="!element.questions?.length || !element.taken">
-                  <mat-icon>insert_drive_file</mat-icon>
-                  <label i18n> Submissions</label>
-                </button>
-              </div>
-            }
+          }
+          @if (!teamId && currentFilter.viewMode !== 'adopt') {
+            <div [matTooltip]="getActionTooltip(element, 'submissions')">
+              <button mat-raised-button color="primary" (click)="viewSurveySubmissions(element)" [disabled]="!element.taken">
+                <mat-icon>insert_drive_file</mat-icon>
+                <label i18n> Submissions</label>
+              </button>
+            </div>
           }
           @if (routeTeamId && currentFilter.viewMode === 'adopt') {
             <div [matTooltip]="getActionTooltip(element, 'adopt')">
@@ -154,18 +154,6 @@
                 <mat-icon>get_app</mat-icon>
                 <label i18n> Adopt</label>
               </button>
-            </div>
-          }
-          @if (currentFilter.viewMode !== 'adopt') {
-            <div [matTooltip]="getActionTooltip(element, 'export')">
-              <button mat-raised-button color="primary" [disabled]="!element.taken" [matMenuTriggerFor]="exportMenu">
-                <mat-icon>move_to_inbox</mat-icon>
-                <label i18n> Export</label>
-              </button>
-              <mat-menu #exportMenu="matMenu">
-                <button mat-menu-item (click)="exportCSV(element)" i18n>Excel (CSV)</button>
-                <button mat-menu-item (click)="exportPdf(element)" i18n>Print (PDF)</button>
-              </mat-menu>
             </div>
           }
           </div>
