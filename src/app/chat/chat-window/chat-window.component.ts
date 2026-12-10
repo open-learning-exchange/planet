@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy, ViewChild, ElementRef, ChangeDetectorRef, Input, AfterViewInit } from '@angular/core';
 import { NonNullableFormBuilder, FormGroup, FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Subject, Subscription } from 'rxjs';
-import { filter, takeUntil } from 'rxjs/operators';
+import { filter, map, takeUntil } from 'rxjs/operators';
 import { NgClass } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatFormField, MatLabel, MatSuffix } from '@angular/material/form-field';
@@ -12,8 +12,8 @@ import { MatIcon } from '@angular/material/icon';
 
 import { AiChatService } from '@shared/ai/ai-chat.service';
 import { trackByIdVal } from '@shared/tables/table.helpers';
-import { UserService } from '@shared/auth/user.service';
 import { StateService } from '@shared/state.service';
+import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.component';
 import { SubmitDirective } from '@shared/dialogs/submit.directive';
 
@@ -50,6 +50,7 @@ export class ChatWindowComponent implements OnInit, OnDestroy, AfterViewInit {
   @ViewChild('submitButton', { read: ElementRef }) submitButton: ElementRef<HTMLButtonElement>;
   private onDestroy$ = new Subject<void>();
   private streamSubscription?: Subscription;
+  private fetchSubscription?: Subscription;
   spinnerOn = true;
   isSubmitting = false;
   streaming: boolean;
@@ -57,12 +58,9 @@ export class ChatWindowComponent implements OnInit, OnDestroy, AfterViewInit {
   clearChat = true;
   provider: AIProvider;
   fallbackConversation: any[] = [];
-  selectedConversationId: any;
+  selectedConversationId: string | null = null;
   promptForm: PromptFormGroup;
   data: ConversationForm = {
-    _id: '',
-    _rev: '',
-    user: this.userService.get().name,
     content: '',
     context: '',
   };
@@ -73,8 +71,8 @@ export class ChatWindowComponent implements OnInit, OnDestroy, AfterViewInit {
     private changeDetectorRef: ChangeDetectorRef,
     private chatService: AiChatService,
     private fb: NonNullableFormBuilder,
-    private stateService: StateService,
-    private userService: UserService
+    private planetMessageService: PlanetMessageService,
+    private stateService: StateService
   ) {}
 
   ngOnInit() {
@@ -123,12 +121,13 @@ export class ChatWindowComponent implements OnInit, OnDestroy, AfterViewInit {
           }
           return true;
         }),
-        filter((conversation: any) => conversation?._id !== this.selectedConversationId?._id)
+        map(({ _id }) => _id),
+        filter((id) => id !== this.selectedConversationId)
       )
-      .subscribe((conversationId) => {
+      .subscribe((id) => {
         this.stopStreaming();
-        this.selectedConversationId = conversationId;
-        this.fetchConversation(this.selectedConversationId?._id);
+        this.selectedConversationId = id;
+        this.fetchConversation(id);
         if (!this.isEditing) {
           this.focusInput();
         }
@@ -152,6 +151,7 @@ export class ChatWindowComponent implements OnInit, OnDestroy, AfterViewInit {
 
   resetConversation() {
     this.stopStreaming();
+    this.fetchSubscription?.unsubscribe();
     this.conversations = [];
     this.selectedConversationId = null;
   }
@@ -162,18 +162,16 @@ export class ChatWindowComponent implements OnInit, OnDestroy, AfterViewInit {
     });
   }
 
-  fetchConversation(id) {
-    if (id) {
-      try {
-        this.chatService.getConversation(id).subscribe(
-          (conversation) => {
-            this.conversations = conversation.conversations;
-          }
-        );
-      } catch (error) {
-        console.error('Error fetching conversation: ', error);
+  fetchConversation(id: string) {
+    this.fetchSubscription?.unsubscribe();
+    this.fetchSubscription = this.chatService.getConversation(id).pipe(takeUntil(this.onDestroy$)).subscribe({
+      next: (conversation) => this.conversations = conversation.conversations,
+      error: () => {
+        this.conversations = [];
+        this.selectedConversationId = null;
+        this.planetMessageService.showAlert($localize`This conversation could not be loaded.`);
       }
-    }
+    });
   }
 
   scrollTo(position: 'top' | 'bottom'): void {
@@ -186,14 +184,9 @@ export class ChatWindowComponent implements OnInit, OnDestroy, AfterViewInit {
 
   setSelectedConversation(): void {
     if (this.selectedConversationId) {
-      this.data = {
-        ...this.data,
-        _id: this.selectedConversationId._id,
-        _rev: this.selectedConversationId._rev,
-      };
+      this.data = { ...this.data, _id: this.selectedConversationId };
     } else {
       delete this.data._id;
-      delete this.data._rev;
     }
   }
 
@@ -209,8 +202,8 @@ export class ChatWindowComponent implements OnInit, OnDestroy, AfterViewInit {
     this.streamSubscription = this.chatService.streamPrompt(this.data).subscribe({
       next: (message) => {
         if (message.type === 'final') {
-          this.selectedConversationId = { _id: message.couchDBResponse.id, _rev: message.couchDBResponse.rev };
-          this.postSubmit();
+          this.selectedConversationId = message.couchDBResponse.id;
+          this.postSubmit(content);
         } else {
           this.spinnerOn = false;
           turn.response += message.response;
@@ -222,16 +215,23 @@ export class ChatWindowComponent implements OnInit, OnDestroy, AfterViewInit {
         turn.error = true;
         this.spinnerOn = true;
         this.isSubmitting = false;
-        this.promptForm.controls.prompt.setValue('');
+        this.clearPrompt(content);
       }
     });
   }
 
-  postSubmit() {
+  postSubmit(content: string) {
     this.spinnerOn = true;
     this.isSubmitting = false;
-    this.promptForm.controls.prompt.setValue('');
-    this.chatService.sendNewChatAddedSignal();
+    this.clearPrompt(content);
+    this.chatService.sendConversationSaved(this.selectedConversationId);
+  }
+
+  // A draft typed while the reply streamed stays in the box
+  clearPrompt(sent: string) {
+    if (this.promptForm.controls.prompt.value === sent) {
+      this.promptForm.controls.prompt.setValue('');
+    }
   }
 
   onEnter(event: KeyboardEvent) {
@@ -239,7 +239,6 @@ export class ChatWindowComponent implements OnInit, OnDestroy, AfterViewInit {
       return;
     }
     event.preventDefault();
-    // Not onSubmit(): the spinner opens only on a click, and a disabled button ignores the click.
     this.submitButton.nativeElement.click();
   }
 
@@ -273,18 +272,15 @@ export class ChatWindowComponent implements OnInit, OnDestroy, AfterViewInit {
       this.chatService.getPrompt(this.data, true).subscribe(
         (completion: any) => {
           this.conversations.push({ id: Date.now().toString(), query: content, response: completion?.chat });
-          this.selectedConversationId = {
-            _id: completion.couchDBResponse?.id,
-            _rev: completion.couchDBResponse?.rev
-          };
-          this.postSubmit();
+          this.selectedConversationId = completion.couchDBResponse.id;
+          this.postSubmit(content);
         },
         (error: HttpErrorResponse) => {
           const message = error.error?.message || error.message;
           this.conversations.push({ id: Date.now().toString(), query: content, response: 'Error: ' + message, error: true });
           this.spinnerOn = true;
           this.isSubmitting = false;
-          this.promptForm.controls.prompt.setValue('');
+          this.clearPrompt(content);
         }
       );
     }
