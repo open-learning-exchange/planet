@@ -14,7 +14,7 @@ import { MaterialModule } from '@shared/material.module';
 import { CouchService } from '@shared/database/couchdb.service';
 import { UserService } from '@shared/auth/user.service';
 import { StateService } from '@shared/state.service';
-import { PouchAuthService } from '@shared/database/pouch-auth.service';
+import { AuthService } from '@shared/auth/auth.service';
 import { DEFAULT_DEVICE_BREAKPOINTS, SHORT_VIEWPORT_QUERY } from '@shared/ui/device-info.service';
 
 import { HomeComponent } from './home.component';
@@ -219,7 +219,7 @@ describe('Home', () => {
     const userService = TestBed.inject(UserService);
     vi.spyOn(userService, 'get').mockImplementation(() => currentUser);
     vi.spyOn(userService, 'endSessionLog').mockReturnValue(of({}));
-    vi.spyOn(TestBed.inject(PouchAuthService), 'logout').mockReturnValue(of([]));
+    vi.spyOn(TestBed.inject(AuthService), 'logout').mockReturnValue(of([]));
     const unset = vi.spyOn(userService, 'unset').mockImplementation(() => currentUser = { name: '' });
     const deleteSession = vi.spyOn(TestBed.inject(CouchService), 'delete').mockReturnValue(parentDelete);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);

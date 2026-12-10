@@ -5,8 +5,7 @@
     "types": [ "@angular/localize", "node" ]
   },
   "files": [
-    "main.ts",
-    "polyfills.ts"
+    "main.ts"
   ],
   "include": [
     "src/**/*.d.ts",
