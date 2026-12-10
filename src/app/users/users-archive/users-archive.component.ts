@@ -53,7 +53,7 @@ export class UsersArchiveComponent implements OnInit {
 
   ngOnInit() {
     this.createForm();
-    this.couchService.get(this.dbName + '/org.couchdb.user:' + this.userService.get().name)
+    this.userService.findUserDoc(this.userService.get().name)
       .subscribe((data) => {
         this.user = data;
       });
@@ -73,8 +73,9 @@ export class UsersArchiveComponent implements OnInit {
 
   archiveUser() {
     const { description } = this.archiveForm.value;
-    this.user = { ...this.user, isArchived: true, archiveReason: description };
-    this.userService.updateUser(this.user).subscribe(
+    // Without the password fields CouchDB refuses every login and ends open sessions; an admin's password reset reactivates
+    const { derived_key, iterations, password_scheme, salt, ...user } = this.user;
+    this.couchService.put(`${this.dbName}/${user._id}`, { ...user, isArchived: true, archiveReason: description }).subscribe(
       () => {
         this.userService.setUserLogout();
         this.spinnerOn = false;

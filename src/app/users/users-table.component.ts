@@ -11,7 +11,7 @@ import {
 import { SelectionModel } from '@angular/cdk/collections';
 import { Router, ActivatedRoute } from '@angular/router';
 import { Subject, Observable, defer } from 'rxjs';
-import { takeUntil, finalize } from 'rxjs/operators';
+import { takeUntil, finalize, switchMap, tap } from 'rxjs/operators';
 import { NgClass, DatePipe } from '@angular/common';
 import { MatCheckbox } from '@angular/material/checkbox';
 import { MatChipSet, MatChip, MatChipRemove } from '@angular/material/chips';
@@ -280,18 +280,36 @@ export class UsersTableComponent implements OnInit, OnDestroy, AfterViewInit, On
   }
 
   removeRole(user: any, roleIndex: number) {
-    this.usersService.setRolesForUsers([ user ], [ ...user.roles.slice(0, roleIndex), ...user.roles.slice(roleIndex + 1) ])
-      .subscribe(() => {}, () => this.planetMessageService.showAlert($localize`There was an error removing the member\'s role`));
+    this.usersService.setRolesForUsers([ user ], [ ...user.roles.slice(0, roleIndex), ...user.roles.slice(roleIndex + 1) ]).subscribe(
+      () => this.planetMessageService.showUndo($localize`Role removed from ${user.name}`).pipe(
+        switchMap(() => this.usersService.restoreRoles(user))
+      ).subscribe({ error: () => this.planetMessageService.showAlert($localize`Couldn't restore ${user.name}'s roles`) }),
+      () => this.planetMessageService.showAlert($localize`There was an error removing the member\'s role`)
+    );
   }
 
   toggleStatus(event, user, type: 'admin' | 'manager', isDemotion: boolean) {
     event.stopPropagation();
-    const request: Observable<any> = type === 'manager' ? this.usersService.toggleManagerStatus(user) :
-      isDemotion ? this.usersService.demoteFromAdmin(user) : this.usersService.promoteToAdmin(user);
-    request.pipe(finalize(() => this.usersService.requestUsers(true))).subscribe(
-      () => this.planetMessageService.showMessage($localize`${user.name} ${isDemotion ? 'demoted from' : 'promoted to'} ${type}`),
-      () => this.planetMessageService.showAlert($localize`There was an error ${isDemotion ? 'demoting' : 'promoting'} user`)
-    );
+    const request = () => (type === 'manager' ? this.usersService.toggleManagerStatus(user) :
+      isDemotion ? this.usersService.demoteFromAdmin(user) : this.usersService.promoteToAdmin(user)
+    ).pipe(tap({ error: () => {
+      // The prompt holds the old _rev, so a retry from it could only conflict again
+      this.promptDialog.close();
+      this.usersService.requestUsers(true);
+    } }));
+    this.openUserPrompt({
+      user,
+      changeType: isDemotion ? 'demote' : 'promote',
+      extraMessage: isDemotion ?
+        $localize`They get back the roles they had before.` :
+        $localize`Admins can change every member, all content and the settings of this planet.`,
+      request,
+      onSuccess: () => {
+        this.usersService.requestUsers(true);
+        this.planetMessageService.showMessage($localize`${user.name} ${isDemotion ? 'demoted from' : 'promoted to'} ${type}`);
+      },
+      errorMessage: $localize`There was an error ${isDemotion ? 'demoting' : 'promoting'} user`
+    });
   }
 
   setRoles(user, roles, event) {

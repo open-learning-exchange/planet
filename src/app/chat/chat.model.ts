@@ -1,7 +1,5 @@
 export interface ConversationForm {
-  _id: string;
-  _rev: string;
-  user: string;
+  _id?: string;
   content: string;
   aiProvider?: AIProvider;
   context: string;
@@ -21,6 +19,8 @@ export interface Conversation {
 }
 
 export type ConversationChange = { title: string } | { shared: true };
+
+export type SelectedConversation = Pick<Conversation, '_id' | 'title'>;
 
 export interface Message {
   id: string;

@@ -22,16 +22,15 @@ import { ValidatorService } from '../../validators/validator.service';
 describe('UserUpdateProfileComponent', () => {
   let component: UsersUpdateComponent;
   let fixture: ComponentFixture<UsersUpdateComponent>;
-  const couchServiceMock = {
-    get: vi.fn().mockReturnValue(of({
-      name: 'testuser',
-      roles: [],
-      _attachments: { img: { content_type: 'image/jpeg', digest: 'md5-current' } }
-    }))
-  };
+  const couchServiceMock = {};
   const userServiceMock = {
     minBirthDate: new Date(1900, 0, 1),
     get: vi.fn().mockReturnValue({ name: 'testuser' }),
+    findUserDoc: vi.fn().mockReturnValue(of({
+      name: 'testuser',
+      roles: [],
+      _attachments: { img: { content_type: 'image/jpeg', digest: 'md5-current' } }
+    })),
     updateUser: vi.fn().mockReturnValue(of({})),
     addImageForReplication: vi.fn().mockReturnValue(of({}))
   };
@@ -77,7 +76,7 @@ describe('UserUpdateProfileComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
-    expect(couchServiceMock.get).toHaveBeenCalledWith('_users/org.couchdb.user:testuser');
+    expect(userServiceMock.findUserDoc).toHaveBeenCalledWith('testuser');
     expect(component.currentProfileImg).toMatch(/\/_users\/org\.couchdb\.user%3Atestuser\/img\?v=md5-current$/);
   });
 
@@ -90,6 +89,14 @@ describe('UserUpdateProfileComponent', () => {
     expect(dialogsLoadingServiceMock.stop).toHaveBeenCalled();
     expect(planetMessageServiceMock.showAlert).toHaveBeenCalled();
     expect(goBack).not.toHaveBeenCalled();
+  });
+
+  it('leaves the form empty for a member who no longer exists', () => {
+    component.user = { name: '', roles: [] };
+    userServiceMock.findUserDoc.mockReturnValueOnce(of(undefined));
+
+    expect(() => component.ngOnInit()).not.toThrow();
+    expect(component.user).toEqual({ name: '', roles: [] });
   });
 
   it('always writes profile images under the stable img attachment key', () => {

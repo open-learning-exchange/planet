@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { BehaviorSubject, Subject } from 'rxjs';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { convertToParamMap } from '@angular/router';
 
 import { findDocuments } from '@shared/database/mango-queries';
@@ -16,8 +16,32 @@ describe('SubmissionsComponent', () => {
     { configuration: {} } as any,
     { start: vi.fn() } as any,
     {} as any,
+    {} as any,
+    {} as any,
+    {} as any,
+    {} as any,
     {} as any
   );
+
+  it('loads a survey sent by the parent planet from the copy its responses carry', () => {
+    const sentSurvey = { _id: 'nation-survey', name: 'Nation survey', questions: [ { body: 'Q1', type: 'input' } ] };
+    const couchService = {
+      get: vi.fn().mockReturnValue(throwError(() => ({ status: 404 }))),
+      post: vi.fn().mockReturnValue(of({ docs: [ { parent: sentSurvey } ] }))
+    };
+    const component = new SubmissionsComponent(
+      {} as any, { snapshot: { paramMap: convertToParamMap({ surveyId: 'nation-survey' }) } } as any, {} as any, {} as any,
+      {} as any, { configuration: {} } as any, { start: vi.fn() } as any, couchService as any, {} as any, {} as any, {} as any,
+      {} as any, {} as any
+    );
+
+    (component as any).loadSurvey();
+
+    expect(couchService.post).toHaveBeenCalledWith(
+      'submissions/_find', findDocuments({ 'parent._id': 'nation-survey' }, [ 'parent' ], 0, 1)
+    );
+    expect(component.survey).toEqual(sentSurvey);
+  });
 
   it('keeps the search input synchronized with the table filter', () => {
     const component = createComponent();
@@ -74,6 +98,10 @@ describe('SubmissionsComponent', () => {
     { configuration: {} } as any,
     { start: vi.fn() } as any,
     { get: () => new Subject(), findAll: () => new Subject() } as any,
+    {} as any,
+    {} as any,
+    {} as any,
+    {} as any,
     {} as any
   );
 
@@ -161,6 +189,10 @@ describe('SubmissionsComponent', () => {
       { configuration: {} } as any,
       { start: vi.fn(), stop: vi.fn() } as any,
       { get: () => new Subject(), findAll } as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
       {} as any
     );
     component.ngOnInit();
