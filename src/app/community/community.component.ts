@@ -1,4 +1,5 @@
 import { Component, OnInit, OnDestroy, ViewChild, ViewEncapsulation } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { NonNullableFormBuilder, FormControl, FormGroup } from '@angular/forms';
@@ -11,6 +12,7 @@ import {
   MatNavList, MatListSubheaderCssMatStyler, MatListItem, MatListItemIcon, MatListItemTitle, MatListItemMeta
 } from '@angular/material/list';
 import { MatTooltip } from '@angular/material/tooltip';
+import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 
 import { StateService } from '@shared/state.service';
 import { DialogsFormService } from '@shared/dialogs/dialogs-form.service';
@@ -74,6 +76,10 @@ interface CommunityDescriptionForm {
     MatListItemIcon,
     MatListItemTitle,
     MatListItemMeta,
+    MatMenu,
+    MatMenuItem,
+    MatMenuTrigger,
+    NgTemplateOutlet,
     CommunityListComponent,
     TeamsViewFinancesComponent,
     TeamsReportsComponent,
@@ -96,7 +102,6 @@ export class CommunityComponent implements OnInit, OnDestroy {
   communityDataLoading = false;
   councillors: any[] = [];
   reports: any[] = [];
-  deleteMode = false;
   onDestroy$ = new Subject<void>();
   communityDataRequest$ = new Subject<boolean>();
   newsRequestSubscription?: Subscription;
@@ -105,6 +110,7 @@ export class CommunityComponent implements OnInit, OnDestroy {
   shareTarget: string;
   servicesDescriptionLabel: 'Add' | 'Edit';
   readonly deviceType = this.deviceInfoService.deviceType;
+  readonly isMobile = this.deviceInfoService.isMobile;
   deviceTypes = DeviceType;
   newsLoading = true;
   teamLoading = true;
@@ -432,13 +438,20 @@ export class CommunityComponent implements OnInit, OnDestroy {
     }));
   }
 
+  private sortLinks(links: any[]): any[] {
+    return [ ...links ].sort((a, b) => {
+      const orderA = typeof a.order === 'number' ? a.order : Number.MAX_SAFE_INTEGER;
+      const orderB = typeof b.order === 'number' ? b.order : Number.MAX_SAFE_INTEGER;
+      return orderA !== orderB ? orderA - orderB : (a.createdDate || 0) - (b.createdDate || 0);
+    });
+  }
+
   setLinksAndFinances({ links, finances, reports }) {
-    this.links = (links || []).map(link => ({
+    this.links = this.sortLinks((links || []).map(link => ({
       ...link,
       // for backward compatibility, some old links might have 'web' as icon instead of 'website'
       icon: link.icon === 'web' ? 'website' : link.icon
-    }));
-    this.deleteMode = this.deleteMode && this.links.length !== 0;
+    })));
     this.finances = finances;
     this.reports = reports;
     this.communityDataLoading = false;
@@ -481,7 +494,7 @@ export class CommunityComponent implements OnInit, OnDestroy {
     );
   }
 
-  openAddLinkDialog() {
+  openLinkDialog(link?: any) {
     if (this.isRemoteExchange) {
       return;
     }
@@ -490,9 +503,37 @@ export class CommunityComponent implements OnInit, OnDestroy {
       panelClass: 'fit-screen-dialog',
       maxHeight: '90vh',
       data: {
+        link,
+        teamId: this.teamId,
         getLinks: () => this.getLinks().pipe(tap(res => this.setLinksAndFinances(res))),
-        excludeIds: this.links.map(link => link.linkId || link.route.replace('/teams/view/', '').replace('/enterprises/view/', ''))
+        excludeIds: this.links
+          .filter(item => !link || item._id !== link._id)
+          .map(item => item.linkId || item.route.replace('/teams/view/', '').replace('/enterprises/view/', ''))
       }
+    });
+  }
+
+  moveLink(section: any[], index: number, direction: -1 | 1) {
+    if (this.isRemoteExchange) {
+      return;
+    }
+    const reordered = [ ...section ];
+    [ reordered[index], reordered[index + direction] ] = [ reordered[index + direction], reordered[index] ];
+    const docs = reordered.flatMap((link, order) => link.order === order ? [] : [ { ...link, order } ]);
+    this.dialogsLoadingService.start();
+    this.couchService.bulkDocs('teams', docs).pipe(
+      finalize(() => this.dialogsLoadingService.stop())
+    ).subscribe({
+      next: ({ res }) => {
+        if (res.some(result => result.error)) {
+          this.planetMessageService.showAlert($localize`There was an error reordering links`);
+          this.dataChanged();
+          return;
+        }
+        const saved = docs.map(doc => ({ ...doc, _rev: res.find(result => result.id === doc._id).rev }));
+        this.links = this.sortLinks(this.links.map(link => saved.find(doc => doc._id === link._id) || link));
+      },
+      error: () => this.planetMessageService.showAlert($localize`There was an error reordering links`)
     });
   }
 
@@ -549,13 +590,6 @@ export class CommunityComponent implements OnInit, OnDestroy {
 
   toggleShowButton(data) {
     this.activeReplyId = data._id === 'root' ? null : data._id;
-  }
-
-  toggleDeleteMode() {
-    if (this.isRemoteExchange) {
-      return;
-    }
-    this.deleteMode = !this.deleteMode;
   }
 
   openChangeTitleDialog({ member: councillor }) {
