@@ -22,6 +22,7 @@ import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { DialogGuardService } from '@shared/dialogs/dialog-guard.service';
 import { UserService } from '@shared/auth/user.service';
+import { firstDayOfWeek } from '@shared/material.module';
 
 import { MeetupsAddDialogComponent } from '../../meetups/meetups-add-dialog.component';
 import { days, millisecondsToDay } from '../../meetups/meetups.constants';
@@ -141,7 +142,6 @@ export class PlanetCalendarComponent implements OnInit, OnChanges, AfterViewInit
     locale: this.document.documentElement.lang,
     events: this.events,
     customButtons: this.buttons,
-    firstDay: 6,
     dayMaxEventRows: 2,
     selectable: true,
     select: (arg) => this.addEvent(arg),
@@ -191,6 +191,7 @@ export class PlanetCalendarComponent implements OnInit, OnChanges, AfterViewInit
 
   ngOnInit() {
     this.calendarOptions.locale = this.localeId;
+    this.calendarOptions.firstDay = firstDayOfWeek(this.localeId);
     this.getMeetups();
     this.getTasks();
     this.setAddEventButton();
