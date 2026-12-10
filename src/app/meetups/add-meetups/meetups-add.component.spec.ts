@@ -206,6 +206,14 @@ describe('MeetupsAddComponent', () => {
     expect(endDate.value).toEqual(new Date(2026, 11, 6));
   });
 
+  it('moves a one-day event\'s untouched end date with its start, earlier too', () => {
+    const { startDate, endDate } = openNewEvent(new Date(2026, 11, 10), new Date(2026, 11, 10, 23, 59, 59, 999));
+
+    startDate.setValue(new Date(2026, 11, 3));
+
+    expect(endDate.value).toEqual(new Date(2026, 11, 3));
+  });
+
   it('leaves an end date the member changed', () => {
     const { startDate, endDate } = openNewEvent(new Date(2026, 11, 3), new Date(2026, 11, 3));
     endDate.setValue(new Date(2026, 11, 4));
