@@ -315,7 +315,6 @@ export class CoursesStepViewComponent implements OnInit, OnDestroy {
   }
 
   onResourceChipChange({ source, value }: MatChipListboxChange) {
-    // A second tap on the open chip deselects it
     if (!value) {
       source.value = this.resource;
       return;
