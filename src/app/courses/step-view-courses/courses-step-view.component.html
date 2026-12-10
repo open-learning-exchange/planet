@@ -113,7 +113,7 @@
     @if (stepDetail?.survey?.questions.length && isUserEnrolled) {
       <button mat-menu-item type="button" (click)="goToExam('survey')">
         <mat-icon>description</mat-icon>
-        <span i18n>Take Survey</span>
+        <span i18n>{surveyText, select, take {Take Survey} continue {Continue Survey} retake {Retake Survey}}</span>
       </button>
     }
     @if (canManage && stepDetail?.exam?.questions.length) {
