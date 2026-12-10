@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
-import { BehaviorSubject, of, ReplaySubject } from 'rxjs';
+import { BehaviorSubject, EMPTY, of, ReplaySubject } from 'rxjs';
 
 import { AiChatService } from '@shared/ai/ai-chat.service';
 import { AIProvider, ProviderName } from './chat.model';
@@ -26,6 +26,8 @@ describe('ChatComponent provider picking', () => {
           useValue: {
             toggleAIService$: toggled,
             currentChatAIProvider$: current,
+            selectedConversationId$: of(null),
+            newChatSelected$: EMPTY,
             listAIProviders: () => of([ { name: 'openai' }, { name: 'deepseek' } ]),
             toggleAIServiceSignal: (name: ProviderName) => toggled.next(name)
           }
