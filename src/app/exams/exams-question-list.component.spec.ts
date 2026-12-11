@@ -17,6 +17,13 @@ describe('ExamsQuestionListComponent', () => {
     )).toEqual([ 'Age', 'How many people live in your house?' ]);
   });
 
+  it('names a question by the block that asks it when a note or list follows', () => {
+    expect(labelsFor(
+      'What do you think about your future?\n\n> Think five years ahead',
+      '## Section 2\n\nWhich of these do you own?\n\n- Phone\n- Radio'
+    )).toEqual([ 'What do you think about your future?', 'Which of these do you own?' ]);
+  });
+
   it('shows markdown as its text and keeps literal symbols', () => {
     expect(labelsFor(
       'How many people live in your **household**?',

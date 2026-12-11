@@ -43,6 +43,7 @@ describe('survey aggregates', () => {
     expect(percent(1, 2)).toBe(50);
     expect(percent(1, 3)).toBe(33.3);
     expect(percent(1, 0)).toBe(0);
+    expect(percent(3, 2000)).toBe(0.2);
   });
 
   it('gives rating counts and a mean of the answers only', () => {
@@ -52,7 +53,7 @@ describe('survey aggregates', () => {
     const [ rated, skipped ] = aggregateSurvey(questions, submissions).questions;
 
     expect(rated).toMatchObject({
-      answered: 3, mean: 2.3, counts: [ { label: '1', count: 0 }, { label: '2', count: 2 }, { label: '3', count: 1 } ]
+      answered: 3, mean: 2.33, counts: [ { label: '1', count: 0 }, { label: '2', count: 2 }, { label: '3', count: 1 } ]
     });
     expect(skipped).toMatchObject({ answered: 0, mean: null });
   });

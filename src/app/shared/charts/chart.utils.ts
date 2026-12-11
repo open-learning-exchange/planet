@@ -2,7 +2,15 @@ import { styleVariables } from '@shared/utils';
 
 type ChartJsModule = typeof import('chart.js');
 export type RegisterableKey = 'ArcElement' | 'BarController' | 'BarElement' | 'CategoryScale' | 'DoughnutController'
-  | 'Legend' | 'LinearScale' | 'Title' | 'Tooltip' | 'LineController' | 'PointElement' | 'LineElement';
+  | 'Legend' | 'LinearScale' | 'SubTitle' | 'Title' | 'Tooltip' | 'LineController' | 'PointElement' | 'LineElement';
+
+export type PlanetChartType = 'bar' | 'doughnut' | 'line';
+
+export const registerablesByType: Record<PlanetChartType, RegisterableKey[]> = {
+  bar: [ 'BarController', 'BarElement', 'CategoryScale', 'LinearScale' ],
+  doughnut: [ 'DoughnutController', 'ArcElement' ],
+  line: [ 'LineController', 'LineElement', 'PointElement', 'CategoryScale', 'LinearScale' ]
+};
 
 let chartJsPromise: Promise<ChartJsModule> | null = null;
 const registeredKeys = new Set<RegisterableKey>();
@@ -70,3 +78,9 @@ export const renderNoDataPlaceholder = (
 export const chartColors = (count: number): string[] => Array.from(
   { length: count }, (_, index) => styleVariables.chartPalette[index % styleVariables.chartPalette.length]
 );
+
+export const wrapText = (text: string, fits: (line: string) => boolean): string[] =>
+  text.split(' ').reduce((lines, word) => {
+    const line = `${lines.at(-1)} ${word}`;
+    return lines.length && fits(line) ? [ ...lines.slice(0, -1), line ] : [ ...lines, word ];
+  }, [] as string[]);
