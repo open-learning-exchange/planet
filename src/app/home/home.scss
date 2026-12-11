@@ -232,17 +232,15 @@
 
 }
 
+// An auto-placed row under the page, not fixed, so it never covers what sits at the bottom of a view
 .banner {
   background-color: v.$primary;
   box-sizing: border-box;
   color: white;
   gap: 16px;
   padding: 10px;
+  position: relative;
   text-align: center;
-  position: fixed;
-  bottom: 0;
-  width: 100%;
-  z-index: 1000;
   display: flex;
   justify-content: space-evenly;
   align-items: center;

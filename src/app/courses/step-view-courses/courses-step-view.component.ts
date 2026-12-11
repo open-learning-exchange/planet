@@ -1,11 +1,11 @@
-import { Component, OnInit, OnDestroy, ViewChild } from '@angular/core';
+import { Component, ElementRef, Injector, OnInit, OnDestroy, ViewChild, afterNextRender, computed } from '@angular/core';
 import { Router, ActivatedRoute, ParamMap, RouterLink } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
 import { Subject, Subscription, combineLatest } from 'rxjs';
 import { map, switchMap, takeUntil } from 'rxjs/operators';
 import { MatToolbar, MatToolbarRow } from '@angular/material/toolbar';
-import { MatButton, MatIconButton, MatAnchor } from '@angular/material/button';
+import { MatButton, MatIconButton, MatAnchor, MatFabButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { MatButtonToggleGroup, MatButtonToggle } from '@angular/material/button-toggle';
@@ -42,6 +42,7 @@ import { ResourcesIconComponent } from '../../resources/resources-icon.component
     MatButton,
     MatIconButton,
     MatAnchor,
+    MatFabButton,
     MatMenuTrigger,
     MatMenu,
     MatMenuItem,
@@ -87,12 +88,19 @@ export class CoursesStepViewComponent implements OnInit, OnDestroy {
   countActivity = true;
   isGridView = !this.deviceInfoService.isMobile();
   showChat = false;
+  // Closing only hides the panel, so the chat keeps its conversation for the AI when reopened
+  chatOpened = false;
+  chatExpanded = false;
   stepTab = 0;
   hasAIProvider = false;
   isLoading = true;
   readonly isMobile = this.deviceInfoService.isMobile;
   readonly isTabletOrSmaller = this.deviceInfoService.isTabletOrSmaller;
+  readonly isShortViewport = this.deviceInfoService.isShortViewport;
+  readonly usesSheet = computed(() => this.isTabletOrSmaller() || this.isShortViewport());
   @ViewChild('previewTrigger') previewButton: MatMenuTrigger;
+  @ViewChild(ChatWindowComponent) chatWindow: ChatWindowComponent;
+  @ViewChild('assistantFab', { read: ElementRef }) assistantFab: ElementRef<HTMLElement>;
 
   constructor(
     private chatService: AiChatService,
@@ -105,13 +113,34 @@ export class CoursesStepViewComponent implements OnInit, OnDestroy {
     private userService: UserService,
     private deviceInfoService: DeviceInfoService,
     private challengesProgressService: ChallengesProgressService,
+    private injector: Injector,
   ) {}
+
+  get chatAvailable(): boolean {
+    return this.hasAIProvider && !!this.stepDetail?.description;
+  }
+
+  // Beside the panel the one-row band runs out of width, so it takes the two-row band with the actions menu
+  get assistantBeside(): boolean {
+    return this.chatAvailable && this.showChat && !this.usesSheet();
+  }
+
+  openAssistant() {
+    this.showChat = true;
+    this.chatOpened = true;
+    afterNextRender(() => this.chatWindow?.focusInput(), { injector: this.injector });
+  }
+
+  closeAssistant() {
+    this.showChat = false;
+    this.chatExpanded = false;
+    afterNextRender(() => this.assistantFab?.nativeElement.focus(), { injector: this.injector });
+  }
 
   get hasActionButtons(): boolean {
     const hasExam = !!this.stepDetail?.exam?.questions.length;
     const hasSurvey = !!this.stepDetail?.survey?.questions.length;
-    return (this.hasAIProvider && !!this.stepDetail?.description) ||
-      this.attempts > 0 ||
+    return this.attempts > 0 ||
       ((hasExam || hasSurvey) && this.isUserEnrolled) ||
       (this.canManage && (hasExam || hasSurvey)) ||
       (this.stepDetail?.resources?.length || 0) !== 0 ||
@@ -141,7 +170,9 @@ export class CoursesStepViewComponent implements OnInit, OnDestroy {
       this.parent = this.route.snapshot.data.parent;
       this.stepNum = +params.get('stepNum'); // Leading + forces string to number
       this.courseId = params.get('id');
-      this.attempts = 0;
+      this.isLoading = true;
+      this.conversations = [];
+      this.resetCourseStep();
       this.stepTab = 0;
       this.surveyText = 'take';
       this.coursesService.requestCourse({ courseId: this.courseId, parent: this.parent });
@@ -248,8 +279,6 @@ export class CoursesStepViewComponent implements OnInit, OnDestroy {
       return;
     }
     this.isLoading = true;
-    this.conversations = [];
-    this.resetCourseStep();
     this.countActivity = true;
     this.router.navigate([ '../' + targetStep ], { relativeTo: this.route });
     this.challengesProgressService.record('course_step').subscribe();
