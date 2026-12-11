@@ -2,8 +2,8 @@
   <button mat-icon-button type="button" (click)="backToCourseDetail()"><mat-icon>arrow_back</mat-icon></button>
   <span i18n>Course</span>
 </mat-toolbar>
-<div class="space-container" [class.assistant-open]="chatAvailable && showChat && !usesSheet()">
-  @if (isTabletOrSmaller()) {
+<div class="space-container" [class.assistant-open]="assistantBeside">
+  @if (isTabletOrSmaller() || assistantBeside) {
     <mat-toolbar class="step-band">
       <mat-toolbar-row class="primary-color font-size-1">
         <h3 class="margin-lr-3 ellipsis-title"><ng-container *ngTemplateOutlet="stepTitle"></ng-container></h3>
@@ -251,7 +251,7 @@
               <mat-icon>{{chatExpanded ? 'fullscreen_exit' : 'fullscreen'}}</mat-icon>
             </button>
           }
-          <button mat-icon-button type="button" (click)="showChat = false; chatExpanded = false" aria-label="Close" i18n-aria-label>
+          <button mat-icon-button type="button" (click)="closeAssistant()" aria-label="Close" i18n-aria-label>
             <mat-icon>close</mat-icon>
           </button>
         </div>
@@ -259,7 +259,7 @@
       </section>
     }
     @if (!showChat) {
-      <button mat-fab color="accent" type="button" class="assistant-fab" (click)="showChat = true; chatOpened = true" aria-label="Course Assistant" i18n-aria-label matTooltip="Course Assistant" i18n-matTooltip matTooltipPosition="left">
+      <button #assistantFab mat-fab color="accent" type="button" class="assistant-fab" (click)="openAssistant()" aria-label="Course Assistant" i18n-aria-label matTooltip="Course Assistant" i18n-matTooltip matTooltipPosition="left">
         <mat-icon>lightbulb_outline</mat-icon>
       </button>
     }

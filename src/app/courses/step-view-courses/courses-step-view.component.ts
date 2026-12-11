@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ViewChild, computed } from '@angular/core';
+import { Component, ElementRef, Injector, OnInit, OnDestroy, ViewChild, afterNextRender, computed } from '@angular/core';
 import { Router, ActivatedRoute, ParamMap, RouterLink } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
@@ -99,6 +99,8 @@ export class CoursesStepViewComponent implements OnInit, OnDestroy {
   readonly isShortViewport = this.deviceInfoService.isShortViewport;
   readonly usesSheet = computed(() => this.isTabletOrSmaller() || this.isShortViewport());
   @ViewChild('previewTrigger') previewButton: MatMenuTrigger;
+  @ViewChild(ChatWindowComponent) chatWindow: ChatWindowComponent;
+  @ViewChild('assistantFab', { read: ElementRef }) assistantFab: ElementRef<HTMLElement>;
 
   constructor(
     private chatService: AiChatService,
@@ -111,10 +113,28 @@ export class CoursesStepViewComponent implements OnInit, OnDestroy {
     private userService: UserService,
     private deviceInfoService: DeviceInfoService,
     private challengesProgressService: ChallengesProgressService,
+    private injector: Injector,
   ) {}
 
   get chatAvailable(): boolean {
     return this.hasAIProvider && !!this.stepDetail?.description;
+  }
+
+  // Beside the panel the one-row band runs out of width, so it takes the two-row band with the actions menu
+  get assistantBeside(): boolean {
+    return this.chatAvailable && this.showChat && !this.usesSheet();
+  }
+
+  openAssistant() {
+    this.showChat = true;
+    this.chatOpened = true;
+    afterNextRender(() => this.chatWindow?.focusInput(), { injector: this.injector });
+  }
+
+  closeAssistant() {
+    this.showChat = false;
+    this.chatExpanded = false;
+    afterNextRender(() => this.assistantFab?.nativeElement.focus(), { injector: this.injector });
   }
 
   get hasActionButtons(): boolean {
