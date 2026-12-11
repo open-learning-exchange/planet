@@ -169,6 +169,7 @@ server {
     proxy_set_header X-Real-IP $remote_addr;
     # a slow client holds CouchDB back instead of spooling the response to disk
     proxy_max_temp_file_size 0;
+    proxy_read_timeout 300s;
     client_max_body_size 1024M;
   }
 

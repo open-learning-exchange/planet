@@ -100,6 +100,8 @@ A Nation, and a cloud clone of a Community, runs a TLS proxy container (nginx) i
   ```
 
   It stays out of the planet template because `Secure` cookies need https, and Communities serve plain http with no proxy.
+
+  `proxy_read_timeout 300s;`, as in the template, so an unindexed `_find` that is still scanning isn't cut off at 60 s.
 * `/api/`: chat streams over a WebSocket and can wait up to the gateway's 120 s AI deadline, so it gets its own block. It goes to the planet container, whose template decides how the path reaches the gateway:
 
   ```nginx
