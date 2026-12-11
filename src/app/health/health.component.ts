@@ -27,7 +27,8 @@ import { AvatarComponent, mayHaveAvatar } from '@shared/ui/avatar.component';
 
 import { HealthService } from './health.service';
 import { HealthEventDialogComponent } from './health-event-dialog.component';
-import { conditionAndTreatmentFields } from './health.constants';
+import { conditionAndTreatmentFields, vitals } from './health.constants';
+import { isVitalOutOfRange } from './health.utils';
 
 @Component({
   templateUrl: './health.component.html',
@@ -70,6 +71,7 @@ export class HealthComponent implements OnInit, AfterViewChecked, OnDestroy {
   eventTable = new MatTableDataSource();
   displayedColumns: string[] = [];
   additionalInfo: any = {};
+  outOfRange: Record<string, Record<string, boolean>> = {};
   initializeEvents = true;
   isWaitingForEvents = true;
   isOwnUser = true;
@@ -169,6 +171,10 @@ export class HealthComponent implements OnInit, AfterViewChecked, OnDestroy {
           value !== ''
         ) !== undefined
       }
+    }), {});
+    this.outOfRange = this.events.reduce((outOfRange, event) => ({
+      ...outOfRange,
+      [event.date]: Object.fromEntries(vitals.map(vital => [ vital, isVitalOutOfRange(vital, event[vital]) ]))
     }), {});
     this.displayedColumns = Object.keys(this.eventTable.data[0]);
     this.isWaitingForEvents = false;
