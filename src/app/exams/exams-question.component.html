@@ -28,6 +28,19 @@
     <planet-markdown-textbox class="full-width" required="true" [formControl]="questionForm.controls.body" [imageGroup]="imageGroup"></planet-markdown-textbox>
     <mat-error><planet-form-error-messages [control]="questionForm.controls.body"></planet-form-error-messages></mat-error>
   </mat-form-field>
+  @if (questionForm.controls.type.value === 'ratingScale') {
+    <div class="scale-labels">
+      <span class="scale-max-label" i18n>Point labels (optional): shown with each number when the survey is taken and on its chart</span>
+      <div class="scale-labels-grid">
+        @for (label of visibleScaleLabels; track $index) {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ $index + 1 }}</mat-label>
+            <input matInput [formControl]="label">
+          </mat-form-field>
+        }
+      </div>
+    </div>
+  }
   <div class="question-choices">
     <div>
       @if (questionForm.controls.type.value.includes('select')) {
