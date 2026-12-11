@@ -6,13 +6,13 @@ import { PlanetChartComponent, PlanetChartType } from '@shared/charts/planet-cha
 import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.component';
 import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
 
-import { ChoiceAggregate, RatingAggregate, aggregateSurvey, isChartable, percent } from './survey-aggregates';
+import { ChoiceAggregate, RatingAggregate, aggregateSurvey, chartLabels, isChartable, percent } from './survey-aggregates';
 
 interface QuestionChart {
   index: number;
   body: string;
   type: PlanetChartType;
-  labels: string[];
+  labels: (string | string[])[];
   datasets: ChartDataset[];
   options: ChartOptions;
   answered: number;
@@ -47,7 +47,7 @@ export class SubmissionsResultsComponent implements OnChanges {
   private questionChart(aggregate: ChoiceAggregate | RatingAggregate, body: string): QuestionChart {
     const isMultiSelect = aggregate.type === 'selectMultiple';
     const isBar = aggregate.type !== 'select';
-    const labels = aggregate.counts.map(({ label }) => label);
+    const labels = chartLabels(aggregate);
     return {
       index: aggregate.index,
       body,
@@ -57,17 +57,20 @@ export class SubmissionsResultsComponent implements OnChanges {
         data: aggregate.counts.map(({ count }) => isMultiSelect ? percent(count, aggregate.answered) : count),
         backgroundColor: chartColors(labels.length)
       } ],
-      options: isBar ? this.barOptions(aggregate.type === 'ratingScale', isMultiSelect) : {},
+      options: isBar ? this.barOptions(aggregate.type === 'ratingScale', isMultiSelect, labels.some(Array.isArray)) : {},
       answered: aggregate.answered,
       isMultiSelect
     };
   }
 
-  private barOptions(isRatingScale: boolean, isPercent: boolean): ChartOptions {
+  private barOptions(isRatingScale: boolean, isPercent: boolean, hasPointLabels: boolean): ChartOptions {
     return {
       plugins: { legend: { display: false } },
       scales: {
-        x: { title: { display: true, text: isRatingScale ? $localize`Rating` : $localize`Choice` } },
+        x: {
+          title: { display: true, text: isRatingScale ? $localize`Rating` : $localize`Choice` },
+          ticks: hasPointLabels ? { autoSkip: false } : {}
+        },
         y: {
           beginAtZero: true,
           max: isPercent ? 100 : undefined,

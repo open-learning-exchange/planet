@@ -25,7 +25,7 @@ import { attemptPasses, questionMarks } from '../courses/courses.utils';
 import { ManagerService } from '../manager-dashboard/manager.service';
 import { attachNamesToPlanets, codeToPlanetName, fullLabel } from '../manager-dashboard/reports/reports.utils';
 import { environment } from '../../environments/environment';
-import { ChoiceAggregate, RatingAggregate, aggregateSurvey, isChartable, percent } from './survey-aggregates';
+import { ChoiceAggregate, RatingAggregate, aggregateSurvey, chartLabels, isChartable, percent } from './survey-aggregates';
 
 export interface SurveyPdfOptions extends DialogFormValueMap {
   includeCharts: boolean;
@@ -386,7 +386,7 @@ export class SubmissionsService {
   async buildChartSection(exam, updatedSubmissions, docContent) {
     this.setHeader(docContent, $localize`Charts`);
     const chartImage = (aggregate: ChoiceAggregate | RatingAggregate, data: number[]) => this.generateChartImage({
-      labels: aggregate.counts.map(({ label }) => label),
+      labels: chartLabels(aggregate),
       data,
       responseCounts: aggregate.counts.map(({ count }) => count),
       chartType: aggregate.type === 'select' ? 'pie' : 'bar',
@@ -567,7 +567,7 @@ export class SubmissionsService {
     const xAxisText = isRatingScale ? $localize`Rating` : $localize`Choice`;
     const yAxisText = isRatingScale ? $localize`Number of responses` : $localize`% of responses`;
     const backgroundColor = chartColors(data.labels.length);
-    const chartConfig: ChartConfiguration<'bar' | 'doughnut', number[], string> = {
+    const chartConfig: ChartConfiguration<'bar' | 'doughnut', number[], string | string[]> = {
       type: isBar ? 'bar' : 'doughnut',
       data: {
         labels: data.labels,
@@ -592,7 +592,8 @@ export class SubmissionsService {
         scales: isBar ? {
           x: {
             type: 'category',
-            title: { display: true, text: xAxisText, font: axisTitleFont }
+            title: { display: true, text: xAxisText, font: axisTitleFont },
+            ticks: data.labels.some(Array.isArray) ? { autoSkip: false } : {}
           },
           y: {
             type: 'linear',
@@ -606,7 +607,7 @@ export class SubmissionsService {
       }
     };
 
-    const chart = new Chart<'bar' | 'doughnut', number[], string>(ctx, chartConfig);
+    const chart = new Chart<'bar' | 'doughnut', number[], string | string[]>(ctx, chartConfig);
     try {
       chart.update();
 

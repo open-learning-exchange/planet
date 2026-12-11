@@ -129,6 +129,20 @@ describe('ExamsAddComponent', () => {
     expect(addExam.mock.calls[0][0]).toMatchObject({ teamId: 'team-1', publicAccess: true });
   });
 
+  it('keeps an adopted survey on its source when only rating point labels change', () => {
+    const ratingSurvey = { ...teamSurvey, questions: [ { body: 'Rate it', type: 'ratingScale', marks: 1, choices: [], scaleMax: 5 } ] };
+    const { component } = createComponent({ type: 'survey', id: ratingSurvey._id }, { get: vi.fn().mockReturnValue(of(ratingSurvey)) });
+    const addExam = vi.spyOn(component, 'addExam').mockImplementation(() => {});
+
+    component.ngOnInit();
+    component.questions.at(0).controls.scaleLabels.patchValue([ ' Low ', '', '', '', 'High', '', '', '', 'Past the scale' ]);
+    component.onSubmit();
+
+    expect(addExam.mock.calls[0][0]).toMatchObject({
+      sourceSurveyId: 'source-1', questions: [ { scaleMax: 5, scaleLabels: [ 'Low', '', '', '', 'High' ] } ]
+    });
+  });
+
   it('refreshes the stored course copy, _rev included, on every in-place save of a test', () => {
     let course: any = { _id: 'course-1', _rev: '3-c', steps: [ { exam: { _id: 'exam-1', _rev: '1-a' } }, { exam: { _id: 'exam-2' } } ] };
     const couchService = {

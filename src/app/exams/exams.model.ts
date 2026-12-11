@@ -19,4 +19,5 @@ export interface ExamQuestion {
   marks: number;
   choices: { text: string, id: string }[];
   scaleMax?: number;
+  scaleLabels?: string[];
 }

@@ -64,6 +64,9 @@ export class ExamsQuestionComponent implements OnInit, OnChanges, OnDestroy, Aft
   get choices(): FormArray<QuestionChoiceFormGroup> {
     return this.questionForm.controls.choices;
   }
+  get visibleScaleLabels() {
+    return this.questionForm.controls.scaleLabels.controls.slice(0, this.questionForm.controls.scaleMax.value);
+  }
 
   constructor(
     private examsService: ExamsService,

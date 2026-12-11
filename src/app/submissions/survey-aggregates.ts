@@ -17,6 +17,7 @@ export interface ChoiceAggregate extends QuestionAggregateBase {
 export interface RatingAggregate extends QuestionAggregateBase {
   type: 'ratingScale';
   mean: number | null;
+  scaleLabels: string[];
 }
 
 export interface TextAggregate extends QuestionAggregateBase {
@@ -101,8 +102,20 @@ const ratingAggregate = (question, index: number, submissions: any[]): RatingAgg
       sum += Number(point.label);
     }
   });
-  return { index, type: 'ratingScale', answered, mean: answered ? oneDecimal(sum / answered) : null, counts };
+  const mean = answered ? oneDecimal(sum / answered) : null;
+  return { index, type: 'ratingScale', answered, mean, counts, scaleLabels: question.scaleLabels ?? [] };
 };
+
+const wrapWords = (text: string, width = 12) => text.split(/\s+/).reduce((lines: string[], word) => {
+  const last = lines.at(-1);
+  return last && `${last} ${word}`.length <= width ? [ ...lines.slice(0, -1), `${last} ${word}` ] : [ ...lines, word ];
+}, []);
+
+export const chartLabels = (aggregate: ChoiceAggregate | RatingAggregate): (string | string[])[] =>
+  aggregate.counts.map(({ label }, point) => {
+    const pointLabel = aggregate.type === 'ratingScale' ? aggregate.scaleLabels[point] : '';
+    return pointLabel ? [ label, ...wrapWords(pointLabel) ] : label;
+  });
 
 const textAggregate = (question, index: number, submissions: any[]): TextAggregate => {
   const counts = new Map<string, number>();
