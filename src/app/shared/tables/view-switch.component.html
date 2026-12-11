@@ -1,0 +1,22 @@
+@if (floating()) {
+  <button mat-fab extended class="view-switch-fab" [matMenuTriggerFor]="viewMenu" aria-label="View: {{ current()?.label }}" i18n-aria-label>
+    <mat-icon>{{ current()?.icon }}</mat-icon>{{ current()?.label }}
+  </button>
+  <mat-menu #viewMenu="matMenu" class="view-switch-menu" aria-label="Choose a view" i18n-aria-label yPosition="above" xPosition="before" [overlapTrigger]="true" backdropClass="view-switch-backdrop">
+    @for (view of views(); track view.value) {
+      <button mat-menu-item role="menuitemradio" [attr.aria-checked]="view.value === value()" (click)="pick(view.value)">
+        <mat-icon>{{ view.icon }}</mat-icon><span>{{ view.label }}</span>
+      </button>
+    }
+    <!-- Covers the blurred real button; any click in the menu closes it -->
+    <button mat-fab extended tabindex="-1" aria-hidden="true">
+      <mat-icon>close</mat-icon>{{ current()?.label }}
+    </button>
+  </mat-menu>
+} @else {
+  <mat-button-toggle-group class="font-size-1" [value]="value()" (change)="pick($event.value)">
+    @for (view of views(); track view.value) {
+      <mat-button-toggle [value]="view.value">{{ view.label }}</mat-button-toggle>
+    }
+  </mat-button-toggle-group>
+}

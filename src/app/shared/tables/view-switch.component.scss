@@ -1,0 +1,85 @@
+@use '../../variables' as v;
+
+$fab-inset: 16px;
+$fab-height: 48px;
+
+.view-switch-fab.mat-mdc-fab {
+  position: fixed;
+  right: $fab-inset;
+  bottom: $fab-inset;
+  // Rises above the page's paginator where anchors are supported; `always` keeps it shown on views without one
+  position-anchor: --view-switch-paginator;
+  position-visibility: always;
+  bottom: max(#{$fab-inset}, calc(anchor(top, 0px) + #{$fab-inset}));
+  z-index: 20;
+}
+
+.space-container:has(.view-switch-fab) mat-paginator {
+  anchor-name: --view-switch-paginator;
+
+  @supports not (anchor-name: --a) {
+    margin-bottom: $fab-inset + $fab-height;
+  }
+}
+
+.view-switch-backdrop {
+  background-color: rgba(0, 0, 0, 0.32);
+  backdrop-filter: blur(4px);
+}
+
+.view-switch-menu.mat-mdc-menu-panel {
+  --mat-menu-container-color: transparent;
+  --mat-menu-container-elevation-shadow: none;
+  --mat-menu-item-hover-state-layer-color: transparent;
+  --mat-menu-item-focus-state-layer-color: transparent;
+  --mat-menu-item-label-text-size: 14px;
+  min-width: 0;
+  max-width: none;
+  overflow: visible;
+
+  .mat-mdc-menu-content {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 12px;
+    padding: 0;
+  }
+
+  .mat-mdc-menu-item {
+    flex-direction: row-reverse;
+    gap: 12px;
+    min-height: 40px;
+    margin-right: 4px;
+    padding: 0;
+
+    .mat-mdc-menu-item-text {
+      padding: 4px 10px;
+      border-radius: 4px;
+      background-color: v.$white;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    }
+
+    .mat-icon {
+      box-sizing: content-box;
+      margin: 0;
+      padding: 8px;
+      border-radius: 50%;
+      background-color: v.$white;
+      color: v.$primary;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+    }
+
+    &.cdk-keyboard-focused .mat-mdc-menu-item-text {
+      outline: 2px solid v.$primary;
+    }
+
+    &[aria-checked="true"] {
+      font-weight: bold;
+
+      .mat-icon {
+        background-color: v.$accent;
+        color: v.$accent-text;
+      }
+    }
+  }
+}

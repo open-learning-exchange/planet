@@ -20,10 +20,7 @@
       }
       <span class="toolbar-fill"></span>
       @if (routeTeamId) {
-        <mat-button-toggle-group [(ngModel)]="currentFilter.viewMode" (change)="toggleSurveysView()">
-          <mat-button-toggle value="team" i18n>Team Surveys</mat-button-toggle>
-          <mat-button-toggle value="adopt" i18n>Adopt a survey</mat-button-toggle>
-        </mat-button-toggle-group>
+        <planet-view-switch [views]="viewModes" [value]="currentFilter.viewMode" (valueChange)="currentFilter.viewMode = $event; toggleSurveysView()"></planet-view-switch>
       }
       <ng-template #listActions>
         <ng-container *planetAuthorizedRoles="'manager'">
