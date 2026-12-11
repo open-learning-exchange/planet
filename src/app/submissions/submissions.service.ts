@@ -15,7 +15,8 @@ import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { DialogFormValueMap } from '@shared/dialogs/dialogs-form.service';
 import { AiChatService } from '@shared/ai/ai-chat.service';
 import { surveyAnalysisPrompt } from '@shared/ai/ai-prompts.constants';
-import { loadChart, createChartCanvas, renderNoDataPlaceholder, chartColors } from '@shared/charts/chart.utils';
+import { loadChart, createChartCanvas, registerablesByType, renderNoDataPlaceholder } from '@shared/charts/chart.utils';
+import { valueLabelsPlugin } from '@shared/charts/chart-value-labels';
 import { PdfService } from '@shared/export/pdf.service';
 import { MarkdownRenderService } from '@shared/markdown/markdown-render.service';
 import { getGenderLabel } from '@shared/demographics/gender.constants';
@@ -25,7 +26,8 @@ import { attemptPasses, questionMarks } from '../courses/courses.utils';
 import { ManagerService } from '../manager-dashboard/manager.service';
 import { attachNamesToPlanets, codeToPlanetName, fullLabel } from '../manager-dashboard/reports/reports.utils';
 import { environment } from '../../environments/environment';
-import { ChoiceAggregate, RatingAggregate, aggregateSurvey, isChartable, percent } from './survey-aggregates';
+import { aggregateSurvey, isChartable, percent } from './survey-aggregates';
+import { SurveyChart, questionChart } from './survey-charts';
 
 export interface SurveyPdfOptions extends DialogFormValueMap {
   includeCharts: boolean;
@@ -385,22 +387,14 @@ export class SubmissionsService {
 
   async buildChartSection(exam, updatedSubmissions, docContent) {
     this.setHeader(docContent, $localize`Charts`);
-    const chartImage = (aggregate: ChoiceAggregate | RatingAggregate, data: number[]) => this.generateChartImage({
-      labels: aggregate.counts.map(({ label }) => label),
-      data,
-      responseCounts: aggregate.counts.map(({ count }) => count),
-      chartType: aggregate.type === 'select' ? 'pie' : 'bar',
-      isRatingScale: aggregate.type === 'ratingScale'
-    });
     let pageBreak = {};
     for (const aggregate of aggregateSurvey(exam.questions, updatedSubmissions).questions.filter(isChartable)) {
-      const questionNumber = aggregate.index + 1;
       const body = this.markdownRenderer.render(normalizeMarkdownWhitespace(exam.questions[aggregate.index].body), this.imageHost);
-      docContent.push({ ...pageBreak, html: `<strong>${$localize`Question `} ${questionNumber}:</strong> ${body}` });
-      const counts = aggregate.counts.map(({ count }) => count);
+      docContent.push({ ...pageBreak, html: `<strong>${aggregate.index + 1}:</strong> ${body}` });
+      const image = await this.generateChartImage(questionChart(aggregate, updatedSubmissions.length));
+      docContent.push({ image, width: aggregate.type === 'ratingScale' ? 300 : 250, alignment: 'center', margin: [ 0, 10, 0, 10 ] });
       if (aggregate.type === 'selectMultiple') {
         const { answered, selections } = aggregate;
-        const barImg = await chartImage(aggregate, counts.map(count => percent(count, answered)));
         const tableData = [
           [
             $localize`Option`, $localize`Responses`, $localize`% of Responses*`, $localize`Selections count`, $localize`% of All Selections`
@@ -416,9 +410,7 @@ export class SubmissionsService {
 
         docContent.push({
           stack: [
-            { image: barImg, width: 250, alignment: 'center', margin: [ 0, 10, 0, 10 ] },
             { text: $localize`Selection Breakdown`, style: 'chartTitle', margin: [ 0, 15, 0, 5 ] },
-            { text: $localize`Answered by ${answered} of ${updatedSubmissions.length}` },
             { text: $localize`Total selections: ${selections}`, margin: [ 0, 5, 0, 10 ] },
             {
               table: {
@@ -433,19 +425,6 @@ export class SubmissionsService {
           ],
           alignment: 'center'
         });
-      } else if (aggregate.type === 'ratingScale') {
-        const ratingScaleImg = await chartImage(aggregate, counts);
-        docContent.push({
-          stack: [
-            { image: ratingScaleImg, width: 300, alignment: 'center', margin: [ 0, 10, 0, 10 ] },
-            { text: $localize`Answered by ${aggregate.answered} of ${updatedSubmissions.length}`, alignment: 'center' },
-            { text: $localize`The Score: ${aggregate.mean ?? 0}`, alignment: 'center', margin: [ 0, 5, 0, 0 ] }
-          ],
-          alignment: 'center'
-        });
-      } else {
-        const pieImg = await chartImage(aggregate, counts);
-        docContent.push({ image: pieImg, width: 250, alignment: 'center', margin: [ 0, 10, 0, 10 ] });
       }
       pageBreak = { pageBreak: 'before' };
     }
@@ -544,96 +523,21 @@ export class SubmissionsService {
     return `<div class="markdown-align-${alignment}">${heading}${renderedText}</div>`;
   }
 
-  async generateChartImage(data: any): Promise<string> {
-    const isBar = data.chartType === 'bar';
-    const isRatingScale = data.isRatingScale || false;
-    const { Chart } = await loadChart(isBar
-      ? [ 'BarController', 'BarElement', 'LinearScale', 'CategoryScale', 'Legend', 'Tooltip', 'Title' ]
-      : [ 'DoughnutController', 'ArcElement', 'Legend', 'Tooltip', 'Title' ]
-    );
-    const { canvas, ctx } = createChartCanvas(300, 400);
-
-    if (!ctx) {
-      return '';
+  async generateChartImage({ type, labels, datasets, options }: SurveyChart): Promise<string> {
+    const { Chart } = await loadChart([ 'Legend', 'Tooltip', 'Title', 'SubTitle', ...registerablesByType[type] ]);
+    if (!datasets.some(({ data }) => (data as number[]).some(value => value > 0))) {
+      const placeholder = createChartCanvas(300, 400);
+      return placeholder.ctx ? renderNoDataPlaceholder(placeholder.ctx, placeholder.canvas, $localize`No data available`) : '';
     }
-    const hasData = Array.isArray(data.data) && data.data.some((value: number) => Number(value) > 0);
-
-    if (!hasData) {
-      return renderNoDataPlaceholder(ctx, canvas, $localize`No data available`);
-    }
-
-    const maxCount = Math.max(...data.data);
-    const axisTitleFont = { size: 12, weight: 'bold' as const };
-    const xAxisText = isRatingScale ? $localize`Rating` : $localize`Choice`;
-    const yAxisText = isRatingScale ? $localize`Number of responses` : $localize`% of responses`;
-    const backgroundColor = chartColors(data.labels.length);
-    const chartConfig: ChartConfiguration<'bar' | 'doughnut', number[], string> = {
-      type: isBar ? 'bar' : 'doughnut',
-      data: {
-        labels: data.labels,
-        datasets: [ {
-          data: data.data,
-          backgroundColor
-        } ]
-      },
-      options: {
-        responsive: false,
-        maintainAspectRatio: false,
-        indexAxis: 'x',
-        plugins: {
-          legend: {
-            display: !isBar,
-            labels: {
-              boxWidth: 50,
-              boxHeight: 20
-            }
-          }
-        },
-        scales: isBar ? {
-          x: {
-            type: 'category',
-            title: { display: true, text: xAxisText, font: axisTitleFont }
-          },
-          y: {
-            type: 'linear',
-            beginAtZero: true,
-            max: isRatingScale ? maxCount > 0 ? Math.ceil(maxCount / 10) * 10 : 10 : 100,
-            ticks: { precision: 0 },
-            title: { display: true, text: yAxisText, font: axisTitleFont }
-          }
-        } : {},
-        animation: false
-      }
-    };
-
-    const chart = new Chart<'bar' | 'doughnut', number[], string>(ctx, chartConfig);
+    // Chart.js applies the pixel ratio itself; a fixed one gives the same image on every screen
+    const canvas = Object.assign(document.createElement('canvas'), { width: 300, height: 400 });
+    const chart = new Chart(canvas, {
+      type, data: { labels, datasets },
+      options: { ...options, responsive: false, maintainAspectRatio: false, animation: false, devicePixelRatio: 2 },
+      plugins: [ valueLabelsPlugin ]
+    } as ChartConfiguration);
     try {
       chart.update();
-
-      ctx.fillStyle = '#000000';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = '12px sans-serif';
-
-      if (isBar && data.responseCounts) {
-        chart.getDatasetMeta(0).data.forEach((bar, index) => {
-          const count = data.responseCounts[index];
-          if (count > 0) {
-            ctx.fillText(`${count}`, bar.x, bar.y - 6);
-          }
-        });
-      } else {
-        const total = data.data.reduce((sum, val) => sum + val, 0);
-        chart.getDatasetMeta(0).data.forEach((element, index) => {
-          const count = data.data[index];
-          const percentage = total > 0 ? ((count / total) * 100).toFixed(1) : '0';
-          if (count > 0) {
-            const pos = element.tooltipPosition();
-            ctx.fillText(`${count} (${percentage}%)`, pos.x, pos.y);
-          }
-        });
-      }
-
       return chart.toBase64Image();
     } finally {
       chart.destroy();
