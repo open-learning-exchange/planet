@@ -21,6 +21,26 @@ import { CustomValidators } from '../validators/custom-validators';
 import { ValidatorService } from '../validators/validator.service';
 import { memberCompare } from './teams.utils';
 
+/**
+ * Interface for transaction documents in CouchDB
+ * Add to gateway API endpoint also if adding field here
+ */
+export interface TransactionDoc {
+  _id?: string;
+  _rev?: string;
+  docType: 'transaction';
+  teamId: string;
+  teamType: string;
+  teamPlanetCode: string;
+  type: 'credit' | 'debit';
+  amount: number;
+  date: number;
+  description: string;
+  status?: string;
+  receiptImages?: any;
+  _attachments?: any;
+}
+
 const nameField = {
   type: 'textbox',
   name: 'name',
@@ -191,7 +211,7 @@ export class TeamsService {
     return this.couchService.updateDocument(this.dbName, team).pipe(switchMap((res: any) => of({ ...team, _rev: res.rev, _id: res.id })));
   }
 
-  updateTransaction(transaction: any) {
+  updateTransaction(transaction: TransactionDoc) {
     return this.couchService.updateDocumentGateway('/currency/transaction', transaction);
   }
 

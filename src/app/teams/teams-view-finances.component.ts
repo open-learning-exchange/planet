@@ -32,7 +32,7 @@ import { AttachmentInputState } from '@shared/forms/file-upload.component';
 import { PlanetChartComponent } from '@shared/charts/planet-chart.component';
 import { styleVariables } from '@shared/utils';
 
-import { TeamsService } from './teams.service';
+import { TeamsService, TransactionDoc } from './teams.service';
 import { CustomValidators } from '../validators/custom-validators';
 import { endOfDay, fullLabel } from '../manager-dashboard/reports/reports.utils';
 import { TeamsAttachmentsService } from './teams-attachments.service';
@@ -256,7 +256,7 @@ export class TeamsViewFinancesComponent implements OnChanges, OnDestroy {
     const newTransactionFields = this.transactionDocFields(transactionFields);
     const amount = +(transactionFields.amount);
     const date = new Date(transactionFields.date).getTime();
-    const transaction = {
+    const transaction: TransactionDoc = {
       ...oldTransactionFields,
       ...newTransactionFields,
       date,
@@ -266,7 +266,7 @@ export class TeamsViewFinancesComponent implements OnChanges, OnDestroy {
       teamType,
       teamPlanetCode
     };
-    const transaction$: Observable<{ doc: any, skipped: string[] }> = receiptImages ?
+    const transaction$: Observable<{ doc: TransactionDoc, skipped: string[] }> = receiptImages ?
       this.teamsAttachmentsService.withReceiptImages(
         { ...transaction, _attachments: this.teamsAttachmentsService.retainSelectedAttachments(oldTransaction, receiptImages) },
         receiptImages
@@ -304,7 +304,7 @@ export class TeamsViewFinancesComponent implements OnChanges, OnDestroy {
     };
   }
 
-  private transactionDocFields(transaction: any = {}) {
+  private transactionDocFields(transaction: any = {}): TransactionDoc {
     const { receiptImages, credit, debit, balance, position, ...docFields } = transaction;
     return docFields;
   }

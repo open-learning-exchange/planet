@@ -73,9 +73,9 @@ const fetchCurrencyRate = async (timestamp: string | number) => {
     const apiResponse = await fetch(`https://openexchangerates.org/api/historical/${date}.json?app_id=${key}&symbols=GTQ`);
     const data = await apiResponse.json();
     return data;
-  } catch (error) {
+  } catch (error: any) {
     // Do not throw error here so transactions can be updated even if currency service unavailable/errors
-    return error;
+    return error.error ? error : { 'error': error.cause || 'fetch failed', 'description': error.message };
   }
 };
 
@@ -86,10 +86,9 @@ export const getCurrencyRate = async (req: Request<CurrencyParams>, res: Respons
   const response = await fetchCurrencyRate(timestamp || Date.now());
   if (response.error) {
     // See https://docs.openexchangerates.org/reference/errors for error format from API
-    const error = response.error;
-    return res.status(error.status || 400).json({
-      'error': error.message || error.error,
-      'message': error.description || error.message || 'Request to currency exchange API failed.'
+    return res.status(response.status || 400).json({
+      'error': response.message || response.error,
+      'message': response.description || response.message || 'Request to currency exchange API failed.'
     });
   }
   return res.status(200).json({
@@ -150,7 +149,7 @@ export const submitTransaction = async (req: Request, res: Response): Promise<vo
 
     const keys = await getKeys('currency');
     const key = keys[CURRENCY_PROVIDER];
-    const exchangeRate = existingExchangeRate ?
+    const exchangeRate = existingExchangeRate && !existingExchangeRate.error ?
       existingExchangeRate :
       key ?
         await fetchCurrencyRate(date) :
@@ -182,12 +181,14 @@ export const submitTransaction = async (req: Request, res: Response): Promise<vo
     });
   } catch (error: any) {
 
-    if (error.status === 404) {
+    const errorStatus = error.status || error.statusCode;
+
+    if (errorStatus === 404) {
       res.status(404).json({
         'error': 'Not Found',
         'message': 'Team document not found'
       });
-    } else if (error.status === 409) {
+    } else if (errorStatus === 409) {
       res.status(409).json({
         'error': 'Conflict',
         'message': 'Document update conflict. Please refresh and try again.'

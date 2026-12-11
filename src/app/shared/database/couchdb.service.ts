@@ -126,7 +126,11 @@ export class CouchService {
         docWithDate = this.fillInDateFields(doc, date, opts && opts.utcKeys);
         return updateFn(db, docWithDate, opts);
       }),
-      map((res: any) => ({ ...res, res, doc: { ...docWithDate, _rev: res.rev, _id: res.id } }))
+      map((res: any) => ({
+        ...res,
+        res,
+        doc: { ...docWithDate, _rev: res.rev || res.couchDBResponse.rev, _id: res.id || res.couchDBResponse.id }
+      }))
     );
   }
 
