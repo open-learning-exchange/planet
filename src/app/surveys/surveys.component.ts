@@ -1,6 +1,5 @@
 import { Component, OnInit, ViewChild, AfterViewInit, OnDestroy, Input, Output, EventEmitter } from '@angular/core';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
-import { FormsModule } from '@angular/forms';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatPaginator } from '@angular/material/paginator';
 import { MatSort, MatSortHeader } from '@angular/material/sort';
@@ -14,7 +13,6 @@ import { catchError, finalize, map, switchMap, tap, takeUntil } from 'rxjs/opera
 import { DatePipe } from '@angular/common';
 import { MatIconButton, MatMiniFabButton, MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { MatButtonToggleGroup, MatButtonToggle } from '@angular/material/button-toggle';
 import { MatCheckbox } from '@angular/material/checkbox';
 import { MatTooltip } from '@angular/material/tooltip';
 import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
@@ -36,6 +34,7 @@ import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner
 import { LinkCopyService } from '@shared/ui/link-copy.service';
 import { ListToolbarComponent } from '@shared/tables/list-toolbar.component';
 import { ListActionsComponent } from '@shared/tables/list-actions.component';
+import { ViewSwitchComponent, ViewSwitchOption } from '@shared/tables/view-switch.component';
 import { SearchFieldComponent } from '@shared/search/search-field.component';
 
 import { SubmissionsService } from '../submissions/submissions.service';
@@ -59,9 +58,7 @@ const questionBlockedActions: SurveyAction[] = [ 'send', 'record', 'public' ];
     MatIconButton,
     MatIcon,
     MatMiniFabButton,
-    MatButtonToggleGroup,
-    FormsModule,
-    MatButtonToggle,
+    ViewSwitchComponent,
     AuthorizedRolesDirective,
     MatButton,
     PlanetLoadingSpinnerComponent,
@@ -107,6 +104,10 @@ export class SurveysComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly dbName = 'exams';
   isAuthorized = false;
   currentFilter: { viewMode: 'team' | 'adopt' } = { viewMode: 'team' };
+  readonly viewModes: ViewSwitchOption<'team' | 'adopt'>[] = [
+    { value: 'team', label: $localize`Team Surveys`, icon: 'group' },
+    { value: 'adopt', label: $localize`Adopt a survey`, icon: 'library_add' }
+  ];
   allSurveys: any[] = [];
   deleteDialog: MatDialogRef<DialogsPromptComponent>;
   configuration = this.stateService.configuration;

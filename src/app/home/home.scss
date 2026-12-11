@@ -4,8 +4,8 @@
 :host {
   display: grid;
   grid-template-columns: auto;
-  grid-template-rows: 64px 1fr;
-  grid-template-areas: "header" "main";
+  grid-template-rows: 64px 1fr auto;
+  grid-template-areas: "header" "main" "banner";
   height: var(--planet-vh);
 
   @keyframes pulsate {
@@ -118,13 +118,13 @@
 // Top toolbar is smaller on small screens
 @media (max-width: 600px) {
   :host {
-    grid-template-rows: 56px 1fr;
+    grid-template-rows: 56px 1fr auto;
   }
 }
 
 @media #{v.$short-viewport} {
   :host {
-    grid-template-rows: v.$toolbar-row-short 1fr;
+    grid-template-rows: v.$toolbar-row-short 1fr auto;
   }
 }
 
@@ -233,16 +233,14 @@
 }
 
 .banner {
+  grid-area: banner;
+  position: relative;
   background-color: v.$primary;
   box-sizing: border-box;
   color: white;
   gap: 16px;
   padding: 10px;
   text-align: center;
-  position: fixed;
-  bottom: 0;
-  width: 100%;
-  z-index: 1000;
   display: flex;
   justify-content: space-evenly;
   align-items: center;

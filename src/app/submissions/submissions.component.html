@@ -87,26 +87,33 @@
           </span>
         }
       </div>
-      <span class="toolbar-fill"></span>
       @if (surveyView === 'charts' && chartedQuestions.length) {
-        <button mat-button class="margin-lr-5" [matMenuTriggerFor]="questionMenu">
-          <ng-container i18n>Jump to question</ng-container>
-          <mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
-        </button>
+        @if (isMobile()) {
+          <button mat-icon-button [matMenuTriggerFor]="questionMenu" aria-label="Jump to question" i18n-aria-label matTooltip="Jump to question" i18n-matTooltip>
+            <mat-icon>format_list_numbered</mat-icon>
+          </button>
+        } @else {
+          <button mat-button class="margin-lr-5" [matMenuTriggerFor]="questionMenu">
+            <ng-container i18n>Jump to question</ng-container>
+            <mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
+          </button>
+        }
         <mat-menu #questionMenu="matMenu">
           @for (index of chartedQuestions; track index) {
             <button mat-menu-item (click)="surveyResults.showQuestion(index)" i18n>Question {{index + 1}}</button>
           }
         </mat-menu>
       }
-      <mat-button-toggle-group class="margin-lr-5 font-size-1" [value]="surveyView" (change)="showSurveyView($event.value)">
-        <mat-button-toggle value="responses" i18n>Responses</mat-button-toggle>
-        <mat-button-toggle value="charts" i18n>Charts</mat-button-toggle>
-        <mat-button-toggle value="data" i18n>Data</mat-button-toggle>
-      </mat-button-toggle-group>
-      <button mat-button class="margin-lr-3" [disabled]="!survey || !submissions.filteredData.length" [matMenuTriggerFor]="exportMenu">
-        <span i18n>Export</span><mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
-      </button>
+      <planet-view-switch class="margin-lr-5" [views]="surveyViews" [value]="surveyView" (valueChange)="showSurveyView($event)"></planet-view-switch>
+      @if (isMobile()) {
+        <button mat-icon-button [disabled]="!survey || !submissions.filteredData.length" [matMenuTriggerFor]="exportMenu" aria-label="Export" i18n-aria-label matTooltip="Export" i18n-matTooltip>
+          <mat-icon>file_download</mat-icon>
+        </button>
+      } @else {
+        <button mat-button class="margin-lr-3" [disabled]="!survey || !submissions.filteredData.length" [matMenuTriggerFor]="exportMenu">
+          <span i18n>Export</span><mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
+        </button>
+      }
       <mat-menu #exportMenu="matMenu">
         <button mat-menu-item (click)="downloadCsv()"><mat-icon>grid_on</mat-icon><span i18n>Excel (CSV)</span></button>
         <button mat-menu-item (click)="exportPdf()"><mat-icon>picture_as_pdf</mat-icon><span i18n>Print (PDF)</span></button>
