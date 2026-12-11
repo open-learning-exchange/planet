@@ -1,10 +1,12 @@
-FROM treehouses/node:3.21
+FROM alpine:3.24
 
 WORKDIR /ng-app
 
 COPY package.json package-lock.json ./
 
 RUN apk add --update \
+    nodejs \
+    npm \
     python3 \
     build-base \
     jq

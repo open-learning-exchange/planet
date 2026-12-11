@@ -1,10 +1,9 @@
-ARG BASE_IMAGE=treehouses/nginx
-
-FROM ${BASE_IMAGE}
+FROM alpine:3.24
 LABEL maintainer="dogi@ole.org,mutugiii@ole.org"
 
 RUN rm -rf /usr/share/nginx/html/*
 RUN apk add --no-cache \
+    nginx \
       fcgi \
     fcgiwrap \
     spawn-fcgi \
@@ -17,7 +16,9 @@ RUN apk add --no-cache \
     jq \
       openssl \
     libintl \
-    gettext
+    gettext \
+    && ln -sf /dev/stdout /var/log/nginx/access.log \
+    && ln -sf /dev/stderr /var/log/nginx/error.log
 
 COPY ./docker/planet/default.conf.template /etc/nginx/templates/
 COPY package.json ./
