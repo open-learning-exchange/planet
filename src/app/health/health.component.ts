@@ -71,7 +71,6 @@ export class HealthComponent implements OnInit, AfterViewChecked, OnDestroy {
   eventTable = new MatTableDataSource();
   displayedColumns: string[] = [];
   additionalInfo: any = {};
-  outOfRange: Record<string, Record<string, boolean>> = {};
   initializeEvents = true;
   isWaitingForEvents = true;
   isOwnUser = true;
@@ -169,12 +168,9 @@ export class HealthComponent implements OnInit, AfterViewChecked, OnDestroy {
         hasInfo: event.hasInfo === true || Object.entries(event).find(
           ([ key, value ]: [ string, string ]) => (conditionAndTreatmentFields.indexOf(key) > -1) &&
           value !== ''
-        ) !== undefined
+        ) !== undefined,
+        outOfRange: Object.fromEntries(vitals.map(vital => [ vital, isVitalOutOfRange(vital, event[vital], event.age) ]))
       }
-    }), {});
-    this.outOfRange = this.events.reduce((outOfRange, event) => ({
-      ...outOfRange,
-      [event.date]: Object.fromEntries(vitals.map(vital => [ vital, isVitalOutOfRange(vital, event[vital]) ]))
     }), {});
     this.displayedColumns = Object.keys(this.eventTable.data[0]);
     this.isWaitingForEvents = false;

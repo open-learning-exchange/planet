@@ -1,15 +1,20 @@
-// Adult clinical normal ranges: temperature from MedlinePlus, pulse and blood pressure from the American Heart Association
+// Clinical cut-offs rather than average bands, so ordinary readings stay black: hypothermia below 35 °C and fever from 38 °C,
+// bradycardia below 60 and tachycardia above 100 bpm, low blood pressure below 90/60 and the WHO hypertension threshold of 140/90
 const normalRanges = {
-  temperature: { min: 36.1, max: 37.2 },
+  temperature: { min: 35, max: 37.9 },
   pulse: { min: 60, max: 100 },
-  systolic: { min: 90, max: 119 },
-  diastolic: { min: 60, max: 79 }
+  systolic: { min: 90, max: 139 },
+  diastolic: { min: 60, max: 89 }
 };
 
 const isOutside = (value: number, { min, max }: { min: number, max: number }) => value < min || value > max;
 
-export const isVitalOutOfRange = (vital: string, value: unknown): boolean => {
+export const isVitalOutOfRange = (vital: string, value: unknown, age: number | null | undefined): boolean => {
   if (value === null || value === undefined || value === '') {
+    return false;
+  }
+  // Children's normal pulse and blood pressure differ from adults', so those are only checked for adults
+  if ((vital === 'pulse' || vital === 'bp') && (age ?? 0) < 18) {
     return false;
   }
   if (vital === 'bp') {
