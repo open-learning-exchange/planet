@@ -2,13 +2,13 @@
   <button mat-icon-button type="button" (click)="backToCourseDetail()"><mat-icon>arrow_back</mat-icon></button>
   <span i18n>Course</span>
 </mat-toolbar>
-<div class="space-container">
+<div class="space-container" [class.assistant-open]="chatAvailable && showChat && !usesSheet()">
   @if (isTabletOrSmaller()) {
     <mat-toolbar class="step-band">
       <mat-toolbar-row class="primary-color font-size-1">
         <h3 class="margin-lr-3 ellipsis-title"><ng-container *ngTemplateOutlet="stepTitle"></ng-container></h3>
         <span class="toolbar-fill"></span>
-        @if (!isMobile() && resource?._attachments && !showChat) {
+        @if (!isMobile() && resource?._attachments) {
           <ng-container *ngTemplateOutlet="layoutToggle"></ng-container>
         }
         @if (hasActionButtons) {
@@ -41,7 +41,7 @@
       <h3 class="margin-lr-3 ellipsis-title"><ng-container *ngTemplateOutlet="stepTitle"></ng-container></h3>
       <span class="toolbar-fill"></span>
       <div class="toolbar-actions">
-        @if (resource?._attachments && !showChat) {
+        @if (resource?._attachments) {
           <ng-container *ngTemplateOutlet="layoutToggle"></ng-container>
         }
         @if (attempts && !parent) {
@@ -72,12 +72,6 @@
         <mat-icon>navigate_next</mat-icon>
       </button>
     </span>
-  } @else if (isTabletOrSmaller()) {
-    <span class="step-nav-action" [matTooltip]="nextStepTooltip">
-      <button mat-icon-button [disabled]="isLoading || !canProceedToNextStep()" (click)="backToCourseDetail()" aria-label="Finish" i18n-aria-label>
-        <mat-icon>check</mat-icon>
-      </button>
-    </span>
   } @else {
     <span class="step-nav-action" [matTooltip]="nextStepTooltip">
       <button mat-raised-button color="accent" class="margin-lr-10" [disabled]="isLoading || !canProceedToNextStep()" (click)="backToCourseDetail()" i18n>Finish</button>
@@ -90,12 +84,6 @@
       <button mat-menu-item type="button" disabled>
         <mat-icon>block</mat-icon>
         <span>{{ stepDetail.unavailableResources + ' ' }}<span i18n>{stepDetail.unavailableResources, plural, =1 {resource is not available.} other {resources are not available.}}</span></span>
-      </button>
-    }
-    @if (hasAIProvider && stepDetail?.description) {
-      <button mat-menu-item type="button" (click)="showChat = !showChat">
-        <mat-icon>chat</mat-icon>
-        <span i18n>{showChat, select, true {Hide Course Chat} other {Show Course Chat}}</span>
       </button>
     }
     @if (attempts > 0) {
@@ -142,14 +130,6 @@
       {{ stepDetail.unavailableResources + ' ' }}
       <span i18n>{stepDetail.unavailableResources, plural, =1 {resource is not available.} other {resources are not available.}}</span>
     </span>
-  }
-  @if (hasAIProvider && stepDetail?.description) {
-    <button
-      mat-stroked-button
-      class="margin-lr-3"
-      (click)="showChat = !showChat" i18n>
-      {{ showChat ? 'Hide Course Chat' : 'Show Course Chat' }}
-    </button>
   }
   @if (attempts > 0) {
     <button
@@ -213,26 +193,16 @@
   }
 </ng-template>
 @if (stepDetail?.description || resource?._attachments) {
-  <div class="view-container view-full-height" [ngClass]="{'grid-view': showChat, 'flex-view': !isGridView && !showChat}">
-    @if (showChat) {
-      <planet-chat-window [context]="{type: 'coursestep', data: localizedStepInfo, resource: { id: resource?._id, attachments: resource?._attachments } }" [conversations]="conversations"></planet-chat-window>
-    }
-    @if (showChat) {
-      <div class="flex-view">
-        <ng-container *ngTemplateOutlet="stepViewContent"></ng-container>
-      </div>
-    } @else if (isMobile() && stepDetail?.description && resource?._attachments) {
+  <div class="view-container view-full-height" [ngClass]="{'flex-view': !isGridView}">
+    @if (isMobile() && stepDetail?.description && resource?._attachments) {
       <mat-tab-group class="tab-scroll-layout" preserveContent [(selectedIndex)]="stepTab">
         <mat-tab label="Step" i18n-label><ng-container *ngTemplateOutlet="stepPane"></ng-container></mat-tab>
         <mat-tab label="Resource" i18n-label><ng-container *ngTemplateOutlet="resourcePane"></ng-container></mat-tab>
       </mat-tab-group>
     } @else {
-      <ng-container *ngTemplateOutlet="stepViewContent"></ng-container>
-    }
-    <ng-template #stepViewContent>
       <ng-container *ngTemplateOutlet="stepPane"></ng-container>
       <ng-container *ngTemplateOutlet="resourcePane"></ng-container>
-    </ng-template>
+    }
     <ng-template #stepPane>
       @if (stepDetail?.description) {
         <planet-markdown class="description img-resize" [content]="stepDetail.description"></planet-markdown>
@@ -267,6 +237,33 @@
       }
     </ng-template>
   </div>
+  @if (chatAvailable) {
+    @if (chatOpened) {
+      <section class="assistant-panel mat-elevation-z8" [hidden]="!showChat" [ngClass]="{'assistant-sheet': usesSheet(), 'assistant-expanded': chatExpanded || isShortViewport()}" aria-label="Course Assistant" i18n-aria-label>
+        <div class="assistant-header">
+          <mat-icon class="assistant-avatar">lightbulb_outline</mat-icon>
+          <div class="assistant-title">
+            <span i18n>Course Assistant</span>
+            <span class="assistant-subtitle" i18n>Ask questions about this step</span>
+          </div>
+          @if (usesSheet() && !isShortViewport()) {
+            <button mat-icon-button type="button" (click)="chatExpanded = !chatExpanded" [attr.aria-pressed]="chatExpanded" aria-label="Full screen" i18n-aria-label>
+              <mat-icon>{{chatExpanded ? 'fullscreen_exit' : 'fullscreen'}}</mat-icon>
+            </button>
+          }
+          <button mat-icon-button type="button" (click)="showChat = false; chatExpanded = false" aria-label="Close" i18n-aria-label>
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+        <planet-chat-window [context]="{type: 'coursestep', data: localizedStepInfo, resource: { id: resource?._id, attachments: resource?._attachments } }" [conversations]="conversations"></planet-chat-window>
+      </section>
+    }
+    @if (!showChat) {
+      <button mat-fab color="accent" type="button" class="assistant-fab" (click)="showChat = true; chatOpened = true" aria-label="Course Assistant" i18n-aria-label matTooltip="Course Assistant" i18n-matTooltip matTooltipPosition="left">
+        <mat-icon>lightbulb_outline</mat-icon>
+      </button>
+    }
+  }
 } @else {
   <div class="view-container view-full-height" i18n>
       @if (isLoading) {
