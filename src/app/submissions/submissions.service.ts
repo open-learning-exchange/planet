@@ -529,7 +529,6 @@ export class SubmissionsService {
       const placeholder = createChartCanvas(300, 400);
       return placeholder.ctx ? renderNoDataPlaceholder(placeholder.ctx, placeholder.canvas, $localize`No data available`) : '';
     }
-    // Chart.js applies the pixel ratio itself; a fixed one gives the same image on every screen
     const canvas = Object.assign(document.createElement('canvas'), { width: 300, height: 400 });
     const chart = new Chart(canvas, {
       type, data: { labels, datasets },

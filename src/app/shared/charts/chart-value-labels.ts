@@ -1,6 +1,5 @@
 import type { Chart, ChartDataset, Plugin } from 'chart.js';
 
-// One label per bar; '\n' starts a second line
 export type LabelledDataset = ChartDataset & { valueLabels?: string[] };
 
 const lineHeight = 14;

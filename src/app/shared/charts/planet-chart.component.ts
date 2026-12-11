@@ -125,7 +125,6 @@ export class PlanetChartComponent implements OnChanges, OnDestroy {
     };
   }
 
-  // The card shows the question above the chart, so only the image gets the title, in a band above it
   private canvasWithBackground() {
     const ratio = this.chart.currentDevicePixelRatio;
     const canvas = document.createElement('canvas');
@@ -134,7 +133,6 @@ export class PlanetChartComponent implements OnChanges, OnDestroy {
     const fits = (line: string) => context.measureText(line).width <= this.chart.width - 16;
     const lines = this.exportTitle ? wrapText(this.exportTitle, fits) : [];
     const bandHeight = lines.length ? lines.length * titleLineHeight + 16 : 0;
-    // Sizing the canvas resets its context, so the font is set again below
     canvas.width = this.chart.canvas.width;
     canvas.height = this.chart.canvas.height + bandHeight * ratio;
     context.fillStyle = styleVariables.white;

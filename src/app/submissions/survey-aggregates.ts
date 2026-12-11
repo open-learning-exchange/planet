@@ -44,7 +44,6 @@ export const isChartable = (aggregate: QuestionAggregate): aggregate is ChoiceAg
 export const chartableQuestionIndexes = (questions: any[] = []): number[] =>
   questions.flatMap((question, index) => chartableTypes.includes(question.type) ? [ index ] : []);
 
-// Scaling the integer total before dividing keeps a half exact: 107 / 40 is 2.68, where toFixed gives 2.67
 const rounded = (total: number, divisor: number, places: number) => Math.round(total * 10 ** places / divisor) / 10 ** places;
 
 export const percent = (count: number, total: number) => total > 0 ? rounded(count * 100, total, 1) : 0;
