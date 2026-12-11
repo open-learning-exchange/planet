@@ -8,7 +8,7 @@ import { debounce } from 'rxjs/operators';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconButton, MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { MatFormField, MatLabel, MatError } from '@angular/material/form-field';
+import { MatFormField, MatLabel, MatError, MatHint } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatCheckbox } from '@angular/material/checkbox';
 
@@ -66,6 +66,7 @@ type HealthEventFormFields = keyof HealthEventFormControls;
     PlanetNumberValidatorDirective,
     PlanetRoundDirective,
     MatError,
+    MatHint,
     FormErrorMessagesComponent,
     MatCheckbox,
     PlanetMarkdownTextboxComponent,

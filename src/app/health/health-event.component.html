@@ -21,6 +21,7 @@
         <mat-form-field>
           <mat-label i18n>Blood Pressure</mat-label>
           <input matInput formControlName="bp">
+          <mat-hint i18n>e.g. 120/80</mat-hint>
           <mat-error><planet-form-error-messages [control]="healthForm.controls.bp"></planet-form-error-messages></mat-error>
         </mat-form-field>
         <mat-form-field>
@@ -36,6 +37,7 @@
         <mat-form-field>
           <mat-label i18n>Vision</mat-label>
           <input matInput formControlName="vision">
+          <mat-hint i18n>e.g. 20/20 or 6/6</mat-hint>
           <mat-error><planet-form-error-messages [control]="healthForm.controls.vision"></planet-form-error-messages></mat-error>
         </mat-form-field>
         <mat-form-field>
