@@ -70,7 +70,8 @@
       @if (item.doc.deletedDate) {
         <p class="km-deleted-voice" i18n>This message was deleted</p>
       } @else {
-        <planet-markdown class="img-resize" [content]="item.doc.message" [previewMode]="showLess" [limit]="previewLimit"></planet-markdown>
+        <planet-markdown class="img-resize" [content]="item.doc.message" [previewMode]="showLess" [limit]="previewLimit"
+          (imageClick)="showLess = false"></planet-markdown>
         @if (item.doc.chat) {
           <div class="chat-container">
             @for (conversation of (showLess ? (item.doc.news.conversations | slice:0:1) : item.doc.news.conversations); track conversation) {
