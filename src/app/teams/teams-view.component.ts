@@ -3,7 +3,7 @@ import { Router, ActivatedRoute, ParamMap, RouterLink } from '@angular/router';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatTab, MatTabGroup, MatTabLabel } from '@angular/material/tabs';
 import { Subject, forkJoin, of, throwError } from 'rxjs';
-import { takeUntil, switchMap, finalize, map, tap, catchError, distinctUntilChanged, skip } from 'rxjs/operators';
+import { takeUntil, switchMap, finalize, map, tap, catchError, distinctUntilChanged, skip, defaultIfEmpty } from 'rxjs/operators';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconAnchor, MatIconButton, MatButton, MatAnchor } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -31,6 +31,7 @@ import { PlanetCalendarComponent } from '@shared/calendar/planet-calendar.compon
 import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.component';
 import { TruncateTextPipe } from '@shared/text/truncate-text.pipe';
 import { planetAndParentId } from '@shared/utils';
+import { UploadService } from '@shared/uploads/upload.service';
 
 import { TeamsService } from './teams.service';
 import { NewsService } from '../news/news.service';
@@ -157,7 +158,8 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
     private reportsService: ReportsService,
     private stateService: StateService,
     private tasksService: TasksService,
-    private deviceInfoService: DeviceInfoService
+    private deviceInfoService: DeviceInfoService,
+    private uploadService: UploadService
   ) {}
 
   ngOnInit() {
@@ -174,6 +176,8 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
       this.setTasks(tasks);
     });
     this.route.paramMap.pipe(takeUntil(this.onDestroy$), skip(1)).subscribe(params => this.selectLinkedTab(params));
+    // A resource edited from this team's dialog shows its new version only once its upload lands
+    this.uploadService.saved$.pipe(takeUntil(this.onDestroy$)).subscribe(() => this.getMembers().subscribe());
   }
 
   ngAfterViewChecked() {
@@ -736,11 +740,14 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
       maxHeight: '90vh',
       data: {
         okClick: (resources: any[]) => {
-          this.teamsService.linkResourcesToTeam(resources, this.team)
-            .pipe(switchMap(() => this.getMembers())).subscribe(() => {
-              dialogRef.close();
-              this.dialogsLoadingService.stop();
-            });
+          dialogRef.close();
+          this.dialogsLoadingService.stop();
+          // A new resource is linked once its upload saves, so a cancelled upload leaves no link behind
+          forkJoin(resources.map(picked => this.uploadService.whenSaved(picked.doc._id))).pipe(
+            defaultIfEmpty([]),
+            switchMap(() => this.teamsService.linkResourcesToTeam(resources, this.team)),
+            switchMap(() => this.getMembers())
+          ).subscribe();
         },
         excludeIds: this.resources.filter(r => r.resource).map(r => r.resource._id),
         canAdd: true, db: this.dbName, linkId: this.teamId, resource

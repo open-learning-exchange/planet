@@ -180,7 +180,8 @@ describe('UsersAchievementsUpdateComponent', () => {
     component.updateAchievements(component.docInfo, component.editForm.value, {});
 
     expect(couchServiceMock.putDocumentWithFiles).toHaveBeenCalledWith(
-      'achievements', expect.objectContaining({ _id: 'user1@undefined', resumeFileName: 'my cv.pdf' }), { 'resume.pdf': resume }
+      'achievements', expect.objectContaining({ _id: 'user1@undefined', resumeFileName: 'my cv.pdf' }), { 'resume.pdf': resume },
+      expect.any(Function)
     );
     expect(couchServiceMock.post).not.toHaveBeenCalled();
     expect(userServiceMock.updateUser).not.toHaveBeenCalled();

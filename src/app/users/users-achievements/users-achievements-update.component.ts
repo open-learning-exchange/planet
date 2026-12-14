@@ -2,7 +2,7 @@ import { Component, OnInit, ViewEncapsulation, OnDestroy, HostListener, ViewChil
 import { FormArray, FormControl, FormGroup, NonNullableFormBuilder, Validators, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { combineLatest, Subject, interval, merge, of, race } from 'rxjs';
-import { catchError, takeUntil, debounce, filter, startWith, take, switchMap } from 'rxjs/operators';
+import { catchError, takeUntil, debounce, filter, startWith, take, switchMap, tap } from 'rxjs/operators';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconButton, MatAnchor, MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -29,6 +29,7 @@ import { PlanetMarkdownTextboxComponent } from '@shared/markdown/planet-markdown
 import { SubmitDirective } from '@shared/dialogs/submit.directive';
 import { TruncateTextPipe } from '@shared/text/truncate-text.pipe';
 import { FullNamePipe } from '@shared/text/full-name.pipe';
+import { UploadService } from '@shared/uploads/upload.service';
 
 import { UsersAchievementsService } from './users-achievements.service';
 import { CustomValidators } from '../../validators/custom-validators';
@@ -136,6 +137,7 @@ export class UsersAchievementsUpdateComponent implements OnInit, OnDestroy, CanC
   existingResumeAttachment: any = null;
   private submitAfterPending = false;
   @ViewChild('resumeInput') resumeInput?: FileUploadComponent;
+  @ViewChild(SubmitDirective) submitDirective?: SubmitDirective;
   get achievements(): FormArray<AchievementFormGroup> {
     return this.editForm.controls.achievements;
   }
@@ -158,7 +160,8 @@ export class UsersAchievementsUpdateComponent implements OnInit, OnDestroy, CanC
     private dialogsFormService: DialogsFormService,
     private stateService: StateService,
     private validatorService: ValidatorService,
-    private dialog: MatDialog
+    private dialog: MatDialog,
+    private uploadService: UploadService
   ) {
     this.createForm();
     this.createProfileForm();
@@ -461,6 +464,12 @@ export class UsersAchievementsUpdateComponent implements OnInit, OnDestroy, CanC
   }
 
   onSubmit() {
+    // The queued upload carries the revision this form was opened at, so a save now would make it conflict
+    if (this.uploadService.isPending(this.docInfo._id)) {
+      this.submitDirective?.closeSpinner();
+      this.planetMessageService.showAlert($localize`Your achievements are still uploading. Save your changes once they finish`);
+      return;
+    }
     this.submitAttempted = true;
     if (this.resumeUploadError) {
       this.planetMessageService.showAlert($localize`Please upload your CV/Resume as a PDF file`);
@@ -537,15 +546,28 @@ export class UsersAchievementsUpdateComponent implements OnInit, OnDestroy, CanC
       }
     }
 
-    const saveAchievements = this.resumeFile ?
-      this.couchService.putDocumentWithFiles(this.dbName, achievementsDoc, { [this.resumeAttachmentKey]: this.resumeFile }) :
-      this.couchService.post(this.dbName, achievementsDoc);
-    saveAchievements.pipe(
-      switchMap(() => this.userService.updateUser(userInfo))
-    ).subscribe(() => {
-      this.resumeFile = null;
+    const afterSave = switchMap(() => this.userService.updateUser(userInfo));
+    const savedMessage = $localize`Achievements successfully updated`;
+    if (this.resumeFile) {
+      const resumeFile = this.resumeFile;
+      // The upload carries the whole achievements save, not just the file
+      const label = $localize`Achievements: ${resumeFile.name}`;
+      this.uploadService.start({
+        docId: achievementsDoc._id,
+        label,
+        link: this.router.createUrlTree([ '..' ], { relativeTo: this.route }).toString(),
+        bytes: resumeFile.size,
+        save: (onProgress) => this.couchService.putDocumentWithFiles(
+          this.dbName, achievementsDoc, { [this.resumeAttachmentKey]: resumeFile }, onProgress
+        ).pipe(afterSave, tap(() => this.planetMessageService.showMessage(savedMessage)))
+      });
+      this.goBack();
+      this.planetMessageService.showMessage($localize`Uploading: ${label}`);
+      return;
+    }
+    this.couchService.post(this.dbName, achievementsDoc).pipe(afterSave).subscribe(() => {
       this.resumeMarkedForDeletion = false;
-      this.planetMessageService.showMessage($localize`Achievements successfully updated`);
+      this.planetMessageService.showMessage(savedMessage);
       this.goBack();
     }, (err) => {
       this.planetMessageService.showAlert($localize`There was an error updating your achievements`);

@@ -4,7 +4,7 @@ import {
 } from '@angular/forms';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { Observable, of, forkJoin, combineLatest, race, interval, from } from 'rxjs';
-import { switchMap, first, debounce, map, startWith } from 'rxjs/operators';
+import { switchMap, first, debounce, map, startWith, tap } from 'rxjs/operators';
 import { NgClass, AsyncPipe } from '@angular/common';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconAnchor, MatIconButton, MatButton } from '@angular/material/button';
@@ -32,6 +32,7 @@ import { FormErrorMessagesComponent } from '@shared/forms/form-error-messages.co
 import { PlanetMarkdownTextboxComponent } from '@shared/markdown/planet-markdown-textbox.component';
 import { PlanetTagInputComponent } from '@shared/forms/tags/planet-tag-input.component';
 import { SubmitDirective } from '@shared/dialogs/submit.directive';
+import { UploadService } from '@shared/uploads/upload.service';
 
 import * as constants from './resources.constants';
 import { ValidatorService } from '../validators/validator.service';
@@ -164,6 +165,7 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
     private route: ActivatedRoute,
     private stateService: StateService,
     private resourcesService: ResourcesService,
+    private uploadService: UploadService
   ) {
     // Adds the dropdown lists to this component
     Object.assign(this, constants);
@@ -298,6 +300,13 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
   }
 
   onSubmit() {
+    // The queued upload carries the revision this form was opened at, so a save now would make it conflict
+    if (this.existingResource._id && this.uploadService.isPending(this.existingResource._id)) {
+      this.submitDirective?.closeSpinner();
+      this.submitFailed.emit();
+      this.planetMessageService.showAlert($localize`This resource is still uploading. Save your changes once it finishes`);
+      return;
+    }
     if (this.attachmentMarkedForDeletion) {
       delete this.existingResource.doc._attachments;
     }
@@ -324,7 +333,18 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
       const newResource = Object.assign({ _id: this.newResourceId }, existingData, this.resourceForm.value, resource);
       const message = (this.pageType === 'Edit' ? $localize`Edited resource: ` : $localize`Added resource: `) + newResource.title;
       const currentTags = (this.existingResource.tags || []).map(tag => tag._id);
-      if (JSON.stringify(existingData) !== JSON.stringify(newResource) || !deepEqual(currentTags, this.tags.value)) {
+      if (Object.keys(files).length) {
+        this.uploadService.start({
+          docId: newResource._id,
+          label: newResource.title,
+          link: `/resources/view/${newResource._id}`,
+          bytes: Object.values<File>(files).reduce((total, file) => total + file.size, 0),
+          save: (onProgress) => this.updateResource(newResource, files, onProgress).pipe(
+            tap(() => this.planetMessageService.showMessage(message))
+          )
+        });
+        this.afterResourceUpdate($localize`Uploading: ${newResource.title}`, newResource);
+      } else if (JSON.stringify(existingData) !== JSON.stringify(newResource) || !deepEqual(currentTags, this.tags.value)) {
         this.updateResource(newResource, files).subscribe(
           (resourceRes) => this.afterResourceUpdate(message, resourceRes),
           () => this.saveFailed()
@@ -355,11 +375,12 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
     }
   }
 
-  updateResource(resourceInfo, files) {
+  updateResource(resourceInfo, files, onProgress?) {
     return this.resourcesService.updateResource(
       { ...resourceInfo, updatedDate: this.couchService.datePlaceholder, privateFor: resourceInfo.private ? this.privateFor : undefined },
       files,
-      { newTags: this.tags.value, existingTags: this.existingResource.tags }
+      { newTags: this.tags.value, existingTags: this.existingResource.tags },
+      onProgress
     ).pipe(
       switchMap(([ res ]) => forkJoin([
         this.couchService.get(`resources/${res.id}`),

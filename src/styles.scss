@@ -1198,6 +1198,11 @@ body {
     color: v.$grey;
   }
 
+  .mat-mdc-menu-panel.upload-menu {
+    width: 360px;
+    max-width: calc(100vw - 32px);
+  }
+
   .mat-mdc-menu-panel.notification-menu {
     overflow: hidden;
 

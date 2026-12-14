@@ -1,7 +1,7 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable } from '@angular/core';
 import { HttpHeaders, HttpClient, HttpRequest, HttpEvent, HttpEventType, HttpResponse } from '@angular/common/http';
 import { Observable, of, empty, throwError, forkJoin } from 'rxjs';
-import { catchError, map, expand, toArray, flatMap, switchMap, tap, filter, finalize } from 'rxjs/operators';
+import { catchError, map, expand, toArray, flatMap, switchMap, tap, filter } from 'rxjs/operators';
 
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { normalizedContentType } from '@shared/utils';
@@ -20,8 +20,6 @@ export class CouchService {
   private baseUrl = environment.couchAddress;
   private reqNum = 0;
   datePlaceholder = new DatePlaceholder();
-  private progress = signal<number | null>(null);
-  uploadProgress = this.progress.asReadonly();
 
   constructor(
     private http: HttpClient,
@@ -76,7 +74,7 @@ export class CouchService {
     return this.formatHttpReq(this.http.get(url, { ...httpOpts, responseType: 'blob' as const })) as Observable<Blob>;
   }
 
-  putDocumentWithFiles(db: string, doc: any, files: { [name: string]: File }) {
+  putDocumentWithFiles(db: string, doc: any, files: { [name: string]: File }, onProgress = (loaded: number, total: number) => {}) {
     const boundary = this.randomId();
     return this.currentTime().pipe(
       switchMap((date) => {
@@ -99,15 +97,29 @@ export class CouchService {
         return this.couchDBReq('put', `${db}/${encodeURIComponent(docWithFiles._id)}`, opts, body).pipe(
           tap((event: HttpEvent<any>) => {
             if (event.type === HttpEventType.UploadProgress) {
-              this.progress.set(Math.floor(100 * event.loaded / event.total));
+              onProgress(event.loaded, event.total);
             }
           }),
           filter((event: HttpEvent<any>): event is HttpResponse<any> => event.type === HttpEventType.Response),
           map(response => response.body),
-          finalize(() => this.progress.set(null))
+          catchError(error => error.status === 409 && doc._rev ? this.landedEdit(db, docWithFiles, files, error) : throwError(() => error))
         );
       })
     );
+  }
+
+  // A 409 on an edit may be this write landing earlier (a lost response, or a retry after a later step failed).
+  // It did if the next revision holds these files, added at that revision; anything else is another member's edit
+  private landedEdit(db: string, doc: any, files: { [name: string]: File }, conflict) {
+    return this.get(`${db}/${encodeURIComponent(doc._id)}`).pipe(switchMap((landed: any) => {
+      const generation = parseInt(landed._rev, 10);
+      const holdsFiles = Object.entries(files).every(([ name, file ]) =>
+        landed._attachments?.[name]?.length === file.size && landed._attachments[name].revpos === generation
+      );
+      return generation === parseInt(doc._rev, 10) + 1 && holdsFiles ?
+        of({ ok: true, id: landed._id, rev: landed._rev }) :
+        throwError(() => conflict);
+    }));
   }
 
   randomId() {
