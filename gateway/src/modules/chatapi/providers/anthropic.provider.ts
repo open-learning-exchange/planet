@@ -12,7 +12,7 @@ export async function anthropicChat(client: Anthropic, request: ProviderChatRequ
     'system': request.instructions,
     'messages': request.messages,
     // Automatic caching: each turn reads the prefix the last turn cached
-    'cache_control': { 'type': 'ephemeral' }
+    'cache_control': request.oneShot ? undefined : { 'type': 'ephemeral' }
   }, { 'signal': request.signal });
   stream.on('text', (delta) => request.onDelta?.(delta));
 

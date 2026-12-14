@@ -12,6 +12,8 @@ const EXTRACTED_TEXT_CACHE_SIZE = 32;
 const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 // Under nginx's proxy_read_timeout, which also restarts with each piece of text, so the gateway answers first
 const PROVIDER_DEADLINE_MS = 120000;
+// A reasoning model can think for minutes on a large prompt before its first word
+const ONE_SHOT_FIRST_TEXT_MS = 10 * 60 * 1000;
 
 const extractedTexts = new Map<string, Promise<string>>();
 
@@ -143,7 +145,7 @@ export async function aiChat(
   instructions: string,
   context: any = '',
   callback?: (response: string) => void,
-  firstTextMs?: number
+  oneShot = false
 ): Promise<string> {
   return withDeadline(provider, async (signal, send) => {
     const result = await runProviderChat(provider, {
@@ -151,8 +153,9 @@ export async function aiChat(
       'messages': await withReference(messages, context),
       'instructions': instructions || undefined,
       'onDelta': callback && send,
+      oneShot,
       signal
     });
     return result.text;
-  }, callback, firstTextMs);
+  }, callback, oneShot && callback ? ONE_SHOT_FIRST_TEXT_MS : undefined);
 }

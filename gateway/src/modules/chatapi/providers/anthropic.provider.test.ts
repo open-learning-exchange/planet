@@ -32,6 +32,14 @@ describe('Anthropic provider', () => {
     });
   });
 
+  it('does not pay to cache a one-shot turn', async () => {
+    const client = clientEnding([ text('answer') ], 'end_turn');
+
+    await anthropicChat(client, { ...baseRequest(), 'oneShot': true });
+
+    expect(client.messages.stream.mock.calls[0][0].cache_control).toBeUndefined();
+  });
+
   it('streams each piece of text and answers with the text blocks only', async () => {
     const client = clientEnding([ { 'type': 'thinking', 'thinking': '' }, text('an'), text('swer') ], 'end_turn', [ 'an', 'swer' ]);
     const deltas: string[] = [];

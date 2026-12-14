@@ -78,7 +78,7 @@ import {
           subscriber.complete();
         }
       };
-      socket.onclose = () => subscriber.error(new Error('WebSocket connection error'));
+      socket.onclose = () => subscriber.error(new Error($localize`The AI service cannot be reached`));
       return () => socket.close();
     });
   }

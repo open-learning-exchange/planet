@@ -296,14 +296,14 @@ describe('provider deadline and failures', () => {
     await expect(aiChat(history, provider('deepseek'), '', '', () => undefined)).rejects.toMatchObject({ 'statusCode': 502 });
   });
 
-  it('waits longer for the first text when asked, for a model that thinks before writing', async () => {
+  it('gives a one-shot turn longer for its first text, for a model that thinks before writing', async () => {
     vi.useFakeTimers();
     mocks.completionsCreate.mockResolvedValue((async function* () {
       await new Promise((resolve) => setTimeout(resolve, 300000));
       yield { 'choices': [ { 'delta': { 'content': 'answer' } } ] };
     })());
 
-    const reply = aiChat(history, provider('deepseek'), '', '', () => undefined, 600000);
+    const reply = aiChat(history, provider('deepseek'), '', '', () => undefined, true);
     await vi.advanceTimersByTimeAsync(300000);
     await expect(reply).resolves.toEqual('answer');
   });
@@ -317,7 +317,7 @@ describe('provider deadline and failures', () => {
       yield { 'choices': [ { 'delta': { 'content': 'two' } } ] };
     })());
 
-    const reply = expect(aiChat(history, provider('deepseek'), '', '', () => undefined, 600000))
+    const reply = expect(aiChat(history, provider('deepseek'), '', '', () => undefined, true))
       .rejects.toMatchObject({ 'statusCode': 504 });
     await vi.advanceTimersByTimeAsync(430000);
     await reply;

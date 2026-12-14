@@ -37,6 +37,7 @@ export interface ProviderChatRequest {
     name: string;
     schema: Record<string, unknown>;
   };
+  oneShot?: boolean;
   signal?: AbortSignal;
 }
 

@@ -26,6 +26,7 @@ import { ManagerService } from '../manager-dashboard/manager.service';
 import { attachNamesToPlanets, codeToPlanetName, fullLabel } from '../manager-dashboard/reports/reports.utils';
 import { environment } from '../../environments/environment';
 import { ChoiceAggregate, RatingAggregate, aggregateSurvey, isChartable, percent } from './survey-aggregates';
+import { surveyAnalysisPayload } from './survey-analysis';
 
 export interface SurveyPdfOptions extends DialogFormValueMap {
   includeCharts: boolean;
@@ -640,45 +641,13 @@ export class SubmissionsService {
     }
   }
 
-  async analyseResponses(exam: any, submissions: any) {
-    const getResponse = (answer, type) => {
-      let result;
-      switch (type) {
-        case 'select':
-          result = answer.value.text;
-          break;
-        case 'selectMultiple':
-          result = answer.value.map(item => item.text).join(', ');
-          break;
-        case 'ratingScale':
-          result = `Rating: ${answer.value} (on 1-9 scale)`;
-          break;
-        default:
-          result = answer.value;
-      }
-      return result;
-    };
-
-    const payload = exam.questions.map((question, questionIndex) => {
-      const responses = submissions.map(submission => ({
-        response: getResponse(submission.answers[questionIndex], question.type)
-      }));
-
-      const payloadItem = {
-        question: `Question ${questionIndex + 1} - ${question.body}`,
-        type: question.type,
-        choices: question.choices,
-        responses
-      };
-
-      return payloadItem;
-    });
-
+  async analyseResponses(survey: any, submissions: any[]) {
     let response;
     try {
-      const payloadString = JSON.stringify(payload, null, 2);
+      const language = new Intl.DisplayNames(this.localeId, { type: 'language' }).of(this.localeId);
+      const payload = JSON.stringify(surveyAnalysisPayload(survey, submissions));
       const final = await lastValueFrom(this.chatService.streamPrompt({
-        content: surveyAnalysisPrompt(exam.type, exam.name, exam.description, payloadString),
+        content: surveyAnalysisPrompt(language, payload),
         save: false
       }).pipe(filter(message => message.type === 'final')));
       response = { chat: final.completionText };
