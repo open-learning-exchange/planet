@@ -11,11 +11,14 @@ interface ResourceAttachment {
 
 interface ResourceDocumentWithAttachments {
   openWhichFile?: string;
+  coverFileName?: string;
   _attachments?: Record<string, ResourceAttachment>;
 }
 
 const attachmentsFor = (doc?: ResourceDocumentWithAttachments | null): Record<string, ResourceAttachment> =>
-  doc?._attachments ?? {};
+  Object.fromEntries(Object.entries(doc?._attachments ?? {}).filter(([ name ]) => name !== doc?.coverFileName));
+
+export const resourceFileNames = (doc?: ResourceDocumentWithAttachments | null): string[] => Object.keys(attachmentsFor(doc));
 
 export const resourceAttachmentFilename = (doc?: ResourceDocumentWithAttachments | null): string => {
   const attachments = attachmentsFor(doc);
@@ -30,7 +33,7 @@ const fileTypeFor = (value: string) => fileTypes.find(fileType => fileType.value
 const matchFileType = (contentType?: string | null) => fileTypes.find(({ pattern }) => contentType && pattern?.test(contentType));
 
 const attachmentFileType = (doc: ResourceDocumentWithAttachments, filename: string) => {
-  const storedType = attachmentsFor(doc)[filename]?.content_type?.split(';')[0].trim().toLowerCase();
+  const storedType = doc._attachments?.[filename]?.content_type?.split(';')[0].trim().toLowerCase();
   return matchFileType(storedType) ?? matchFileType(mime.getType(filename)) ?? fileTypeFor('other');
 };
 

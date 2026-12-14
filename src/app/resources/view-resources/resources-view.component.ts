@@ -29,7 +29,7 @@ import { environment } from '../../../environments/environment';
 import { ResourcesService } from '../resources.service';
 import * as constants from '../resources.constants';
 import { ResourcesViewerComponent } from './resources-viewer.component';
-import { formatResourceAttachmentSize, formatResourceAttachmentsSize } from '../resources.utils';
+import { formatResourceAttachmentSize, formatResourceAttachmentsSize, resourceFileNames } from '../resources.utils';
 
 @Component({
   templateUrl: './resources-view.component.html',
@@ -122,7 +122,7 @@ export class ResourcesViewComponent implements OnInit, OnDestroy {
           return;
         }
         this.isLoading = false;
-        const attachmentCount = Object.keys(this.resource.doc?._attachments || {}).length;
+        const attachmentCount = resourceFileNames(this.resource.doc).length;
         this.formattedFileSize = attachmentCount > 1 ? formatResourceAttachmentsSize(this.resource.doc) : '';
         this.downloadFileSize = formatResourceAttachmentSize(this.resource.doc);
         this.isUserEnrolled = this.userService.shelf.resourceIds.includes(this.resource._id);

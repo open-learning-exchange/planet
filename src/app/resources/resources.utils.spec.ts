@@ -1,5 +1,5 @@
 import {
-  formatResourceAttachmentSize, formatResourceAttachmentsSize, resourceAttachmentFilename, resourceFileType
+  formatResourceAttachmentSize, formatResourceAttachmentsSize, resourceAttachmentFilename, resourceFileNames, resourceFileType
 } from './resources.utils';
 
 describe('resource attachment utilities', () => {
@@ -49,6 +49,20 @@ describe('resource attachment utilities', () => {
     expect(resourceAttachmentFilename({ openWhichFile: '', _attachments: attachments })).toBe('index.html');
     expect(resourceAttachmentFilename({ openWhichFile: 'missing.html', _attachments: attachments })).toBe('index.html');
     expect(formatResourceAttachmentSize({ openWhichFile: '', _attachments: attachments })).toBe('48.8 KB');
+  });
+
+  it('leaves the cover out of the resource file', () => {
+    const coveredDoc = {
+      coverFileName: 'cover/photo.jpg',
+      _attachments: {
+        'cover/photo.jpg': { length: 40000, content_type: 'image/jpeg' },
+        'lesson.pdf': { length: 10240, content_type: 'application/pdf' }
+      }
+    };
+    expect(resourceFileNames(coveredDoc)).toEqual([ 'lesson.pdf' ]);
+    expect(resourceAttachmentFilename(coveredDoc)).toBe('lesson.pdf');
+    expect(resourceFileType(coveredDoc)?.value).toBe('pdf');
+    expect(formatResourceAttachmentsSize(coveredDoc)).toBe('10 KB');
   });
 
   it.each([

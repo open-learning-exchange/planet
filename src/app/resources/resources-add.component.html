@@ -44,6 +44,19 @@
           <div class="collections-field">
             <planet-tag-input [formControl]="tags" [db]="dbName" mode="add"></planet-tag-input>
           </div>
+          <div>
+            <label class="cover-label" i18n>Cover image</label>
+            <planet-file-upload
+              accept="image/*"
+              [imagePreview]="true"
+              [maxFiles]="1"
+              [maxSizeMb]="10"
+              [typePills]="['IMG']"
+              hint="Recommended: a square image under 10 MB. Covers are cropped to fit." i18n-hint
+              [existingAttachments]="existingCoverAttachments"
+              (stateChange)="onCoverStateChange($event)">
+            </planet-file-upload>
+          </div>
         </div>
       </mat-expansion-panel>
 
