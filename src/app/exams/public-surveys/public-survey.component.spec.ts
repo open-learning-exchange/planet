@@ -18,7 +18,7 @@ describe('PublicSurveyComponent', () => {
   const surveyResponse = {
     survey: {
       _id: 'survey-1',
-      _rev: '1-a',
+      questionsVersion: 'v1',
       name: 'Community Health Check',
       description: 'A few questions about how the health post is serving you.',
       questions: [

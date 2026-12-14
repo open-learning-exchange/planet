@@ -43,6 +43,12 @@ const response = () => {
   return res;
 };
 
+const openForm = async () => {
+  const read = response();
+  await getPublicSurvey(request(), read);
+  return read.json.mock.calls[0][0].survey.questionsVersion;
+};
+
 describe('public surveys', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -73,11 +79,10 @@ describe('public surveys', () => {
     { 'sent': ' other ', 'stored': 'other' }
   ])('stores the respondent gender "$sent" as $stored', async ({ sent, stored }) => {
     mocks.insertSubmission.mockResolvedValue({ 'id': 'submission-1', 'rev': '1-a' });
+    const questionsVersion = await openForm();
     const res = response();
 
-    await createPublicSurveySubmission(
-      request({ 'surveyRev': '1-a', 'answers': [ tap, '4' ], 'user': { 'gender': sent } }), res
-    );
+    await createPublicSurveySubmission(request({ questionsVersion, 'answers': [ tap, '4' ], 'user': { 'gender': sent } }), res);
 
     expect(res.status).toHaveBeenCalledWith(201);
     expect(mocks.insertSubmission.mock.calls[0][0].user.gender).toBe(stored);
@@ -102,21 +107,20 @@ describe('public surveys', () => {
     expect(mocks.insertSubmission).not.toHaveBeenCalled();
   });
 
-  it('rejects answers to a survey that changed after the form was opened', async () => {
-    const read = response();
-    await getPublicSurvey(request(), read);
-    const surveyRev = read.json.mock.calls[0][0].survey._rev;
-    mocks.getSurvey.mockResolvedValue({
-      ...publicSurvey,
-      '_rev': '2-b',
-      'questions': [ publicSurvey.questions[0], { 'body': 'How far is it, in minutes?', 'type': 'input' } ]
-    });
+  it.each([
+    { 'edit': 'a reworded question', 'status': 409,
+      'override': { 'questions': [ publicSurvey.questions[0], { 'body': 'How far is it, in minutes?', 'type': 'input' } ] } },
+    { 'edit': 'a new name', 'status': 201, 'override': { 'name': 'Water access 2027' } }
+  ])('answers $status to a form opened before $edit', async ({ override, status }) => {
+    const questionsVersion = await openForm();
+    mocks.getSurvey.mockResolvedValue({ ...publicSurvey, '_rev': '2-b', ...override });
+    mocks.insertSubmission.mockResolvedValue({ 'id': 'submission-1', 'rev': '1-a' });
     const submit = response();
 
-    await createPublicSurveySubmission(request({ surveyRev, 'answers': [ tap, '4' ] }), submit);
+    await createPublicSurveySubmission(request({ questionsVersion, 'answers': [ tap, '4' ] }), submit);
 
-    expect(submit.status).toHaveBeenCalledWith(409);
-    expect(mocks.insertSubmission).not.toHaveBeenCalled();
+    expect(submit.status).toHaveBeenCalledWith(status);
+    expect(mocks.insertSubmission).toHaveBeenCalledTimes(status === 201 ? 1 : 0);
   });
 
   it('serves a public survey without its answer key', async () => {
