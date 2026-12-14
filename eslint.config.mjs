@@ -354,5 +354,8 @@ export default defineConfig([globalIgnores(["projects/**/*", "gateway/**/*"]), {
     languageOptions: {
       parser: templateParser,
     },
-    rules: angularTemplate.configs.all.rules,
+    rules: {
+      ...angularTemplate.configs.recommended.rules,
+      "@html-eslint/angular-template/id-naming-convention": ["error", "kebab-case"]
+    }
 }]);
