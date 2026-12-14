@@ -356,6 +356,8 @@ export default defineConfig([globalIgnores(["projects/**/*", "gateway/**/*"]), {
     },
     rules: {
       ...angularTemplate.configs.recommended.rules,
-      "@html-eslint/angular-template/id-naming-convention": ["error", "kebab-case"]
+      "@html-eslint/angular-template/id-naming-convention": ["error", "kebab-case"],
+      "@html-eslint/angular-template/no-ineffective-attrs": "warn",
+      "@html-eslint/angular-template/no-invalid-attr-value": "warn"
     }
 }]);
