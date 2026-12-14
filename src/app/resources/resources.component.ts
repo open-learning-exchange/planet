@@ -46,7 +46,6 @@ import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { DialogGuardService } from '@shared/dialogs/dialog-guard.service';
 import { SearchService } from '@shared/search/search.service';
 import { DeviceInfoService } from '@shared/ui/device-info.service';
-import { coverUrl } from '@shared/ui/cover';
 import { PlanetFilteredAmountComponent } from '@shared/tables/planet-filtered-amount.component';
 import { ListToolbarComponent, ActiveFilter, searchSelectionFilters } from '@shared/tables/list-toolbar.component';
 import { ListActionsComponent } from '@shared/tables/list-actions.component';
@@ -61,7 +60,9 @@ import { SearchFieldComponent } from '@shared/search/search-field.component';
 
 import { ResourcesService } from './resources.service';
 import { environment } from '../../environments/environment';
-import { formatResourceAttachmentSize, resourceAttachmentFilename, resourceFileType, resourceFileTypeValue } from './resources.utils';
+import {
+  formatResourceAttachmentSize, resourceAttachmentFilename, resourceCoverUrl, resourceFileType, resourceFileTypeValue
+} from './resources.utils';
 import { ResourcesSearchComponent, resourcesSearchCategories } from './search-resources/resources-search.component';
 import { levelList } from './resources.constants';
 import { FeedbackDirective } from '../feedback/feedback.directive';
@@ -272,8 +273,7 @@ export class ResourcesComponent implements OnInit, AfterViewInit, OnDestroy {
         downloadUrl: downloadFilename ? this.urlPrefix + couchAttachmentPath(resource._id, downloadFilename) : '',
         downloadFileSize: formatResourceAttachmentSize(resource.doc, downloadFilename),
         fileTypeLabel: resourceFileType(resource.doc)?.label,
-        coverUrl: resource.doc._attachments?.[resource.doc.coverFileName] ?
-          coverUrl(this.dbName, resource.doc, this.parent ? this.planetConfiguration.parentDomain : undefined) : ''
+        coverUrl: resourceCoverUrl(resource.doc, this.parent ? this.planetConfiguration.parentDomain : undefined)
       };
     });
   }

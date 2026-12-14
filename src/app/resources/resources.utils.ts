@@ -1,6 +1,7 @@
 import mime from 'mime';
 
 import { formatBytes } from '@shared/utils';
+import { coverUrl } from '@shared/ui/cover';
 
 import { fileTypes } from './resources.constants';
 
@@ -19,6 +20,9 @@ const attachmentsFor = (doc?: ResourceDocumentWithAttachments | null): Record<st
   Object.fromEntries(Object.entries(doc?._attachments ?? {}).filter(([ name ]) => name !== doc?.coverFileName));
 
 export const resourceFileNames = (doc?: ResourceDocumentWithAttachments | null): string[] => Object.keys(attachmentsFor(doc));
+
+export const resourceCoverUrl = (doc: ResourceDocumentWithAttachments & { _id?: string }, parentDomain?: string): string =>
+  doc._attachments?.[doc.coverFileName] ? coverUrl('resources', doc, parentDomain) : '';
 
 export const resourceAttachmentFilename = (doc?: ResourceDocumentWithAttachments | null): string => {
   const attachments = attachmentsFor(doc);

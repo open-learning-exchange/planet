@@ -90,6 +90,9 @@
 
   <div class="view-container view-full-height" [ngClass]="{'full-view-container':fullView==='on'}">
     <div class="resource-detail bg-light-grey" [ngClass]="{'invisible':fullView==='on'}">
+      @if (coverImageUrl) {
+        <img class="resource-cover" [src]="coverImageUrl" alt="Resource cover" i18n-alt>
+      }
       <planet-rating [rating]="resource?.rating" [item]="resource.doc" [parent]="parent" [ratingType]="'resource'"></planet-rating>
       @if (formattedFileSize) {
         <p><b i18n>Total File Size:</b>{{' ' + formattedFileSize}}</p>
