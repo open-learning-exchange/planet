@@ -276,7 +276,7 @@
         } @else {
           <div class="card-grid">
             @for (resource of resources; track resource) {
-              <mat-card (click)="openResource(resource.resource._id)" i18n-matTooltip matTooltip="There is no content for this resource" [matTooltipDisabled]="resource.resource?._attachments" class="cursor-pointer">
+              <mat-card (click)="openResource(resource.resource._id)" i18n-matTooltip matTooltip="There is no content for this resource" [matTooltipDisabled]="hasResourceFile(resource.resource)" class="cursor-pointer">
                 <div class="mat-subtitle-1">
                   <span class="resource-title-wrapper">
                     <planet-resource-icon [resource]="resource.resource"></planet-resource-icon><b>{{resource.resource.title | truncateText:75}}</b>

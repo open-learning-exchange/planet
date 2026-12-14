@@ -1,6 +1,6 @@
 import {
-  formatResourceAttachmentSize, formatResourceAttachmentsSize, resourceAttachmentFilename, resourceCoverUrl, resourceFileNames,
-  resourceFileType
+  formatResourceAttachmentSize, formatResourceAttachmentsSize, hasResourceFile, resourceAttachmentFilename, resourceCoverUrl,
+  resourceFileNames, resourceFileType
 } from './resources.utils';
 
 describe('resource attachment utilities', () => {
@@ -64,6 +64,8 @@ describe('resource attachment utilities', () => {
     expect(resourceAttachmentFilename(coveredDoc)).toBe('lesson.pdf');
     expect(resourceFileType(coveredDoc)?.value).toBe('pdf');
     expect(formatResourceAttachmentsSize(coveredDoc)).toBe('10 KB');
+    expect(hasResourceFile(coveredDoc)).toBe(true);
+    expect(hasResourceFile({ ...coveredDoc, _attachments: { 'cover/photo.jpg': { length: 40000 } } })).toBe(false);
   });
 
   it('builds a cover URL only when the cover is attached', () => {

@@ -85,6 +85,7 @@ export class ResourcesViewComponent implements OnInit, OnDestroy {
   resourceId: string;
   constantsOptions = constants;
   languageOptions = languages;
+  hasFile = false;
   readonly isMobile = this.deviceInfoService.isMobile;
 
   constructor(
@@ -124,6 +125,7 @@ export class ResourcesViewComponent implements OnInit, OnDestroy {
         }
         this.isLoading = false;
         const attachmentCount = resourceFileNames(this.resource.doc).length;
+        this.hasFile = attachmentCount > 0;
         this.formattedFileSize = attachmentCount > 1 ? formatResourceAttachmentsSize(this.resource.doc) : '';
         this.downloadFileSize = formatResourceAttachmentSize(this.resource.doc);
         this.coverImageUrl = resourceCoverUrl(this.resource.doc, this.parent ? this.planetConfiguration.parentDomain : undefined);

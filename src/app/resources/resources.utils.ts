@@ -21,6 +21,8 @@ const attachmentsFor = (doc?: ResourceDocumentWithAttachments | null): Record<st
 
 export const resourceFileNames = (doc?: ResourceDocumentWithAttachments | null): string[] => Object.keys(attachmentsFor(doc));
 
+export const hasResourceFile = (doc?: ResourceDocumentWithAttachments | null): boolean => resourceFileNames(doc).length > 0;
+
 export const resourceCoverUrl = (doc: ResourceDocumentWithAttachments & { _id?: string }, parentDomain?: string): string =>
   doc._attachments?.[doc.coverFileName] ? coverUrl('resources', doc, parentDomain) : '';
 

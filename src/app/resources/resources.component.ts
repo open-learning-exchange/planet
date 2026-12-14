@@ -61,7 +61,7 @@ import { SearchFieldComponent } from '@shared/search/search-field.component';
 import { ResourcesService } from './resources.service';
 import { environment } from '../../environments/environment';
 import {
-  formatResourceAttachmentSize, resourceAttachmentFilename, resourceCoverUrl, resourceFileType, resourceFileTypeValue
+  formatResourceAttachmentSize, hasResourceFile, resourceAttachmentFilename, resourceCoverUrl, resourceFileType, resourceFileTypeValue
 } from './resources.utils';
 import { ResourcesSearchComponent, resourcesSearchCategories } from './search-resources/resources-search.component';
 import { levelList } from './resources.constants';
@@ -578,7 +578,7 @@ export class ResourcesComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   hasAttachment(id: string) {
-    return this.resources.data.find((resource: any) => resource._id === id && resource.doc._attachments);
+    return this.resources.data.find((resource: any) => resource._id === id && hasResourceFile(resource.doc));
   }
 
   toggleRow(element: any) {
