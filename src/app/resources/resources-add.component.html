@@ -71,12 +71,12 @@
           @if (resourceForm?.errors?.fileTooBig) {
             <label i18n class="warn-text-color file-error">File size cannot exceed more than 512 MB</label>
           }
-          @if (existingResource.doc?._attachments && !attachmentMarkedForDeletion && file) {
+          @if (resourceFilename && file) {
             <div class="warn-text-color replace-warning">
               <p i18n>Warning: Existing Resource/file will be replaced</p>
             </div>
           }
-          @if (existingResource.doc?._attachments && !attachmentMarkedForDeletion) {
+          @if (resourceFilename) {
             <div class="existing-file">
             <label class="markdown-label"><b i18n>Existing Resource/file:</b></label>
             <div class="existing-file-container">

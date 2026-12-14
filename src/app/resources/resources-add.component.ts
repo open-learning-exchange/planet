@@ -249,10 +249,10 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
 
   setFormValues(resource: any) {
     this.privateFor = resource.doc.privateFor;
-    // If the resource does not have an attachment, disable file downloadable toggle
-    this.showDownloadCheckbox = !!resource.doc._attachments;
-    this.disableDelete = !resource.doc._attachments;
     const fileNames = resourceFileNames(resource.doc);
+    // If the resource does not have a file, disable file downloadable toggle
+    this.showDownloadCheckbox = fileNames.length > 0;
+    this.disableDelete = fileNames.length === 0;
     this.resourceFilename = fileNames.join(', ');
     if (fileNames.length > 1) {
       this.resourceForm.controls.openWhichFile.enable();
@@ -363,7 +363,7 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
 
   onCoverStateChange(state: AttachmentInputState) {
     this.coverState = state;
-    this.hasUnsavedChanges ||= state.added.length > 0 || state.removed.length > 0;
+    this.hasUnsavedChanges = JSON.stringify(this.getNormalizedState()) !== this.initialState;
   }
 
   // Replacing or removing the file rebuilds _attachments, so the saved cover's stub is carried over
@@ -450,7 +450,7 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
     this.file = null;
     this.fileUpload?.clear();
     this.disableOpenWhichFile();
-    this.showDownloadCheckbox = !!this.existingResource.doc?._attachments && !this.attachmentMarkedForDeletion;
+    this.showDownloadCheckbox = !!this.resourceFilename;
     this.resourceForm.updateValueAndValidity();
     this.hasUnsavedChanges = true;
   }
@@ -496,7 +496,8 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
       attachment: this.file
         ? { name: this.file.name, size: this.file.size, type: this.file.type }
         : null,
-      attachmentMarkedForDeletion: this.attachmentMarkedForDeletion
+      attachmentMarkedForDeletion: this.attachmentMarkedForDeletion,
+      cover: { added: this.coverState.added.map(({ safeName }) => safeName), removed: this.coverState.removed.map(({ name }) => name) }
     };
   }
 

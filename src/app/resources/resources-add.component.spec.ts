@@ -16,6 +16,7 @@ describe('ResourcesAddComponent cover saving', () => {
   let component: ResourcesAddComponent;
 
   const withCover = (resource: any, newFileNames: string[]) => (component as any).withCover(resource, newFileNames);
+  const setCover = (state: any) => (component as any).coverState = state;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -32,7 +33,7 @@ describe('ResourcesAddComponent cover saving', () => {
     });
     component = TestBed.createComponent(ResourcesAddComponent).componentInstance;
     component.existingResource = { doc: { coverFileName: 'cover/photo.jpg', _attachments: { ...cover, 'old.pdf': { stub: true } } } };
-    component.onCoverStateChange({ retained: [ { name: 'cover/photo.jpg' } ], removed: [], added: [] });
+    setCover({ retained: [ { name: 'cover/photo.jpg' } ], removed: [], added: [] });
   });
 
   it('keeps the cover and points older Planets at the new file when the file is replaced', async () => {
@@ -56,7 +57,7 @@ describe('ResourcesAddComponent cover saving', () => {
     URL.createObjectURL = vi.fn().mockReturnValue('blob:cover');
     URL.revokeObjectURL = vi.fn();
     const file = new File([ 'img' ], 'photo.png', { type: 'image/png' });
-    component.onCoverStateChange({
+    setCover({
       retained: [], removed: [], added: [ { file, originalName: file.name, safeName: file.name, contentType: file.type } ]
     });
     component.existingResource = { doc: { _attachments: { 'lesson.pdf': { stub: true } } } };
@@ -67,7 +68,7 @@ describe('ResourcesAddComponent cover saving', () => {
   });
 
   it('drops a removed cover and leaves a package start file alone', async () => {
-    component.onCoverStateChange({ retained: [], removed: [ { name: 'cover/photo.jpg' } ], added: [] });
+    setCover({ retained: [], removed: [ { name: 'cover/photo.jpg' } ], added: [] });
     const resource = { _id: 'r1', openWhichFile: 'index.html', _attachments: { ...cover, 'index.html': {}, 'app.js': {} } };
     const doc = await withCover(resource, []);
     expect(doc.coverFileName).toBeUndefined();
@@ -76,7 +77,7 @@ describe('ResourcesAddComponent cover saving', () => {
   });
 
   it('points openWhichFile at a replacing file when the cover is removed in the same save', async () => {
-    component.onCoverStateChange({ retained: [], removed: [ { name: 'cover/photo.jpg' } ], added: [] });
+    setCover({ retained: [], removed: [ { name: 'cover/photo.jpg' } ], added: [] });
     const doc = await withCover({ _id: 'r1', openWhichFile: 'old.pdf', filename: 'new.pdf', _attachments: {} }, [ 'new.pdf' ]);
     expect(doc.coverFileName).toBeUndefined();
     expect(doc._attachments).toBeUndefined();
