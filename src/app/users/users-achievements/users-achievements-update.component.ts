@@ -464,7 +464,6 @@ export class UsersAchievementsUpdateComponent implements OnInit, OnDestroy, CanC
   }
 
   onSubmit() {
-    // The queued upload carries the revision this form was opened at, so a save now would make it conflict
     if (this.uploadService.isPending(this.docInfo._id)) {
       this.submitDirective?.closeSpinner();
       this.planetMessageService.showAlert($localize`Your achievements are still uploading. Save your changes once they finish`);
@@ -550,7 +549,6 @@ export class UsersAchievementsUpdateComponent implements OnInit, OnDestroy, CanC
     const savedMessage = $localize`Achievements successfully updated`;
     if (this.resumeFile) {
       const resumeFile = this.resumeFile;
-      // The upload carries the whole achievements save, not just the file
       const label = $localize`Achievements: ${resumeFile.name}`;
       this.uploadService.start({
         docId: achievementsDoc._id,

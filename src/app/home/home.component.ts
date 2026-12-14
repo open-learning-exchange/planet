@@ -218,7 +218,6 @@ export class HomeComponent implements OnInit, DoCheck, AfterViewChecked, OnDestr
   }
 
   logoutClick() {
-    // Logging out drops the session the steps after an upload (tags, profile) still need
     if (this.uploadService.busy()) {
       this.planetMessageService.showAlert($localize`Wait for your uploads to finish before logging out`);
       return;

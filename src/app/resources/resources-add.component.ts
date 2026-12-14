@@ -300,7 +300,6 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
   }
 
   onSubmit() {
-    // The queued upload carries the revision this form was opened at, so a save now would make it conflict
     if (this.existingResource._id && this.uploadService.isPending(this.existingResource._id)) {
       this.submitDirective?.closeSpinner();
       this.submitFailed.emit();

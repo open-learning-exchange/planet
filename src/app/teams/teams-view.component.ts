@@ -176,7 +176,6 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
       this.setTasks(tasks);
     });
     this.route.paramMap.pipe(takeUntil(this.onDestroy$), skip(1)).subscribe(params => this.selectLinkedTab(params));
-    // A resource edited from this team's dialog shows its new version only once its upload lands
     this.uploadService.saved$.pipe(takeUntil(this.onDestroy$)).subscribe(() => this.getMembers().subscribe());
   }
 
@@ -742,7 +741,6 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
         okClick: (resources: any[]) => {
           dialogRef.close();
           this.dialogsLoadingService.stop();
-          // A new resource is linked once its upload saves, so a cancelled upload leaves no link behind
           forkJoin(resources.map(picked => this.uploadService.whenSaved(picked.doc._id))).pipe(
             defaultIfEmpty([]),
             switchMap(() => this.teamsService.linkResourcesToTeam(resources, this.team)),

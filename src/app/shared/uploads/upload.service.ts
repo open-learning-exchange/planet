@@ -40,7 +40,7 @@ export class UploadService {
   private wakeLock: WakeLockSentinel | null = null;
 
   constructor(private planetMessageService: PlanetMessageService) {
-    // One upload at a time: parallel uploads split a slow uplink, so each takes longer and more of them hit a timeout
+    // One at a time: parallel uploads split a Pi's slow uplink and more of them time out
     this.queue.pipe(concatMap(id => this.run(id))).subscribe();
     document.addEventListener('visibilitychange', () => this.holdWakeLock());
   }
@@ -56,7 +56,6 @@ export class UploadService {
     return this.list().some(upload => upload.docId === docId && isActive(upload));
   }
 
-  // Emits once the doc's upload has saved, at once if it has none still to save
   whenSaved(docId: string) {
     return this.list().some(upload => upload.docId === docId && upload.status !== 'saved') ?
       this.saved$.pipe(filter(savedId => savedId === docId), take(1)) :
@@ -125,7 +124,7 @@ export class UploadService {
     }, stallSeconds * 1000);
   }
 
-  // A phone that locks its screen can suspend the tab, and the upload with it. Only https pages get a wake lock
+  // A locked phone can suspend the tab and its upload; wake locks need https
   private holdWakeLock() {
     if (!this.busy() || this.wakeLock || document.visibilityState !== 'visible' || !navigator.wakeLock) {
       return;

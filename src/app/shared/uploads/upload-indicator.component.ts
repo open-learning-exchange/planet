@@ -29,7 +29,6 @@ export class UploadIndicatorComponent {
   busy = this.uploadService.busy;
   pending = computed(() => this.uploads().filter(upload => upload.status === 'waiting' || upload.status === 'uploading').length);
   current = computed(() => this.uploads().find(upload => upload.status === 'uploading' || upload.status === 'saving'));
-  // The ring shows the most urgent state: a failure, then a stall, then the running upload
   state = computed(() => {
     if (this.uploads().some(upload => upload.status === 'failed')) {
       return 'failed';
@@ -38,7 +37,7 @@ export class UploadIndicatorComponent {
   });
 
   constructor(private uploadService: UploadService) {
-    // The member has just been moved off the form, so show where the upload went; the timeout lets the button render first
+    // The timeout lets the button render first
     this.uploadService.started$.pipe(takeUntilDestroyed()).subscribe(() => setTimeout(() => this.menuTrigger?.openMenu()));
   }
 

@@ -108,8 +108,7 @@ export class CouchService {
     );
   }
 
-  // A 409 on an edit may be this write landing earlier (a lost response, or a retry after a later step failed).
-  // It did if the next revision holds these files, added at that revision; anything else is another member's edit
+  // A 409 may be this write having landed already (lost response or retry): then the next revision added these files
   private landedEdit(db: string, doc: any, files: { [name: string]: File }, conflict) {
     return this.get(`${db}/${encodeURIComponent(doc._id)}`).pipe(switchMap((landed: any) => {
       const generation = parseInt(landed._rev, 10);
