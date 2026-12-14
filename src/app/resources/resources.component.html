@@ -186,14 +186,14 @@
             @for (tag of element.tags; track tag) {
               @if (tag.isMainTag) {
                 <mat-chip highlighted color="primary">
-                  <a matChipAction type="button" (click)="addTag(tag._id)">
+                  <a matChipAction (click)="addTag(tag._id)">
                     {{tag.name}}
                   </a>
                 </mat-chip>
               }
               @for (subTag of tag.subTags; track subTag) {
                 <mat-chip>
-                  <a matChipAction type="button" (click)="addTag(subTag._id)">
+                  <a matChipAction (click)="addTag(subTag._id)">
                     {{subTag.name}}
                   </a>
                 </mat-chip>

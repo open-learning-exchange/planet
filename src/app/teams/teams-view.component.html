@@ -95,7 +95,7 @@
       @case ('member') {
         <a class="toolbar-button margin-lr-3" [routerLink]="['surveys']" mat-stroked-button mat-button i18n>Manage Surveys</a>
         @if (mode!=='services') {
-          <button mat-stroked-button mat-button class=" toolbar-button margin-lr-3" (click)="openInviteMemberDialog()" i18n [disabled]="disableAddingMembers">
+          <button mat-stroked-button mat-button class="toolbar-button margin-lr-3" (click)="openInviteMemberDialog()" i18n [disabled]="disableAddingMembers">
           Add Members
         </button>
         }
@@ -121,7 +121,7 @@
     }
   }
   @if (mode!=='services') {
-    <button *planetAuthorizedRoles="''" mat-raised-button color="warn" class=" toolbar-button margin-lr-3" (click)="openDialogPrompt(team, 'archive', { changeType: 'delete', type: 'team' })" i18n>Delete</button>
+    <button *planetAuthorizedRoles="''" mat-raised-button color="warn" class="toolbar-button margin-lr-3" (click)="openDialogPrompt(team, 'archive', { changeType: 'delete', type: 'team' })" i18n>Delete</button>
   }
 </ng-template>
 
