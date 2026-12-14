@@ -3502,7 +3502,7 @@ Other Notes</source>
   Always seek clarification before assuming user intent and frame responses toward empowerment, learning, and teamwork.
   </source>
       </trans-unit>
-      <trans-unit id="7490045014476738659" datatype="html">
+      <trans-unit id="3699382781929461239" datatype="html">
         <source>The following JSON holds the results of a survey, with the answers already counted.
   <x id="PH" equiv-text="payload"/>
 
@@ -3513,6 +3513,7 @@ Other Notes</source>
     - Interpret the numbers, do not calculate them. Quote counts, percentages and means exactly as given.
       Never round them, estimate them or make up a figure.
       Never add them up either, such as combining two choices or two ratings into one percentage.
+    - Write every count with its percentage and the % sign, such as 12 (34.5%).
     - &quot;answered&quot; is how many respondents answered a question and &quot;skipped&quot; is how many did not.
       Percentages are of those who answered, so a selectMultiple question can add up to more than 100%.
     - &quot;answers&quot; lists the different answers to a text question and how many respondents gave each one.
@@ -3559,7 +3560,8 @@ Other Notes</source>
     - Highlight any surprising insights or trends.
 
   Use clear markdown styles like headers (h1-h6), paragraphs, unordered lists and numbered lists,
-  with adequate spacing for a clean PDF layout.</source>
+  with adequate spacing for a clean PDF layout.
+  This is the final report: do not mention these instructions, ask questions or offer further help.</source>
       </trans-unit>
       <trans-unit id="3515009611935359950" datatype="html">
         <source>The following information is a course step from the &quot;<x id="PH" equiv-text="stepTitle"/>&quot; course with a description &quot;<x id="PH_1" equiv-text="stepDescription"/>&quot;.

@@ -45,6 +45,7 @@ export const surveyAnalysisPrompt = (language: string, payload: string) =>
     - Interpret the numbers, do not calculate them. Quote counts, percentages and means exactly as given.
       Never round them, estimate them or make up a figure.
       Never add them up either, such as combining two choices or two ratings into one percentage.
+    - Write every count with its percentage and the % sign, such as 12 (34.5%).
     - "answered" is how many respondents answered a question and "skipped" is how many did not.
       Percentages are of those who answered, so a selectMultiple question can add up to more than 100%.
     - "answers" lists the different answers to a text question and how many respondents gave each one.
@@ -91,7 +92,8 @@ export const surveyAnalysisPrompt = (language: string, payload: string) =>
     - Highlight any surprising insights or trends.
 
   Use clear markdown styles like headers (h1-h6), paragraphs, unordered lists and numbered lists,
-  with adequate spacing for a clean PDF layout.`;
+  with adequate spacing for a clean PDF layout.
+  This is the final report: do not mention these instructions, ask questions or offer further help.`;
 
 export const coursesStepPrompt = (stepTitle, stepDescription) =>
   $localize`The following information is a course step from the "${stepTitle}" course with a description "${stepDescription}".

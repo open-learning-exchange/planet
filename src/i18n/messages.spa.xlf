@@ -4727,7 +4727,7 @@ Otras notas</target>
   Busca siempre aclaración antes de asumir la intención del usuario y orienta las respuestas hacia el empoderamiento, el aprendizaje y el trabajo en equipo.
   </target>
       </trans-unit>
-      <trans-unit id="7490045014476738659" datatype="html" approved="yes">
+      <trans-unit id="3699382781929461239" datatype="html" approved="yes">
         <source>The following JSON holds the results of a survey, with the answers already counted.
   <x id="PH" equiv-text="payload"/>
 
@@ -4738,6 +4738,7 @@ Otras notas</target>
     - Interpret the numbers, do not calculate them. Quote counts, percentages and means exactly as given.
       Never round them, estimate them or make up a figure.
       Never add them up either, such as combining two choices or two ratings into one percentage.
+    - Write every count with its percentage and the % sign, such as 12 (34.5%).
     - &quot;answered&quot; is how many respondents answered a question and &quot;skipped&quot; is how many did not.
       Percentages are of those who answered, so a selectMultiple question can add up to more than 100%.
     - &quot;answers&quot; lists the different answers to a text question and how many respondents gave each one.
@@ -4784,7 +4785,8 @@ Otras notas</target>
     - Highlight any surprising insights or trends.
 
   Use clear markdown styles like headers (h1-h6), paragraphs, unordered lists and numbered lists,
-  with adequate spacing for a clean PDF layout.</source>
+  with adequate spacing for a clean PDF layout.
+  This is the final report: do not mention these instructions, ask questions or offer further help.</source>
         <target state="final">El siguiente JSON contiene los resultados de una encuesta, con las respuestas ya contadas.
   <x id="PH" equiv-text="payload"/>
 
@@ -4795,6 +4797,7 @@ Otras notas</target>
     - Interpreta los números, no los calcules. Cita los conteos, porcentajes y promedios exactamente como aparecen.
       Nunca los redondees, los estimes ni inventes una cifra.
       Tampoco los sumes, por ejemplo al combinar dos opciones o dos calificaciones en un solo porcentaje.
+    - Escribe cada conteo con su porcentaje y el signo %, por ejemplo 12 (34.5%).
     - &quot;answered&quot; es cuántos encuestados respondieron una pregunta y &quot;skipped&quot; es cuántos no la respondieron.
       Los porcentajes son sobre quienes respondieron, así que una pregunta selectMultiple puede sumar más del 100%.
     - &quot;answers&quot; enumera las distintas respuestas a una pregunta de texto y cuántos encuestados dieron cada una.
@@ -4841,7 +4844,8 @@ Otras notas</target>
     - Destaca cualquier insight o tendencia sorprendente.
 
   Usa estilos Markdown claros, como encabezados (h1-h6), párrafos, listas con viñetas y listas numeradas,
-  con espaciado adecuado para un diseño de PDF limpio.</target>
+  con espaciado adecuado para un diseño de PDF limpio.
+  Este es el informe final: no menciones estas instrucciones, no hagas preguntas ni ofrezcas más ayuda.</target>
       </trans-unit>
       <trans-unit id="3515009611935359950" datatype="html" approved="yes">
         <source>The following information is a course step from the &quot;<x id="PH" equiv-text="stepTitle"/>&quot; course with a description &quot;<x id="PH_1" equiv-text="stepDescription"/>&quot;.
