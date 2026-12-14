@@ -125,10 +125,10 @@ describe('CouchService', () => {
     expect(results).toEqual([ { ok: true, id: 'res-1', rev: '1-a' } ]);
   });
 
-  const conflict = (landed, doc: any = { _id: 'res-1', _rev: '2-a' }) => {
+  const conflict = (landed) => {
     const results = [];
     const errors = [];
-    couchService.putDocumentWithFiles('resources', doc, { 'a.pdf': file })
+    couchService.putDocumentWithFiles('resources', { _id: 'res-1', _rev: '2-a' }, { 'a.pdf': file })
       .subscribe({ next: res => results.push(res), error: error => errors.push(error.status) });
     httpMock.expectOne(request => request.url.endsWith('/time')).flush(1000);
     httpMock.expectOne(request => request.method === 'PUT').flush({ error: 'conflict' }, { status: 409, statusText: 'Conflict' });
@@ -152,12 +152,14 @@ describe('CouchService', () => {
     expect(errors).toEqual([ 409 ]);
   });
 
-  it('takes a create\'s conflict as its own landed write when the first revision holds its files', () => {
-    const landed = { _id: 'res-1', _rev: '1-b', _attachments: { 'a.pdf': { stub: true, length: 4, revpos: 1 } } };
-    const { results, errors } = conflict(landed, { _id: 'res-1' });
+  it('hands a create\'s conflict to the caller without reading the doc', () => {
+    const errors = [];
+    couchService.putDocumentWithFiles('resources', { _id: 'res-1' }, { 'a.pdf': file })
+      .subscribe({ error: error => errors.push(error.status) });
+    httpMock.expectOne(request => request.url.endsWith('/time')).flush(1000);
+    httpMock.expectOne(request => request.method === 'PUT').flush({ error: 'conflict' }, { status: 409, statusText: 'Conflict' });
 
-    expect(results).toEqual([ { ok: true, id: 'res-1', rev: '1-b' } ]);
-    expect(errors).toEqual([]);
+    expect(errors).toEqual([ 409 ]);
   });
 
 });
