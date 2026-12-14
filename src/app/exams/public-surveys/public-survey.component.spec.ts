@@ -18,6 +18,7 @@ describe('PublicSurveyComponent', () => {
   const surveyResponse = {
     survey: {
       _id: 'survey-1',
+      _rev: '1-a',
       name: 'Community Health Check',
       description: 'A few questions about how the health post is serving you.',
       questions: [
@@ -99,6 +100,25 @@ describe('PublicSurveyComponent', () => {
     fixture.detectChanges();
 
     expect(frame.disableNext).toBe(false);
+  });
+
+  it('asks the visitor to reload when the survey changed while they were answering', () => {
+    publicSurveysService.submitSurvey.mockReturnValue(throwError({ status: 409 }));
+    createComponent();
+    const component = fixture.componentInstance;
+    component.startSurvey();
+    component.answer.setValue('Weekly');
+    component.moveQuestion(1);
+    component.answer.setValue('Shorter waits');
+    component.moveQuestion(1);
+
+    component.submitSurvey();
+    fixture.detectChanges();
+
+    expect(publicSurveysService.submitSurvey)
+      .toHaveBeenCalledWith('team-1', surveyResponse.survey, [ 'Weekly', 'Shorter waits' ], {});
+    expect(component.step).toBe('demographics');
+    expect(fixture.nativeElement.textContent).toContain('reload the page');
   });
 
   it('shows the error state rather than a welcome when the survey is unavailable', () => {

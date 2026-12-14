@@ -19,6 +19,7 @@ export interface PublicSurveyTeam {
 
 export interface PublicSurvey {
   _id: string;
+  _rev: string;
   name: string;
   description?: string;
   questions: any[];
@@ -42,7 +43,7 @@ export class PublicSurveysService {
     return this.http.get<PublicSurveyResponse>(`${this.baseUrl}/${teamId}/${surveyId}`);
   }
 
-  submitSurvey(teamId: string, surveyId: string, answers: ExamAnswerValue[], user?: PublicSurveyDemographics) {
-    return this.http.post(`${this.baseUrl}/${teamId}/${surveyId}/submissions`, { answers, user });
+  submitSurvey(teamId: string, survey: PublicSurvey, answers: ExamAnswerValue[], user?: PublicSurveyDemographics) {
+    return this.http.post(`${this.baseUrl}/${teamId}/${survey._id}/submissions`, { surveyRev: survey._rev, answers, user });
   }
 }

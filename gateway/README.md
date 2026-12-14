@@ -52,4 +52,4 @@ The gateway reads the planet configuration at startup and keeps it. Saving on th
 ## Public Endpoints
 
 - `GET /api/public/surveys/:teamId/:surveyId`
-- `POST /api/public/surveys/:teamId/:surveyId/submissions`
+- `POST /api/public/surveys/:teamId/:surveyId/submissions`: send the survey's `_rev` from the `GET` as `surveyRev`; a survey edited since answers 409

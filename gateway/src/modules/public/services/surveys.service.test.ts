@@ -75,7 +75,9 @@ describe('public surveys', () => {
     mocks.insertSubmission.mockResolvedValue({ 'id': 'submission-1', 'rev': '1-a' });
     const res = response();
 
-    await createPublicSurveySubmission(request({ 'answers': [ tap, '4' ], 'user': { 'gender': sent } }), res);
+    await createPublicSurveySubmission(
+      request({ 'surveyRev': '1-a', 'answers': [ tap, '4' ], 'user': { 'gender': sent } }), res
+    );
 
     expect(res.status).toHaveBeenCalledWith(201);
     expect(mocks.insertSubmission.mock.calls[0][0].user.gender).toBe(stored);
@@ -97,6 +99,23 @@ describe('public surveys', () => {
     await expect(createPublicSurveySubmission(request({ 'answers': [ tap, '4' ] }), res)).rejects.toMatchObject({ 'statusCode': 503 });
 
     expect(res.status).not.toHaveBeenCalled();
+    expect(mocks.insertSubmission).not.toHaveBeenCalled();
+  });
+
+  it('rejects answers to a survey that changed after the form was opened', async () => {
+    const read = response();
+    await getPublicSurvey(request(), read);
+    const surveyRev = read.json.mock.calls[0][0].survey._rev;
+    mocks.getSurvey.mockResolvedValue({
+      ...publicSurvey,
+      '_rev': '2-b',
+      'questions': [ publicSurvey.questions[0], { 'body': 'How far is it, in minutes?', 'type': 'input' } ]
+    });
+    const submit = response();
+
+    await createPublicSurveySubmission(request({ surveyRev, 'answers': [ tap, '4' ] }), submit);
+
+    expect(submit.status).toHaveBeenCalledWith(409);
     expect(mocks.insertSubmission).not.toHaveBeenCalled();
   });
 

@@ -25,6 +25,7 @@ const PUBLIC_SURVEY_GENDER_VALUES = [ 'male', 'female', 'other' ] as const;
 type GenderValue = typeof PUBLIC_SURVEY_GENDER_VALUES[number];
 
 type PublicSubmissionPayload = {
+  surveyRev?: string;
   answers?: any[];
   user?: {
     age?: number;
@@ -68,6 +69,7 @@ const sanitizePublicQuestion = (question: any) => {
 
 const sanitizePublicSurvey = (survey: SurveyDoc) => ({
   '_id': survey._id,
+  '_rev': survey._rev,
   'name': survey.name,
   'description': survey.description || '',
   'questions': survey.questions.map((question) => sanitizePublicQuestion(question)),
@@ -224,6 +226,13 @@ export const createPublicSurveySubmission = async (req: Request, res: Response) 
     return res.status(404).json({
       'error': 'Not Found',
       'message': 'Survey not found or not public'
+    });
+  }
+
+  if (payload.surveyRev !== survey._rev) {
+    return res.status(409).json({
+      'error': 'Conflict',
+      'message': 'This survey has changed. Please reload the page.'
     });
   }
 
