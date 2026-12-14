@@ -199,6 +199,7 @@ export class TasksComponent implements OnInit, OnDestroy {
         }
       },
       autoFocus: true,
+      disableIfInvalid: true,
       confirmUnsavedChanges: true
     });
   }
