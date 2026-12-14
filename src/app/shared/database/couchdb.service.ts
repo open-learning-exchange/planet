@@ -102,20 +102,20 @@ export class CouchService {
           }),
           filter((event: HttpEvent<any>): event is HttpResponse<any> => event.type === HttpEventType.Response),
           map(response => response.body),
-          catchError(error => error.status === 409 && doc._rev ? this.landedEdit(db, docWithFiles, files, error) : throwError(() => error))
+          catchError(error => error.status === 409 ? this.landedWrite(db, docWithFiles, files, error) : throwError(() => error))
         );
       })
     );
   }
 
   // A 409 may be this write having landed already (lost response or retry): then the next revision added these files
-  private landedEdit(db: string, doc: any, files: { [name: string]: File }, conflict) {
+  private landedWrite(db: string, doc: any, files: { [name: string]: File }, conflict) {
     return this.get(`${db}/${encodeURIComponent(doc._id)}`).pipe(switchMap((landed: any) => {
       const generation = parseInt(landed._rev, 10);
       const holdsFiles = Object.entries(files).every(([ name, file ]) =>
         landed._attachments?.[name]?.length === file.size && landed._attachments[name].revpos === generation
       );
-      return generation === parseInt(doc._rev, 10) + 1 && holdsFiles ?
+      return generation === (parseInt(doc._rev, 10) || 0) + 1 && holdsFiles ?
         of({ ok: true, id: landed._id, rev: landed._rev }) :
         throwError(() => conflict);
     }));

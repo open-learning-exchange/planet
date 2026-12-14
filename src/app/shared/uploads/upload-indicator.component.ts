@@ -1,9 +1,9 @@
 import { Component, HostListener, ViewChild, computed } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { MatIconButton, MatButton, MatAnchor } from '@angular/material/button';
+import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { MatMenuTrigger, MatMenu } from '@angular/material/menu';
+import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
 import { MatBadge } from '@angular/material/badge';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatProgressBar } from '@angular/material/progress-bar';
@@ -17,7 +17,7 @@ import { UploadService, stallSeconds } from './upload.service';
   templateUrl: './upload-indicator.component.html',
   styleUrls: [ './upload-indicator.component.scss' ],
   imports: [
-    RouterLink, MatIconButton, MatButton, MatAnchor, MatIcon, MatMenuTrigger, MatMenu, MatBadge, MatProgressSpinner, MatProgressBar
+    RouterLink, MatIconButton, MatIcon, MatMenuTrigger, MatMenu, MatMenuItem, MatBadge, MatProgressSpinner, MatProgressBar
   ]
 })
 export class UploadIndicatorComponent {
@@ -37,7 +37,6 @@ export class UploadIndicatorComponent {
   });
 
   constructor(private uploadService: UploadService) {
-    // The timeout lets the button render first
     this.uploadService.started$.pipe(takeUntilDestroyed()).subscribe(() => setTimeout(() => this.menuTrigger?.openMenu()));
   }
 

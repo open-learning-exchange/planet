@@ -125,10 +125,10 @@ describe('CouchService', () => {
     expect(results).toEqual([ { ok: true, id: 'res-1', rev: '1-a' } ]);
   });
 
-  const editConflict = (landed) => {
+  const conflict = (landed, doc: any = { _id: 'res-1', _rev: '2-a' }) => {
     const results = [];
     const errors = [];
-    couchService.putDocumentWithFiles('resources', { _id: 'res-1', _rev: '2-a' }, { 'a.pdf': file })
+    couchService.putDocumentWithFiles('resources', doc, { 'a.pdf': file })
       .subscribe({ next: res => results.push(res), error: error => errors.push(error.status) });
     httpMock.expectOne(request => request.url.endsWith('/time')).flush(1000);
     httpMock.expectOne(request => request.method === 'PUT').flush({ error: 'conflict' }, { status: 409, statusText: 'Conflict' });
@@ -138,7 +138,7 @@ describe('CouchService', () => {
 
   it('takes an edit\'s conflict as its own landed write when the next revision holds its files from that revision', () => {
     const landed = { _id: 'res-1', _rev: '3-b', _attachments: { 'a.pdf': { stub: true, length: 4, revpos: 3 } } };
-    const { results, errors } = editConflict(landed);
+    const { results, errors } = conflict(landed);
 
     expect(results).toEqual([ { ok: true, id: 'res-1', rev: '3-b' } ]);
     expect(errors).toEqual([]);
@@ -146,10 +146,18 @@ describe('CouchService', () => {
 
   it('keeps the conflict when the next revision is another member\'s edit', () => {
     const edited = { _id: 'res-1', _rev: '3-b', _attachments: { 'a.pdf': { stub: true, length: 4, revpos: 2 } } };
-    const { results, errors } = editConflict(edited);
+    const { results, errors } = conflict(edited);
 
     expect(results).toEqual([]);
     expect(errors).toEqual([ 409 ]);
+  });
+
+  it('takes a create\'s conflict as its own landed write when the first revision holds its files', () => {
+    const landed = { _id: 'res-1', _rev: '1-b', _attachments: { 'a.pdf': { stub: true, length: 4, revpos: 1 } } };
+    const { results, errors } = conflict(landed, { _id: 'res-1' });
+
+    expect(results).toEqual([ { ok: true, id: 'res-1', rev: '1-b' } ]);
+    expect(errors).toEqual([]);
   });
 
 });

@@ -13,7 +13,7 @@
         <span i18n>Keep this tab open until uploads finish</span>
       } @else {
         <span i18n>Uploads</span>
-        <button mat-button (click)="clear()" i18n>Clear</button>
+        <button mat-menu-item class="upload-action" (click)="clear()" i18n>Clear</button>
       }
     </div>
     @for (upload of uploads(); track upload.id) {
@@ -45,12 +45,12 @@
           }
         </div>
         @if (upload.status === 'failed') {
-          <button mat-button (click)="retry($event, upload.id)" i18n>Retry</button>
+          <button mat-menu-item class="upload-action" (click)="retry($event, upload.id)" i18n>Retry</button>
         }
         @if (upload.status === 'saved') {
-          <a mat-button [routerLink]="upload.link" i18n>Open</a>
+          <a mat-menu-item class="upload-action" [routerLink]="upload.link" i18n>Open</a>
         } @else if (upload.status !== 'saving') {
-          <button mat-icon-button (click)="remove($event, upload.id)" i18n-aria-label aria-label="Cancel upload" i18n-title title="Cancel upload">
+          <button mat-menu-item class="upload-action" (click)="remove($event, upload.id)" i18n-aria-label aria-label="Cancel upload" i18n-title title="Cancel upload">
             <mat-icon>close</mat-icon>
           </button>
         }

@@ -545,30 +545,34 @@ export class UsersAchievementsUpdateComponent implements OnInit, OnDestroy, CanC
       }
     }
 
-    const afterSave = switchMap(() => this.userService.updateUser(userInfo));
     const savedMessage = $localize`Achievements successfully updated`;
+    const errorMessage = $localize`There was an error updating your achievements`;
     if (this.resumeFile) {
       const resumeFile = this.resumeFile;
       const label = $localize`Achievements: ${resumeFile.name}`;
-      this.uploadService.start({
-        docId: achievementsDoc._id,
-        label,
-        link: this.router.createUrlTree([ '..' ], { relativeTo: this.route }).toString(),
-        bytes: resumeFile.size,
-        save: (onProgress) => this.couchService.putDocumentWithFiles(
-          this.dbName, achievementsDoc, { [this.resumeAttachmentKey]: resumeFile }, onProgress
-        ).pipe(afterSave, tap(() => this.planetMessageService.showMessage(savedMessage)))
-      });
-      this.goBack();
-      this.planetMessageService.showMessage($localize`Uploading: ${label}`);
+      this.userService.updateUser(userInfo).subscribe(() => {
+        this.uploadService.start({
+          docId: achievementsDoc._id,
+          label,
+          link: this.router.createUrlTree([ '..' ], { relativeTo: this.route }).toString(),
+          bytes: resumeFile.size,
+          save: (onProgress) => this.couchService.putDocumentWithFiles(
+            this.dbName, achievementsDoc, { [this.resumeAttachmentKey]: resumeFile }, onProgress
+          ).pipe(tap(() => this.planetMessageService.showMessage(savedMessage)))
+        });
+        this.goBack();
+        this.planetMessageService.showMessage($localize`Uploading: ${label}`);
+      }, () => this.planetMessageService.showAlert(errorMessage));
       return;
     }
-    this.couchService.post(this.dbName, achievementsDoc).pipe(afterSave).subscribe(() => {
+    this.couchService.post(this.dbName, achievementsDoc).pipe(
+      switchMap(() => this.userService.updateUser(userInfo))
+    ).subscribe(() => {
       this.resumeMarkedForDeletion = false;
       this.planetMessageService.showMessage(savedMessage);
       this.goBack();
     }, (err) => {
-      this.planetMessageService.showAlert($localize`There was an error updating your achievements`);
+      this.planetMessageService.showAlert(errorMessage);
     });
   }
 

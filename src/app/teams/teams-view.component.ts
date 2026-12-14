@@ -739,11 +739,12 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
       maxHeight: '90vh',
       data: {
         okClick: (resources: any[]) => {
+          const team = this.team;
           dialogRef.close();
           this.dialogsLoadingService.stop();
           forkJoin(resources.map(picked => this.uploadService.whenSaved(picked.doc._id))).pipe(
             defaultIfEmpty([]),
-            switchMap(() => this.teamsService.linkResourcesToTeam(resources, this.team)),
+            switchMap(() => this.teamsService.linkResourcesToTeam(resources, team)),
             switchMap(() => this.getMembers())
           ).subscribe();
         },

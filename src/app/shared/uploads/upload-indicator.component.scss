@@ -43,6 +43,17 @@
   gap: 4px;
 }
 
+.upload-action {
+  width: auto;
+  min-height: 36px;
+  border-radius: 4px;
+  color: v.$primary;
+
+  mat-icon {
+    margin: 0;
+  }
+}
+
 .upload-label {
   overflow: hidden;
   text-overflow: ellipsis;

@@ -40,7 +40,6 @@ export class UploadService {
   private wakeLock: WakeLockSentinel | null = null;
 
   constructor(private planetMessageService: PlanetMessageService) {
-    // One at a time: parallel uploads split a Pi's slow uplink and more of them time out
     this.queue.pipe(concatMap(id => this.run(id))).subscribe();
     document.addEventListener('visibilitychange', () => this.holdWakeLock());
   }
@@ -124,7 +123,6 @@ export class UploadService {
     }, stallSeconds * 1000);
   }
 
-  // A locked phone can suspend the tab and its upload; wake locks need https
   private holdWakeLock() {
     if (!this.busy() || this.wakeLock || document.visibilityState !== 'visible' || !navigator.wakeLock) {
       return;
