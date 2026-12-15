@@ -174,10 +174,10 @@
               @if (!parent && !isDialog) {
                 <span [ngClass]="{ 'cursor-pointer': !isForm }">
                   @if (element.admission) {
-                    <mat-icon class="margin-lr-3" i18n-matTooltip matTooltip="In myCourses" [inline]="true" (click)="courseToggle(element._id, 'resign')">bookmark</mat-icon>
+                    <mat-icon class="margin-lr-3" i18n-matTooltip matTooltip="Remove from myCourses" [inline]="true" (click)="courseToggle(element._id, 'resign')">bookmark</mat-icon>
                   }
                   @if (!element.admission && element.doc.steps.length) {
-                    <mat-icon class="margin-lr-3" i18n-matTooltip matTooltip="Not in myCourses" [inline]="true" (click)="courseToggle(element._id, 'admission')">bookmark_border</mat-icon>
+                    <mat-icon class="margin-lr-3" i18n-matTooltip matTooltip="Add to myCourses" [inline]="true" (click)="courseToggle(element._id, 'admission')">bookmark_border</mat-icon>
                   }
                 </span>
                 @if (element.isCompleted && !isForm) {

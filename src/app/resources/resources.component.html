@@ -174,10 +174,10 @@
               </a>
               @if (!parent && !isDialog && myView !== 'myPersonals') {
                 @if (element.libraryInfo) {
-                  <mat-icon class="margin-lr-3 cursor-pointer" i18n-matTooltip matTooltip="In myLibrary" [inline]="true" (click)="libraryToggle([ element._id ], 'remove')">bookmark</mat-icon>
+                  <mat-icon class="margin-lr-3 cursor-pointer" i18n-matTooltip matTooltip="Remove from myLibrary" [inline]="true" (click)="libraryToggle([ element._id ], 'remove')">bookmark</mat-icon>
                 }
                 @if (!element.libraryInfo) {
-                  <mat-icon class="margin-lr-3 cursor-pointer" i18n-matTooltip matTooltip="Not in myLibrary" [inline]="true" (click)="libraryToggle([ element._id ], 'add')">bookmark_border</mat-icon>
+                  <mat-icon class="margin-lr-3 cursor-pointer" i18n-matTooltip matTooltip="Add to myLibrary" [inline]="true" (click)="libraryToggle([ element._id ], 'add')">bookmark_border</mat-icon>
                 }
               }
             </ng-template>
