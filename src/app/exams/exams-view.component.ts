@@ -356,7 +356,7 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
         this.answer.setValue(null);
         this.currentAnswer = null;
       } else {
-        // Re-grading a complete submission also returns -1
+        // Re-grading a complete submission also returns -1 from its last question
         const keepTarget = target !== undefined && (nextQuestion !== -1 || previousStatus === 'complete');
         this.routeToNext(keepTarget ? target : nextQuestion, previousStatus);
         if (isFinish) {
