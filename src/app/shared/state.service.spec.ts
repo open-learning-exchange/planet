@@ -1,4 +1,4 @@
-import { throwError } from 'rxjs';
+import { concat, of, Subject, throwError } from 'rxjs';
 
 import { StateService } from './state.service';
 
@@ -46,5 +46,84 @@ describe('StateService getCouchState', () => {
     service.getCouchState('courses', 'local').subscribe();
 
     expect(updates).toMatchObject([ { db: 'courses', planetField: 'local', failed: true } ]);
+  });
+
+  describe('with a list longer than one page', () => {
+    const firstPage = Array.from({ length: 1000 }, (_, i) => ({ _id: `${i}` }));
+    const lastPage = [ { _id: 'last' } ];
+    const offline = throwError(() => new Error('offline'));
+    const setup = () => {
+      const couchService = {
+        get: vi.fn(() => of({ results: [], last_seq: '1' }) as any),
+        findAllStream: vi.fn(() => of(firstPage, lastPage) as any)
+      };
+      const service = new StateService(couchService as any);
+      const updates = [];
+      service.couchStateListener('resources').subscribe(update => updates.push(update));
+      return { couchService, updates, load: () => service.getCouchState('resources', 'local').subscribe() };
+    };
+
+    it('loads the whole list again after a page fails', () => {
+      const { couchService, updates, load } = setup();
+      couchService.findAllStream.mockReturnValueOnce(concat(of(firstPage), offline));
+
+      load();
+      expect(updates.at(-1)).toMatchObject({ failed: true, newData: firstPage });
+
+      load();
+      expect(couchService.findAllStream).toHaveBeenCalledTimes(2);
+      expect(updates.at(-1).newData).toEqual([ ...firstPage, ...lastPage ]);
+    });
+
+    it('keeps the loaded rows when the next attempt fails too', () => {
+      const { couchService, updates, load } = setup();
+      couchService.findAllStream.mockReturnValueOnce(concat(of(firstPage), offline));
+      load();
+
+      couchService.get.mockReturnValueOnce(offline);
+      load();
+      expect(updates.at(-1)).toMatchObject({ failed: true, newData: firstPage });
+
+      load();
+      expect(updates.at(-1).newData).toEqual([ ...firstPage, ...lastPage ]);
+    });
+
+    it('drops rows deleted before the next attempt', () => {
+      const { couchService, updates, load } = setup();
+      couchService.findAllStream.mockReturnValueOnce(concat(of(firstPage), offline));
+      load();
+
+      const remaining = firstPage.slice(1);
+      couchService.get.mockReturnValueOnce(of({ results: [ { doc: { _id: '0', _deleted: true } } ], last_seq: '2' }));
+      couchService.findAllStream.mockReturnValueOnce(of([ ...remaining, ...lastPage ]));
+      load();
+
+      expect(updates.at(-1).newData).toEqual([ ...remaining, ...lastPage ]);
+    });
+
+    it('keeps a complete list complete when an overlapping load fails', () => {
+      const { couchService, load } = setup();
+      const overlapping = new Subject<any>();
+      couchService.findAllStream.mockReturnValueOnce(overlapping);
+      load();
+      load();
+      overlapping.next(firstPage);
+      overlapping.error(new Error('offline'));
+
+      load();
+      expect(couchService.findAllStream).toHaveBeenCalledTimes(2);
+    });
+
+    it('only reads changes once the list is complete, even after a failed refresh', () => {
+      const { couchService, updates, load } = setup();
+      load();
+
+      couchService.get.mockReturnValueOnce(offline);
+      load();
+      load();
+
+      expect(couchService.findAllStream).toHaveBeenCalledTimes(1);
+      expect(updates.at(-1).newData).toEqual([ ...firstPage, ...lastPage ]);
+    });
   });
 });
