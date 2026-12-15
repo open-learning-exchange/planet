@@ -101,6 +101,22 @@ describe('StateService getCouchState', () => {
       expect(updates.at(-1).newData).toEqual([ ...remaining, ...lastPage ]);
     });
 
+    it('keeps an edit read by an overlapping load that fails', () => {
+      const { couchService, updates, load } = setup();
+      const [ first, overlapping ] = [ new Subject<any>(), new Subject<any>() ];
+      couchService.findAllStream.mockReturnValueOnce(first).mockReturnValueOnce(overlapping);
+      load();
+      first.next(firstPage);
+
+      const edited = { _id: '0', title: 'edited' };
+      couchService.get.mockReturnValueOnce(of({ results: [ { doc: edited } ], last_seq: '2' }));
+      load();
+      overlapping.error(new Error('offline'));
+      first.next(lastPage);
+
+      expect(updates.at(-1).newData).toEqual([ edited, ...firstPage.slice(1), ...lastPage ]);
+    });
+
     it('keeps a complete list complete when an overlapping load fails', () => {
       const { couchService, load } = setup();
       const overlapping = new Subject<any>();

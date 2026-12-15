@@ -82,9 +82,9 @@ export class StateService {
 
   getAll(db: string, opts: any, planetField: string, sort: any = 0) {
     return this.getChanges(db, opts, planetField).pipe(switchMap((changes) => {
-      // The pages only add or update rows, so ones deleted since a partial load have to be removed here
+      // lastSeq has moved past these changes, and the pages can't show which rows were deleted
       const state = this.state[planetField][db];
-      state.docs = this.combineChanges(state.docs, changes.filter((doc: any) => doc._deleted), undefined);
+      state.docs = this.combineChanges(state.docs, changes, undefined);
       return this.couchService.findAllStream(db, findDocuments({
         _id: { $gt: null }
       }, 0, sort, pageSize), opts);
