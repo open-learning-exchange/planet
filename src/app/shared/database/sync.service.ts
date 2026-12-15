@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { Validators } from '@angular/forms';
 import { forkJoin, Observable, throwError, of } from 'rxjs';
-import { switchMap, map, takeWhile, catchError, takeLast } from 'rxjs/operators';
+import { switchMap, map, takeWhile, catchError, takeLast, filter } from 'rxjs/operators';
 
 import { StateService } from '@shared/state.service';
 import { TagsService } from '@shared/forms/tags/tags.service';
@@ -138,10 +138,11 @@ export class SyncService {
     };
   }
 
-  // A first load of the tags emits once per page, and only the last emission has them all
+  // A first load of the tags emits once per page, and a load that fails partway completes without the rest
   replicatorsArrayWithTags(items, type: 'pull' | 'push', planetField: 'local' | 'parent') {
     return this.stateService.getCouchState('tags', planetField).pipe(
       takeLast(1),
+      filter(() => this.stateService.state[planetField].tags.loaded),
       map(tags => this.createReplicatorsArray(items, type, tags)));
   }
 
