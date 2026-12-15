@@ -162,7 +162,7 @@ describe('TeamsViewFinancesComponent', () => {
     fixture.detectChanges();
     const cellText = (column: string) => fixture.nativeElement.querySelector(`mat-cell.mat-column-${column}`).textContent.trim();
 
-    expect(cellText('credit')).toContain('0.00');
+    expect(cellText('credit')).toBe('+$0.00');
     expect(cellText('debit')).toBe('');
   });
 
