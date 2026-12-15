@@ -90,7 +90,7 @@ export class ListToolbarComponent {
     } else {
       const panelRef = this.dialog.open(this.filtersSheet, {
         panelClass: 'list-filters-panel', position: { top: '0', right: '0' }, width: '24rem', height: '100vh',
-        backdropClass: 'cdk-overlay-transparent-backdrop', autoFocus: 'dialog'
+        backdropClass: 'cdk-overlay-transparent-backdrop', autoFocus: 'dialog', ariaLabel: $localize`Filters`
       });
       this.closeOpenFilters = () => panelRef.close();
       panelRef.afterClosed().subscribe(() => this.closeOpenFilters = null);

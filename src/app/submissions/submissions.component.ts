@@ -389,7 +389,7 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   }
 
   resetFilter() {
-    this.surveyAnswers = [];
+    this.setSurveyAnswers([]);
     this.setSurveyFilter({ from: null, to: null, teamId: '' });
     this.applyFilter('');
     this.onFilterChange(this.defaultType, 'type');
@@ -425,7 +425,9 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   }
 
   private setSurveyAnswers(answers: AnswerFilter[]) {
-    this.surveyAnswers = this.survey ? answers.filter(answer => this.pickedChoices(answer).length) : answers;
+    this.surveyAnswers = this.survey ? answers
+      .map(answer => ({ ...answer, choiceIds: this.pickedChoices(answer).map(({ id }) => id) }))
+      .filter(answer => answer.choiceIds.length) : answers;
     this.answerMatchers = this.survey ? this.surveyAnswers.map(answer => {
       const pick = choicePicker(this.survey.questions[answer.question]);
       const labels = new Set(this.pickedChoices(answer).map(choice => choice.text));

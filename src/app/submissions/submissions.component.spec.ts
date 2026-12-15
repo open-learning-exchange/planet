@@ -227,6 +227,10 @@ describe('SubmissionsComponent', () => {
 
     expect(component.submissions.filteredData.map((s: any) => s._id)).toEqual([ 'planet', 'lite', 'myplanet' ]);
     expect(component.activeFilters.map(filter => filter.label)).toEqual([ 'Q2: No', 'Q3: River' ]);
+    component.setSurveyFilter({});
+    expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
+      queryParams: expect.objectContaining({ answer: [ '2:no', '3:river' ] })
+    }));
 
     component.setAnswerFilter(1, [ 'no', 'other' ]);
     expect(component.submissions.filteredData.map((s: any) => s._id)).toEqual([ 'planet', 'lite', 'myplanet', 'typed-other' ]);
