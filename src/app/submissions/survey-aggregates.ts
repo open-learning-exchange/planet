@@ -52,7 +52,12 @@ const scaleMaxOf = question => question.scaleMax ?? 9;
 
 const sumOf = (counts: Count[]) => counts.reduce((total, { count }) => total + count, 0);
 
-const choicePicker = (question): (answer) => string[] => {
+export const choiceOptions = (question): { id: string, text: string }[] => [
+  ...question.choices,
+  ...(question.hasOtherOption ? [ { id: 'other', text: $localize`Other` } ] : [])
+];
+
+export const choicePicker = (question): (answer) => string[] => {
   const other = $localize`Other`;
   const texts = new Set<string>(question.choices.map(choice => choice.text));
   const textById = new Map<string, string>(question.choices.filter(choice => choice.id).map(choice => [ choice.id, choice.text ]));
@@ -65,17 +70,14 @@ const choicePicker = (question): (answer) => string[] => {
   };
   return answer => {
     const value = answer?.value;
-    const selections = question.type === 'selectMultiple' ? value ?? [] : value ? [ value ] : [];
+    const selections = value ? [].concat(value) : [];
     return [ ...new Set<string>(selections.map(label)) ];
   };
 };
 
 const choiceAggregate = (question, index: number, submissions: any[]): ChoiceAggregate => {
   const pick = choicePicker(question);
-  const counts = new Map<string, number>(question.choices.map(choice => [ choice.text, 0 ]));
-  if (question.hasOtherOption) {
-    counts.set($localize`Other`, 0);
-  }
+  const counts = new Map<string, number>(choiceOptions(question).map(choice => [ choice.text, 0 ]));
   let answered = 0;
   submissions.forEach(submission => {
     const picked = pick(submission.answers[index]);

@@ -1,5 +1,5 @@
 @if (!isDialog) {
-  <planet-list-toolbar [activeFilters]="activeFilters" [searchValue]="searchValue" (clearFilters)="resetFilter()">
+  <planet-list-toolbar [activeFilters]="activeFilters" [searchValue]="searchValue" [foldFilters]="!!surveyId" (clearFilters)="resetFilter()">
     <button mat-icon-button (click)="goBack()">
       <mat-icon>arrow_back</mat-icon>
     </button>
@@ -11,7 +11,7 @@
       <span i18n>{mode, select, survey {mySurveys} grade {Submissions}}</span>
     }
     @if (surveyId) {
-      <ng-template #listFilters let-compact>
+      <ng-template #listFilters>
         <mat-form-field class="font-size-1 margin-lr-5 mdc-toolbar-input list-toolbar-date-range">
           <mat-label i18n>Submitted</mat-label>
           <mat-date-range-input [rangePicker]="submittedPicker">
@@ -32,8 +32,9 @@
             </mat-select>
           </mat-form-field>
         }
-        @if (!compact) {
-          <button mat-raised-button color="primary" class="margin-lr-5" [disabled]="!hasSurveyFilter" (click)="resetFilter()" i18n>Clear</button>
+        @if (answerQuestions.length) {
+          <planet-survey-answer-filters [questions]="answerQuestions" [answers]="surveyAnswers"
+            (answerChange)="setAnswerFilter($event.question, $event.choiceIds)"></planet-survey-answer-filters>
         }
       </ng-template>
     } @else {
@@ -61,10 +62,10 @@
           </mat-button-toggle>
         </mat-button-toggle-group>
       </ng-template>
-      <ng-template #listSearch>
-        <planet-search-field label="Type name to search..." i18n-label [value]="searchValue" (valueChange)="applyFilter($event)"></planet-search-field>
-      </ng-template>
     }
+    <ng-template #listSearch>
+      <planet-search-field label="Type name to search..." i18n-label [value]="searchValue" (valueChange)="applyFilter($event)"></planet-search-field>
+    </ng-template>
   </planet-list-toolbar>
   @if (showCourseHeader) {
     <mat-toolbar class="primary-color font-size-1">
@@ -115,7 +116,8 @@
   }
   <div class="view-container view-table view-full-height">
     @if (surveyView === 'charts') {
-      <planet-submissions-results [survey]="survey" [submissions]="submissions.filteredData"></planet-submissions-results>
+      <planet-submissions-results [survey]="survey" [submissions]="submissions.filteredData" [answerFilters]="surveyAnswers"
+        (filterAnswer)="filterAnswer($event)"></planet-submissions-results>
     } @else if (surveyView === 'data') {
       <planet-submissions-data [survey]="survey" [submissions]="submissions.filteredData" [teamNames]="teamNames"></planet-submissions-data>
     }

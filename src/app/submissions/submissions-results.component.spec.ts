@@ -32,5 +32,7 @@ describe('SubmissionsResultsComponent', () => {
       type: 'bar', labels: [ 'Red', 'Blue' ], datasets: [ { data: [ 50, 100 ] } ], isMultiSelect: true
     });
     expect(ratingScale).toMatchObject({ type: 'bar', labels: [ '1', '2', '3' ], datasets: [ { data: [ 0, 1, 1 ] } ] });
+    expect(select.picks.map(pick => [ pick.choiceId, pick.count ])).toEqual([ [ 'a', 2 ], [ 'b', 0 ] ]);
+    expect(ratingScale.picks).toEqual([]);
   });
 });

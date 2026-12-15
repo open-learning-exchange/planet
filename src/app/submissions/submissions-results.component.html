@@ -14,7 +14,9 @@
           [type]="questionChart.type"
           [labels]="questionChart.labels"
           [datasets]="questionChart.datasets"
-          [options]="questionChart.options">
+          [options]="questionChart.options"
+          [clickable]="questionChart.picks.length > 0 && !isFiltered(questionChart.index)"
+          (elementClick)="openPickMenu(questionChart, $event)">
         </planet-chart>
         <p class="submissions-results-note" i18n>Answered by {{questionChart.answered}} of {{submissions.length}}</p>
         @if (questionChart.isMultiSelect) {
@@ -24,3 +26,11 @@
     }
   </div>
 }
+<div #pickMenuAnchor class="submissions-results-menu-anchor" [matMenuTriggerFor]="pickMenu"></div>
+<mat-menu #pickMenu="matMenu">
+  @if (menuPick) {
+    <button mat-menu-item (click)="filterAnswer.emit(menuPick)" i18n>
+      Filter to “{{menuPick.label}}” ({menuPick.count, plural, =1 {1 response} other {{{menuPick.count}} responses}})
+    </button>
+  }
+</mat-menu>

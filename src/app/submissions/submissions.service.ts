@@ -341,9 +341,7 @@ export class SubmissionsService {
       $localize`Date`,
       $localize`Group`,
       $localize`Group Type`,
-      ...survey.questions.map((question, index) =>
-        `${index + 1}: ${this.markdownRenderer.toPlainText(question.body).replace(/\s+/g, ' ')}`
-      )
+      ...survey.questions.map((question, index) => this.questionTitle(question, index))
     ];
     const rows = submissions.map(submission => {
       const values = [
@@ -509,6 +507,10 @@ export class SubmissionsService {
     } finally {
       this.dialogsLoadingService.stop();
     }
+  }
+
+  questionTitle(question, index: number) {
+    return `${index + 1}: ${this.markdownRenderer.toPlainText(question.body).replace(/\s+/g, ' ')}`;
   }
 
   responseHtml(survey, submission, index: number, planets: any[], teamNames: Map<string, string>) {

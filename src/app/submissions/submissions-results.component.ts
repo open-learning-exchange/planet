@@ -1,4 +1,5 @@
-import { Component, ElementRef, Input, OnChanges } from '@angular/core';
+import { Component, ElementRef, EventEmitter, Input, OnChanges, Output, ViewChild } from '@angular/core';
+import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import type { ChartDataset, ChartOptions } from 'chart.js';
 
 import { chartColors } from '@shared/charts/chart.utils';
@@ -6,7 +7,15 @@ import { PlanetChartComponent, PlanetChartType } from '@shared/charts/planet-cha
 import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.component';
 import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
 
-import { ChoiceAggregate, RatingAggregate, aggregateSurvey, isChartable, percent } from './survey-aggregates';
+import { AnswerFilter } from './survey-answer-filters.component';
+import { ChoiceAggregate, RatingAggregate, aggregateSurvey, choiceOptions, isChartable, percent } from './survey-aggregates';
+
+export interface AnswerPick {
+  question: number;
+  choiceId: string;
+  label: string;
+  count: number;
+}
 
 interface QuestionChart {
   index: number;
@@ -17,19 +26,25 @@ interface QuestionChart {
   options: ChartOptions;
   answered: number;
   isMultiSelect: boolean;
+  picks: AnswerPick[];
 }
 
 @Component({
   selector: 'planet-submissions-results',
   templateUrl: './submissions-results.component.html',
   styleUrls: [ './submissions-results.component.scss' ],
-  imports: [ PlanetChartComponent, PlanetMarkdownComponent, PlanetLoadingSpinnerComponent ]
+  imports: [ MatMenu, MatMenuItem, MatMenuTrigger, PlanetChartComponent, PlanetMarkdownComponent, PlanetLoadingSpinnerComponent ]
 })
 export class SubmissionsResultsComponent implements OnChanges {
 
   @Input() survey: any;
   @Input() submissions: any[] = [];
+  @Input() answerFilters: AnswerFilter[] = [];
+  @ViewChild(MatMenuTrigger) pickMenuTrigger: MatMenuTrigger;
+  @ViewChild('pickMenuAnchor') pickMenuAnchor: ElementRef<HTMLElement>;
+  @Output() filterAnswer = new EventEmitter<AnswerPick>();
   questionCharts: QuestionChart[] = [];
+  menuPick: AnswerPick | null = null;
 
   constructor(private elementRef: ElementRef<HTMLElement>) {}
 
@@ -37,20 +52,31 @@ export class SubmissionsResultsComponent implements OnChanges {
     const questions = this.survey?.questions || [];
     this.questionCharts = aggregateSurvey(questions, this.submissions).questions
       .filter(isChartable)
-      .map(aggregate => this.questionChart(aggregate, questions[aggregate.index].body));
+      .map(aggregate => this.questionChart(aggregate, questions[aggregate.index]));
+  }
+
+  isFiltered(index: number) {
+    return this.answerFilters.some(({ question }) => question === index);
   }
 
   showQuestion(index: number) {
     this.elementRef.nativeElement.querySelector(`#survey-question-card-${index + 1}`).scrollIntoView();
   }
 
-  private questionChart(aggregate: ChoiceAggregate | RatingAggregate, body: string): QuestionChart {
+  openPickMenu(questionChart: QuestionChart, { index, x, y }: { index: number, x: number, y: number }) {
+    this.menuPick = questionChart.picks[index];
+    this.pickMenuAnchor.nativeElement.style.left = `${x}px`;
+    this.pickMenuAnchor.nativeElement.style.top = `${y}px`;
+    this.pickMenuTrigger.openMenu();
+  }
+
+  private questionChart(aggregate: ChoiceAggregate | RatingAggregate, question): QuestionChart {
     const isMultiSelect = aggregate.type === 'selectMultiple';
     const isBar = aggregate.type !== 'select';
     const labels = aggregate.counts.map(({ label }) => label);
     return {
       index: aggregate.index,
-      body,
+      body: question.body,
       type: isBar ? 'bar' : 'doughnut',
       labels,
       datasets: [ {
@@ -59,7 +85,13 @@ export class SubmissionsResultsComponent implements OnChanges {
       } ],
       options: isBar ? this.barOptions(aggregate.type === 'ratingScale', isMultiSelect) : {},
       answered: aggregate.answered,
-      isMultiSelect
+      isMultiSelect,
+      picks: aggregate.type === 'ratingScale' ? [] : aggregate.counts.map(({ label, count }) => ({
+        question: aggregate.index,
+        choiceId: choiceOptions(question).find(choice => choice.text === label)?.id,
+        label,
+        count
+      }))
     };
   }
 
