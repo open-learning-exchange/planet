@@ -50,4 +50,12 @@ export class CertificationsService {
     return users.filter(user => coursesWithProgress.every(course => this.isCourseCompleted(course, user)));
   }
 
+  // The day the last current step of the certification's courses was passed
+  dateCertified(certification, courses: any[], progress: any[], user) {
+    const dates = progress.filter(step => step.userId === user._id && step.passed && step.updatedDate && courses.some(course =>
+      course._id === step.courseId && certification.courseIds.includes(course._id) && step.stepNum <= course.doc.steps.length
+    )).map(step => step.updatedDate);
+    return dates.length ? Math.max(...dates) : undefined;
+  }
+
 }
