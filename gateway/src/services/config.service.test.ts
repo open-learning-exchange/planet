@@ -17,7 +17,7 @@ const planetDoc = {
 
 const loadService = async () => {
   vi.resetModules();
-  return await import('./config.service');
+  return await import('./config.service.js');
 };
 
 describe('configuration service', () => {

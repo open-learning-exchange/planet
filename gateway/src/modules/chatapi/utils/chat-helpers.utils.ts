@@ -15,6 +15,12 @@ const PROVIDER_DEADLINE_MS = 120000;
 
 const extractedTexts = new Map<string, Promise<string>>();
 
+// By code point: CouchDB refuses a string ending in half an emoji
+export const truncateText = (text: string, maxLength: number): string => {
+  const characters = Array.from(text);
+  return characters.length > maxLength ? `${characters.slice(0, maxLength - 1).join('')}…` : text;
+};
+
 function attachmentText(resourceId: string, attachmentName: string, digest: string): Promise<string> {
   const key = JSON.stringify([ resourceId, attachmentName, digest ]);
   const cached = extractedTexts.get(key);
@@ -25,7 +31,7 @@ function attachmentText(resourceId: string, attachmentName: string, digest: stri
   }
 
   // Copies the slice, so the cache doesn't pin the whole extracted text
-  const text = extractPdfText(() => streamResourceAttachment(resourceId, attachmentName))
+  const text = extractPdfText((signal) => streamResourceAttachment(resourceId, attachmentName, signal))
     .then((extracted) => Buffer.from(extracted.slice(0, REFERENCE_MAX_LENGTH + 1)).toString());
   text.catch(() => {
     if (extractedTexts.get(key) === text) {

@@ -1,8 +1,9 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { NonNullableFormBuilder, FormGroup, FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
-import { Subject } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
+import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { EMPTY, Subject } from 'rxjs';
+import { catchError, filter, finalize, startWith, switchMap, takeUntil } from 'rxjs/operators';
 import { MatDrawerContainer, MatDrawer } from '@angular/material/sidenav';
 import { MatButton, MatMiniFabButton, MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -13,7 +14,9 @@ import { MatCheckbox } from '@angular/material/checkbox';
 import { MatButtonToggleGroup, MatButtonToggle } from '@angular/material/button-toggle';
 
 import { AiChatService } from '@shared/ai/ai-chat.service';
+import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { DeviceInfoService, DeviceType } from '@shared/ui/device-info.service';
+import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { SearchService } from '@shared/search/search.service';
 import { fuzzyWordMatch } from '@shared/search/fuzzy-search';
 import { SearchFieldComponent } from '@shared/search/search-field.component';
@@ -55,7 +58,8 @@ interface TitleForm {
     FormErrorMessagesComponent,
     PlanetLoadingSpinnerComponent,
     TruncateTextPipe,
-    ChatWindowComponent
+    ChatWindowComponent,
+    RouterOutlet
   ]
 })
 export class ChatSidebarComponent implements OnInit, OnDestroy {
@@ -83,20 +87,27 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
   titleForm: Record<string, FormGroup<TitleForm>> = {};
   trackByFn = trackById;
   isLoading = true;
+  readingShare = false;
 
   constructor(
     private chatService: AiChatService,
     private deviceInfoService: DeviceInfoService,
     private dialog: MatDialog,
+    private dialogsLoadingService: DialogsLoadingService,
     private formBuilder: NonNullableFormBuilder,
-    private searchService: SearchService
+    private planetMessageService: PlanetMessageService,
+    private searchService: SearchService,
+    private router: Router,
+    private route: ActivatedRoute
   ) {}
 
   ngOnInit() {
     this.titleSearch = '';
     this.getChatHistory();
-    this.subscribeToNewChats();
+    this.subscribeToSavedConversations();
     this.subscribeToAIService();
+    this.router.events.pipe(filter(event => event instanceof NavigationEnd), startWith(null), takeUntil(this.onDestroy$))
+      .subscribe(() => this.readingShare = !!this.route.firstChild);
   }
 
   ngOnDestroy() {
@@ -105,10 +116,21 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
     this.recordSearch(true);
   }
 
-  subscribeToNewChats() {
-    this.chatService.newChatAdded$
-      .pipe(takeUntil(this.onDestroy$))
-      .subscribe(() => this.getChatHistory(true));
+  subscribeToSavedConversations() {
+    this.chatService.conversationSaved$
+      .pipe(
+        switchMap((id) => this.chatService.getConversation(id).pipe(catchError(() => EMPTY))),
+        // A course chat's reply can land after the member has moved to /chat
+        filter((saved) => !saved.context),
+        takeUntil(this.onDestroy$)
+      )
+      .subscribe((saved) => {
+        this.conversations = [ saved, ...this.conversations.filter(({ _id }) => _id !== saved._id) ];
+        this.titleForm[saved._id] ??= this.buildTitleForm(saved);
+        this.selectedConversation = saved;
+        this.chatService.setSelectedConversationId({ _id: saved._id, title: saved.title });
+        this.filterConversations();
+      });
   }
 
   subscribeToAIService() {
@@ -123,6 +145,7 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
   }
 
   newChat() {
+    this.leaveShare();
     this.chatService.sendNewChatSelectedSignal();
     this.chatService.setChatAIProvider(undefined);
     this.selectedConversation = null;
@@ -151,11 +174,18 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
   }
 
   updateConversation(conversation: Conversation, change: ConversationChange) {
-    this.chatService.updateConversation(conversation._id, change).subscribe(({ _id, _rev, title }) => {
-      if (this.selectedConversation?._id === _id) {
-        this.chatService.setSelectedConversationId({ _id, _rev, title });
-      }
-      this.getChatHistory();
+    this.dialogsLoadingService.start();
+    this.chatService.updateConversation(conversation._id, change).pipe(
+      finalize(() => this.dialogsLoadingService.stop())
+    ).subscribe({
+      next: (updated) => {
+        Object.assign(conversation, updated);
+        if (this.selectedConversation?._id === updated._id) {
+          this.chatService.setSelectedConversationId({ _id: updated._id, title: updated.title });
+        }
+        this.isEditing = false;
+      },
+      error: () => this.planetMessageService.showAlert($localize`The conversation could not be updated.`)
     });
   }
 
@@ -167,19 +197,22 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
     if (formGroup.valid) {
       const title = formGroup.controls.title.value;
       this.updateConversation(conversation, { title });
-      this.toggleEditTitle();
     }
   }
 
   initializeFormGroups() {
     this.conversations.forEach((conversation: Conversation) => {
-      this.titleForm[conversation._id] = this.formBuilder.group({
-        title: this.formBuilder.control(conversation?.title ?? '', { validators: [ CustomValidators.required ] })
-      });
+      this.titleForm[conversation._id] = this.buildTitleForm(conversation);
     });
   }
 
-  getChatHistory(newChat: boolean = false) {
+  buildTitleForm(conversation: Conversation): FormGroup<TitleForm> {
+    return this.formBuilder.group({
+      title: this.formBuilder.control(conversation.title ?? '', { validators: [ CustomValidators.required ] })
+    });
+  }
+
+  getChatHistory() {
     this.isLoading = true;
     this.chatService
       .listConversations()
@@ -194,9 +227,6 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
               return dateB - dateA;
             });
           this.filterConversations();
-          if (newChat && this.conversations.length) {
-            this.selectConversation(this.conversations[0]);
-          }
           this.initializeFormGroups();
           this.isLoading = false;
         },
@@ -206,7 +236,14 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
       );
   }
 
+  private leaveShare() {
+    if (this.readingShare) {
+      this.router.navigate([ '/chat' ]);
+    }
+  }
+
   selectConversation(conversation: Conversation) {
+    this.leaveShare();
     if (this.selectedConversation?._id !== conversation?._id) {
       this.isEditing = false;
     }
@@ -219,11 +256,7 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
     } else {
       this.chatService.setChatAIProvider(undefined);
     }
-    this.chatService.setSelectedConversationId({
-      _id: conversation?._id,
-      _rev: conversation?._rev,
-      title: conversation?.title
-    });
+    this.chatService.setSelectedConversationId({ _id: conversation._id, title: conversation.title });
   }
 
   onSearchChange(searchValue: string) {
@@ -274,7 +307,7 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
       this.filteredConversations = [ ...this.conversations ];
       return;
     }
-    this.filteredConversations = this.conversations?.filter(conversation => {
+    this.filteredConversations = this.conversations.filter(conversation => {
       if (this.fullTextSearch) {
         return this.filterByFullText(conversation);
       }
@@ -283,19 +316,11 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
   }
 
   openShareDialog(conversation) {
-    const dialogRef = this.dialog.open(ChatShareDialogComponent, {
+    this.dialog.open(ChatShareDialogComponent, {
       width: '50vw',
       panelClass: 'fit-screen-dialog',
       maxHeight: '90vh',
-      data: {
-        news: conversation,
-      }
-    });
-
-    dialogRef.afterClosed().subscribe((result) => {
-      if (result) {
-        this.updateConversation(conversation, { shared: true });
-      }
+      data: { conversation }
     });
   }
 }

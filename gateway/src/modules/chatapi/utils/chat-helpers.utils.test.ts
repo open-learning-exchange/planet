@@ -60,13 +60,13 @@ function storedAttachments(digest = 'md5-a') {
 beforeEach(async () => {
   vi.clearAllMocks();
   vi.resetModules();
-  ({ aiChat } = await import('./chat-helpers.utils'));
+  ({ aiChat } = await import('./chat-helpers.utils.js'));
   mocks.responsesCreate.mockResolvedValue({ 'status': 'completed', 'output_text': 'answer' });
   mocks.completionsCreate.mockResolvedValue({ 'choices': [ { 'message': { 'content': 'answer' } } ] });
   mocks.fetchAttachments.mockResolvedValue(storedAttachments());
-  mocks.streamAttachment.mockReturnValue('stream');
-  mocks.extractText.mockImplementation(async (open: () => unknown) => {
-    open();
+  mocks.streamAttachment.mockResolvedValue('stream');
+  mocks.extractText.mockImplementation(async (open: (signal: AbortSignal) => unknown) => {
+    open(new AbortController().signal);
     return 'PDF TEXT';
   });
 });
@@ -81,7 +81,7 @@ describe('OpenAI chat turns', () => {
     expect(params.input).toEqual([ { 'role': 'user', 'content': referenced('earlier question') }, ...history.slice(1) ]);
     expect(mocks.fetchAttachments).toHaveBeenCalledWith('resource-1');
     expect(mocks.streamAttachment).toHaveBeenCalledTimes(1);
-    expect(mocks.streamAttachment).toHaveBeenCalledWith('resource-1', 'guide.pdf');
+    expect(mocks.streamAttachment).toHaveBeenCalledWith('resource-1', 'guide.pdf', expect.any(AbortSignal));
   });
 
   it('extracts attachment text for streaming turns too', async () => {

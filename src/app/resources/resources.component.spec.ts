@@ -1,129 +1,114 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { FormsModule } from '@angular/forms';
-import { RouterTestingModule } from '@angular/router/testing';
-import { RouterModule } from '@angular/router';
-import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
-import { of } from 'rxjs';
+import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { ActivatedRoute } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { vi } from 'vitest';
 
-import { MaterialModule } from '@shared/material.module';
 import { CouchService } from '@shared/database/couchdb.service';
+import { DialogsListService } from '@shared/dialogs/dialogs-list.service';
+import { PlanetMessageService } from '@shared/ui/planet-message.service';
+import { UserService } from '@shared/auth/user.service';
+import { SyncService } from '@shared/database/sync.service';
+import { StateService } from '@shared/state.service';
+import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
+import { DialogGuardService } from '@shared/dialogs/dialog-guard.service';
+import { TagsService } from '@shared/forms/tags/tags.service';
+import { SearchService } from '@shared/search/search.service';
+import { DeviceInfoService } from '@shared/ui/device-info.service';
 
+import { CoursesService } from '../courses/courses.service';
+import { TeamsService } from '../teams/teams.service';
 import { ResourcesComponent } from './resources.component';
+import { ResourcesService } from './resources.service';
 
 describe('ResourcesComponent', () => {
-  /*
   let component: ResourcesComponent;
   let fixture: ComponentFixture<ResourcesComponent>;
-  // let putSpy: any;
-  let getSpy: any;
-  let couchService;
-  let statusElement;
-  let de;
-  let motoristshandbook;
-  let blob;
-  let fakeF;
+  let couchService: CouchService;
+  let planetMessageService: PlanetMessageService;
+
+  const teamsServiceMock = { removeResourceLinks: vi.fn() };
+  const resourcesServiceMock = { requestResourcesUpdate: vi.fn() };
+  const resource = { _id: 'res-1', _rev: '1-a', doc: { title: 'Resource 1' } };
+
+  const runDelete = ({ request, onNext, onError }) => request.subscribe({ next: onNext, error: onError });
 
   beforeEach(() => {
+    vi.clearAllMocks();
+    teamsServiceMock.removeResourceLinks.mockReturnValue(of(undefined));
     TestBed.configureTestingModule({
-      imports: [ FormsModule, RouterModule, HttpClientModule, RouterTestingModule, MaterialModule, BrowserAnimationsModule ],
-      declarations: [ ResourcesComponent ],
-      providers: [ CouchService ]
+      imports: [ ResourcesComponent ],
+      providers: [
+        CouchService,
+        PlanetMessageService,
+        { provide: TeamsService, useValue: teamsServiceMock },
+        { provide: ResourcesService, useValue: resourcesServiceMock },
+        { provide: CoursesService, useValue: {} },
+        { provide: DialogsListService, useValue: {} },
+        { provide: UserService, useValue: { get: vi.fn().mockReturnValue({}) } },
+        { provide: SyncService, useValue: {} },
+        { provide: StateService, useValue: { configuration: { planetType: 'community', code: 'here' } } },
+        { provide: DialogsLoadingService, useValue: { start: vi.fn(), stop: vi.fn() } },
+        { provide: DialogGuardService, useValue: {} },
+        { provide: TagsService, useValue: {} },
+        { provide: SearchService, useValue: {} },
+        DeviceInfoService,
+        { provide: MatDialog, useValue: {} },
+        { provide: ActivatedRoute, useValue: { snapshot: { data: { parent: false } } } },
+        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClientTesting()
+      ]
     });
     fixture = TestBed.createComponent(ResourcesComponent);
     component = fixture.componentInstance;
-    de = fixture.debugElement;
-    couchService = fixture.debugElement.injector.get(CouchService);
-    statusElement = de.nativeElement.querySelector('.km-resources-title');
-    motoristshandbook = { filename: 'motorists-handbook.pdf', id: 'motorists-handbook.pdf', mediaType: 'pdf',
-                          attachments: { 'motorists-handbook.pdf': { content_type: 'application/pdf' } }, sum: 16, timesRated: 4 };
-    motoristshandbook.Event = ({
-       type : 'change',
-       target: {
-         files: FileList
-       }
-    });
-    blob = new Blob([ '' ], { type: 'text/html' });
-    blob['lastModifiedDate'] = '11/14/2017';
-    blob['name'] = 'motoristshandbook';
-    fakeF = <File>blob;
-
+    component.deleteDialog = { close: vi.fn() };
+    couchService = TestBed.inject(CouchService);
+    planetMessageService = TestBed.inject(PlanetMessageService);
   });
 
-  it('should be created', () => {
-    expect(component).toBeTruthy();
+  it('removes the team links after deleting one resource', () => {
+    vi.spyOn(couchService, 'delete').mockReturnValue(of({ ok: true, id: 'res-1' }));
+    const showMessage = vi.spyOn(planetMessageService, 'showMessage');
+
+    runDelete(component.deleteResource(resource));
+
+    expect(couchService.delete).toHaveBeenCalledWith('resources/res-1?rev=1-a');
+    expect(teamsServiceMock.removeResourceLinks).toHaveBeenCalledWith([ 'res-1' ]);
+    expect(showMessage).toHaveBeenCalledWith('You have deleted resource: Resource 1');
   });
 
-  /*
-  it('should getRating', () => {
-    component.getRating(motoristshandbook.sum, motoristshandbook.timesRated);
-    expect(component.rating).toEqual(4.0);
-  });
-  */
+  it('removes the team links only for the resources the bulk delete saved', () => {
+    vi.spyOn(couchService, 'post').mockReturnValue(of([ { id: 'res-1', ok: true }, { id: 'res-2', error: 'conflict' } ]));
 
-  /*
-  it('should bindFile', () => {
-    component.bindFile(motoristshandbook.Event);
-    expect(component.file).toEqual(motoristshandbook.Event.target.files[0]);
-  });
-  */
+    runDelete(component.deleteResources([ resource, { _id: 'res-2', _rev: '1-b' } ]));
 
-  /*
-  it('should make a put request to couchService', () =>{
-    putSpy =spyOn(couchService, 'put').and.returnValue(Promise.resolve({filename:fakeF.name, motoristshandbook}));
-        component.file=fakeF;
-        component.submitResource();
-        fixture.whenStable().then(() =>{
-          fixture.detectChanges();
-          expect(putSpy).toHaveBeenCalled();
-        });
-  }));
-
-  it('should submitResources successfully', ()=>{
-      putSpy =spyOn(couchService, 'put').and.returnValue(Promise.resolve(motoristshandbook));
-        component.file = fakeF;
-        component.submitResource();
-      fixture.whenStable().then(() =>{
-        fixture.detectChanges();
-        expect(component.message).toBe('Success');
-      });
+    expect(teamsServiceMock.removeResourceLinks).toHaveBeenCalledWith([ 'res-1' ]);
+    expect(component.deleteDialog.close).toHaveBeenCalled();
   });
 
-  it('should There was a error submitResource',()=>{
-      putSpy =spyOn(couchService, 'put').and.returnValue(Promise.reject({}));
-        component.file = fakeF;
-        component.submitResource;
-        fixture.whenStable().then(() =>{
-          fixture.detectChanges();
-          expect(component.message).toBe('Error');
-        });
+  it('leaves the team links alone when the resource delete fails', () => {
+    vi.spyOn(couchService, 'delete').mockReturnValue(throwError(() => new Error('conflict')));
+    const showAlert = vi.spyOn(planetMessageService, 'showAlert');
+
+    runDelete(component.deleteResource(resource));
+
+    expect(teamsServiceMock.removeResourceLinks).not.toHaveBeenCalled();
+    expect(showAlert).toHaveBeenCalledWith('There was a problem deleting this resource.');
   });
 
-  // test getResources()
-  it('should make a get request to couchService', () => {
-    getSpy = spyOn(couchService, 'get').and.returnValue(of().map).and.callThrough();
-    component.getResources();
-    fixture.whenStable().then(() => {
-      fixture.detectChanges();
-      expect(getSpy).toHaveBeenCalledWith('resources/_all_docs?include_docs=true');
-    });
-  });
+  it('still finishes the delete when the team links fail, with its own alert instead of the success message', () => {
+    vi.spyOn(couchService, 'delete').mockReturnValue(of({ ok: true, id: 'res-1' }));
+    teamsServiceMock.removeResourceLinks.mockReturnValue(throwError(() => new Error('conflict')));
+    const showAlert = vi.spyOn(planetMessageService, 'showAlert');
+    const showMessage = vi.spyOn(planetMessageService, 'showMessage');
 
-  it('should getResources', () => {
-    getSpy = spyOn(couchService, 'get').and.returnValue(of(motoristshandbook).map).and.callThrough();
-    component.getResources();
-    fixture.whenStable().then(() => {
-      fixture.detectChanges();
-      expect(statusElement.textContent).toBe(motoristshandbook.filename);
-    });
-  });
+    runDelete(component.deleteResource(resource));
 
-  it('should There was a problem getResource', () => {
-    getSpy = spyOn(couchService, 'get').and.returnValue(Rx.Observable.throw({ Error }));
-    component.getResources();
-    fixture.whenStable().then(() => {
-      fixture.detectChanges();
-      expect(component.message).toBe('Error');
-    });
+    expect(showMessage).not.toHaveBeenCalled();
+    expect(showAlert).toHaveBeenCalledOnce();
+    expect(showAlert).toHaveBeenCalledWith('Deleted, but some team links could not be removed.');
+    expect(component.deleteDialog.close).toHaveBeenCalled();
   });
-  */
 });
