@@ -47,7 +47,6 @@ export class CustomDateAdapter extends NativeDateAdapter {
     return firstDayOfWeek(this.locale);
   }
 
-  // Date.parse reads a date-only ISO string as UTC midnight, which is the previous day west of UTC
   parse(value: any, parseFormat?: any): Date | null {
     const yearFirst = typeof value === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
     return yearFirst ? new Date(+yearFirst[1], +yearFirst[2] - 1, +yearFirst[3]) : super.parse(value, parseFormat);
