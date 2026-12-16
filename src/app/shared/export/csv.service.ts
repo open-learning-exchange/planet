@@ -12,7 +12,7 @@ import { MarkdownRenderService } from '@shared/markdown/markdown-render.service'
 import { createGenderCounts, reportGenderOptions, ReportGenderValue } from '@shared/demographics/gender.constants';
 
 import { ReportsService } from '../../manager-dashboard/reports/reports.service';
-import { monthDataLabels } from '../../manager-dashboard/reports/reports.utils';
+import { monthDataLabels, voicesCreatedLabel } from '../../manager-dashboard/reports/reports.utils';
 import { CsvPreviewDialogComponent, CsvPreviewDialogData } from './csv-preview-dialog.component';
 
 export const CSV_PREVIEW_MAX_BYTES = 5 * 1024 * 1024;
@@ -116,7 +116,7 @@ export class CsvService {
 
   exportSummaryCSV(
     logins: any[], resourceViews: any[], courseViews: any[], stepCompletions: any[],
-    chatActivities: any[], voicesActivities: any[], planetName: string, startDate: Date, endDate: Date
+    chatActivities: any[], voicesActivities: any[], planetName: string, startDate: Date, endDate: Date, isChildPlanet: boolean
   ) {
     const options = {
       title: $localize`Summary report for ${planetName}\n${formatDate(startDate)} - ${formatDate(endDate)}`,
@@ -137,8 +137,8 @@ export class CsvService {
       { title: $localize`Resource Views`, data: groupedResourceViews, countUnique: false },
       { title: $localize`Course Views`, data: groupedCourseViews, countUnique: false },
       { title: $localize`Steps Completed`, data: groupedStepCompletions, countUnique: false },
-      { title: $localize`Chats Created`, data: groupedChatData, countUnique: false },
-      { title: $localize`Voices Created`, data: groupedVoicesData, countUnique: false }
+      ...(isChildPlanet ? [] : [ { title: $localize`Chats Created`, data: groupedChatData, countUnique: false } ]),
+      { title: voicesCreatedLabel(isChildPlanet), data: groupedVoicesData, countUnique: false }
     ]);
     this.generate(formattedData, options, false);
   }
