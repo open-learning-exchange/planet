@@ -36,7 +36,7 @@ const pageCitations = (message: Anthropic.Message): Citation[] => {
       };
       const key = JSON.stringify(page);
       if (!citations.has(key)) {
-        citations.set(key, { ...page, 'quote': citation.cited_text.replace(/\s+/g, ' ').trim() });
+        citations.set(key, { ...page, 'quote': citation.cited_text.replace(/[\s\uE000-\uF8FF]+/g, ' ').trim() });
       }
     }
   }

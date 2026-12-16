@@ -57,14 +57,14 @@ describe('Anthropic provider', () => {
     ]);
   });
 
-  it('returns one citation per cited page range, with the end page inclusive and the quote on one line', async () => {
+  it('returns one citation per page range, end page inclusive, quote on one line without symbol-font glyphs', async () => {
     const page = (start: number, end: number, quote: string) => ({
       'type': 'page_location', 'document_title': 'guide.pdf', 'start_page_number': start, 'end_page_number': end, 'cited_text': quote
     });
     const client = clientEnding([
       { ...text('Water boils at 100 C'), 'citations': [ page(2, 3, 'boils at\r\n100\r\n') ] },
       text(' and '),
-      { ...text('freezes at 0 C.'), 'citations': [ page(2, 3, 'boils again'), page(4, 6, 'freezes at 0') ] }
+      { ...text('freezes at 0 C.'), 'citations': [ page(2, 3, 'boils again'), page(4, 6, '\uF0B7 freezes at 0') ] }
     ], 'end_turn');
 
     const result = await anthropicChat(client, baseRequest());

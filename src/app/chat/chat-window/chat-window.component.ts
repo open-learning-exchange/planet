@@ -1,4 +1,6 @@
-import { Component, OnInit, OnDestroy, ViewChild, ElementRef, ChangeDetectorRef, Input, AfterViewInit } from '@angular/core';
+import {
+  Component, OnInit, OnDestroy, ViewChild, ElementRef, ChangeDetectorRef, Input, AfterViewInit, Injector, afterNextRender
+} from '@angular/core';
 import { NonNullableFormBuilder, FormGroup, FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Subject, Subscription } from 'rxjs';
 import { filter, map, takeUntil } from 'rxjs/operators';
@@ -69,6 +71,7 @@ export class ChatWindowComponent implements OnInit, OnDestroy, AfterViewInit {
 
   constructor(
     private changeDetectorRef: ChangeDetectorRef,
+    private injector: Injector,
     private chatService: AiChatService,
     private fb: NonNullableFormBuilder,
     private planetMessageService: PlanetMessageService,
@@ -205,6 +208,7 @@ export class ChatWindowComponent implements OnInit, OnDestroy, AfterViewInit {
       next: (message) => {
         if (message.type === 'final') {
           turn.citations = message.citations;
+          afterNextRender(() => this.scrollTo('bottom'), { injector: this.injector });
           this.selectedConversationId = message.couchDBResponse.id;
           this.postSubmit(content);
         } else {

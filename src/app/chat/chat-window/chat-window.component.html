@@ -8,7 +8,7 @@
           <p class="conversation-sources">
             <span i18n>Sources:</span>
             @for (citation of conversation.citations; track $index) {
-              <span class="conversation-source" [matTooltip]="citation.quote">
+              <span class="conversation-source" [matTooltip]="citation.quote" [attr.tabindex]="citation.quote ? 0 : null">
                 {{ citation.title }}
                 @if (citation.startPage && citation.startPage === citation.endPage) {
                   <ng-container i18n>p. {{ citation.startPage }}</ng-container>
