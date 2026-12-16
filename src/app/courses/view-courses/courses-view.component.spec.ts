@@ -12,7 +12,7 @@ describe('CoursesViewComponent', () => {
     component = new CoursesViewComponent(
       routerMock as any, { get: () => ({ name: 'u', shelf: { courseIds: [] } }) } as any,
       { snapshot: { data: {} } } as any, {} as any, {} as any,
-      { configuration: {} } as any, { isMobile: signal(false) } as any, {} as any, {} as any, {} as any
+      { configuration: {} } as any, { isMobile: signal(false) } as any, {} as any, {} as any, {} as any, {} as any
     );
   });
 
@@ -112,6 +112,7 @@ describe('CoursesViewComponent', () => {
       courseActivity: vi.fn(),
       canManageCourse: () => false,
       courseTagsListener$: () => NEVER,
+      courseNotFound$: NEVER,
       requestCourse: vi.fn(),
       stepResourceSort: () => 0
     };
@@ -119,7 +120,7 @@ describe('CoursesViewComponent', () => {
       routerMock, { get: () => ({ name: 'u' }), shelf: { courseIds: [] } } as any,
       { snapshot: { data: {} }, paramMap: of(new Map([ [ 'id', 'c1' ] ])) } as any, coursesService as any, {} as any,
       { configuration: {}, getCouchState: () => of([]) } as any, { isMobile: signal(false) } as any, {} as any, {} as any,
-      { resetRatingInteraction: vi.fn() } as any
+      { resetRatingInteraction: vi.fn() } as any, {} as any
     );
 
     component.ngOnInit();
@@ -131,6 +132,29 @@ describe('CoursesViewComponent', () => {
     expect(component.courseDetail.steps[0].unavailableResources).toBe(2);
     // The step page reads the same cached course, so it has to keep every resource
     expect(course.steps[0].resources).toBe(resources);
+    component.ngOnDestroy();
+  });
+
+  it('leaves for the courses list when its course no longer exists', () => {
+    const courseNotFound$ = new Subject<string>();
+    const planetMessageService = { showAlert: vi.fn() };
+    const coursesService = {
+      courseUpdated$: NEVER, courseNotFound$, courseTagsListener$: () => NEVER, requestCourse: vi.fn()
+    };
+    component = new CoursesViewComponent(
+      routerMock, { get: () => ({ name: 'u' }), shelf: { courseIds: [] } } as any,
+      { snapshot: { data: {} }, paramMap: of(new Map([ [ 'id', 'c1' ] ])) } as any, coursesService as any, {} as any,
+      { configuration: {} } as any, { isMobile: signal(false) } as any, {} as any, {} as any,
+      { resetRatingInteraction: vi.fn() } as any, planetMessageService as any
+    );
+
+    component.ngOnInit();
+    courseNotFound$.next('other-course');
+    expect(routerMock.navigate).not.toHaveBeenCalled();
+
+    courseNotFound$.next('c1');
+    expect(planetMessageService.showAlert).toHaveBeenCalledWith('Course does not exist');
+    expect(routerMock.navigate).toHaveBeenCalledWith([ '/courses' ]);
     component.ngOnDestroy();
   });
 });

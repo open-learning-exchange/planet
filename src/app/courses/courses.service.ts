@@ -35,6 +35,8 @@ export class CoursesService {
   progress: any;
   private courseUpdated = new Subject<{ progress: any, course: any }>();
   courseUpdated$ = this.courseUpdated.asObservable();
+  private courseNotFound = new Subject<string>();
+  courseNotFound$ = this.courseNotFound.asObservable();
   private courseTagsUpdated = new Subject<{ courseId: string, planetField: string, tags: any[] }>();
   private coursesUpdated = new Subject<{ parent: boolean, planetField: string, courses: any[] }>();
   private progressUpdated = new Subject<{ parent: boolean, planetField: string, progress: any[] }>();
@@ -162,6 +164,10 @@ export class CoursesService {
         progress,
         course: { ...this.ratingService.createItemList([ course ], ratings)[0], tags: this.courseTags(course, this[planetField].tags) }
       });
+    }, (error) => {
+      if (error.status === 404) {
+        this.courseNotFound.next(courseId);
+      }
     });
     if (!this.tagsLoaded[planetField]) {
       this.stateService.requestData('tags', planetField);

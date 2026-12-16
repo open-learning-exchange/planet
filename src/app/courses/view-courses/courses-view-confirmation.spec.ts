@@ -17,7 +17,8 @@ describe('CoursesViewComponent enrollment', () => {
       { isMobile: signal(false) } as any,
       dialog,
       { start: vi.fn(), stop: vi.fn() } as any,
-      ratingService
+      ratingService,
+      {} as any
     );
     component.courseDetail = { courseTitle: 'Course 1' };
     return component;

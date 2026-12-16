@@ -27,6 +27,7 @@ import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner
 import { DialogsPromptComponent } from '@shared/dialogs/dialogs-prompt.component';
 import { RatingService } from '@shared/ratings/rating.service';
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
+import { PlanetMessageService } from '@shared/ui/planet-message.service';
 
 import { CoursesService } from '../courses.service';
 import { blockingStepIndex, openableResources, stepHasExam, stepLocked, stepProgress, surveyButtonText } from '../courses.utils';
@@ -92,7 +93,8 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
     private deviceInfoService: DeviceInfoService,
     private dialog: MatDialog,
     private dialogsLoadingService: DialogsLoadingService,
-    private ratingService: RatingService
+    private ratingService: RatingService,
+    private planetMessageService: PlanetMessageService
   ) {}
 
   ngOnInit() {
@@ -142,6 +144,13 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
         };
       });
     }, () => this.isLoading = false);
+    this.coursesService.courseNotFound$.pipe(
+      filter(courseId => courseId === this.courseId),
+      takeUntil(this.onDestroy$)
+    ).subscribe(() => {
+      this.planetMessageService.showAlert($localize`Course does not exist`);
+      this.router.navigate([ '/courses' ]);
+    });
     this.coursesService.courseTagsListener$(this.parent).pipe(
       filter(({ courseId }) => courseId === this.courseDetail._id),
       takeUntil(this.onDestroy$)

@@ -189,6 +189,17 @@ describe('CoursesService', () => {
     expect(stateService.requestData).toHaveBeenCalledTimes(2);
   });
 
+  it.each([ [ 404, [ 'deleted-course' ] ], [ 500, [] ] ])('reports a missing course only when CouchDB returns %s', (status, expected) => {
+    const service = createService({ couchStateListener: vi.fn().mockReturnValue(of(undefined)), requestData: vi.fn() });
+    (service as any).couchService.get.mockReturnValue(throwError(() => ({ status })));
+    const notFound: string[] = [];
+    service.courseNotFound$.subscribe(courseId => notFound.push(courseId));
+
+    service.requestCourse({ courseId: 'deleted-course', forceLatest: true });
+
+    expect(notFound).toEqual(expected);
+  });
+
   describe('canManageCourse', () => {
     const createPermissionService = (user: any, code = 'ole') => new CoursesService(
       {} as any,
