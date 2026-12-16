@@ -494,7 +494,6 @@ export class PlanetCalendarComponent implements OnInit, OnChanges, AfterViewInit
         }
       },
       autoFocus: true,
-      disableIfInvalid: true,
       confirmUnsavedChanges: true
     });
   }
