@@ -171,8 +171,8 @@
               <a class="break-word" [ngClass]="{ 'cursor-pointer': !isDialog && !isForm }" [routerLink]="!isDialog && !isForm ? ['view', element._id] : ['/courses/view', element._id]" [target]="isDialog || isForm ? '_blank' : null">
                 {{element.doc.courseTitle | truncateText:180}}
               </a>
-              @if (!parent && !isDialog) {
-                <span [ngClass]="{ 'cursor-pointer': !isForm }">
+              @if (!parent && !isDialog && !isForm) {
+                <span class="cursor-pointer">
                   @if (element.admission) {
                     <mat-icon class="margin-lr-3" i18n-matTooltip matTooltip="Remove from myCourses" [inline]="true" (click)="courseToggle(element._id, 'resign')">bookmark</mat-icon>
                   }
@@ -180,7 +180,7 @@
                     <mat-icon class="margin-lr-3" i18n-matTooltip matTooltip="Add to myCourses" [inline]="true" (click)="courseToggle(element._id, 'admission')">bookmark_border</mat-icon>
                   }
                 </span>
-                @if (element.isCompleted && !isForm) {
+                @if (element.isCompleted) {
                   <mat-icon
                     class="margin-lr-3"
                     [ngClass]="{ 'primary-text-color': element.inCertification, 'grey-text-color': !element.inCertification }"
