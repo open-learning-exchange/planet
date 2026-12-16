@@ -270,7 +270,8 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
       switchMap(() => (this.userStatus === 'member' ? this.teamsService.teamActivity(this.team, 'teamVisit') : of([])).pipe(
         switchMap(() => this.couchService.findAll('team_activities', findDocuments({ teamId }))),
         catchError(() => of([]))
-      ))
+      )),
+      takeUntil(this.onDestroy$)
     ).subscribe((activities) => {
       this.reportsService.groupBy(activities, [ 'user' ], { maxField: 'time' }).forEach((visit) => {
         this.visits[visit.user] = { count: visit.count, recentTime: visit.max && visit.max.time };
@@ -290,7 +291,8 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
       switchMap(team => {
         this.team = team;
         return this.getMembers();
-      })
+      }),
+      takeUntil(this.onDestroy$)
     ).subscribe({
       next: () => {
         this.leader = {};

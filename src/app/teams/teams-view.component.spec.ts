@@ -82,6 +82,18 @@ describe('TeamsViewComponent messages loading', () => {
     expect(requests[1].closed).toBe(true);
   });
 
+  it.each([ 'team', 'services' ])('requests no messages when the %s page closes before its members load', (mode) => {
+    const { component, requestNews } = setup(mode);
+    const members$ = new Subject<any[]>();
+    component.getMembers = () => members$;
+    component.initTeam('t1');
+
+    component.ngOnDestroy();
+    members$.next([]);
+
+    expect(requestNews).not.toHaveBeenCalled();
+  });
+
   it('requests messages when visits fail to load', () => {
     const { component, requestNews } = setup();
     component.couchService.findAll = () => throwError({ status: 500 });
