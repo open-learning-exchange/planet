@@ -1,4 +1,4 @@
-import { Subject, of, throwError } from 'rxjs';
+import { Subject, config, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { TagsService } from '@shared/forms/tags/tags.service';
@@ -189,15 +189,38 @@ describe('CoursesService', () => {
     expect(stateService.requestData).toHaveBeenCalledTimes(2);
   });
 
-  it.each([ [ 404, [ 'deleted-course' ] ], [ 500, [] ] ])('reports a missing course only when CouchDB returns %s', (status, expected) => {
-    const service = createService({ couchStateListener: vi.fn().mockReturnValue(of(undefined)), requestData: vi.fn() });
-    (service as any).couchService.get.mockReturnValue(throwError(() => ({ status })));
-    const notFound: string[] = [];
-    service.courseNotFound$.subscribe(courseId => notFound.push(courseId));
+  describe('missing courses', () => {
+    const requestFailing = (failing: 'course' | 'ratings', status: number) => {
+      const service = createService({ couchStateListener: vi.fn().mockReturnValue(of(undefined)), requestData: vi.fn() });
+      const failure = throwError(() => ({ status }));
+      if (failing === 'course') {
+        (service as any).couchService.get.mockReturnValue(failure);
+      } else {
+        (service as any).ratingService.getRatings.mockReturnValue(failure);
+      }
+      const notFound: string[] = [];
+      service.courseNotFound$.subscribe(courseId => notFound.push(courseId));
+      service.requestCourse({ courseId: 'course-1', forceLatest: true });
+      return notFound;
+    };
 
-    service.requestCourse({ courseId: 'deleted-course', forceLatest: true });
+    afterEach(() => {
+      config.onUnhandledError = null;
+      vi.useRealTimers();
+    });
 
-    expect(notFound).toEqual(expected);
+    it('reports a 404 on the course itself as a missing course', () => {
+      expect(requestFailing('course', 404)).toEqual([ 'course-1' ]);
+    });
+
+    it.each([ [ 'course', 500 ], [ 'ratings', 404 ] ] as const)('leaves a %s read failing with %s as an error', (failing, status) => {
+      vi.useFakeTimers();
+      config.onUnhandledError = vi.fn();
+
+      expect(requestFailing(failing, status)).toEqual([]);
+      vi.runAllTimers();
+      expect(config.onUnhandledError).toHaveBeenCalledWith({ status });
+    });
   });
 
   describe('canManageCourse', () => {

@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { Subject, forkJoin, of } from 'rxjs';
+import { EMPTY, Subject, forkJoin, of, throwError } from 'rxjs';
 import { switchMap, map, filter, take, tap, catchError, finalize } from 'rxjs/operators';
 
 import { CouchService } from '@shared/database/couchdb.service';
@@ -153,7 +153,13 @@ export class CoursesService {
     if (!forceLatest && courseId === this.course._id) {
       obs.push(of(this.course));
     } else {
-      obs.push(this.couchService.get(this.dbName + '/' + courseId, opts));
+      obs.push(this.couchService.get(this.dbName + '/' + courseId, opts).pipe(catchError(error => {
+        if (error.status !== 404) {
+          return throwError(() => error);
+        }
+        this.courseNotFound.next(courseId);
+        return EMPTY;
+      })));
     }
     obs.push(this.ratingService.getRatings({ itemIds: [ courseId ], type: 'course' }, opts));
     obs.push(this.usersService.usersListener(true).pipe(take(1)));
@@ -164,10 +170,6 @@ export class CoursesService {
         progress,
         course: { ...this.ratingService.createItemList([ course ], ratings)[0], tags: this.courseTags(course, this[planetField].tags) }
       });
-    }, (error) => {
-      if (error.status === 404) {
-        this.courseNotFound.next(courseId);
-      }
     });
     if (!this.tagsLoaded[planetField]) {
       this.stateService.requestData('tags', planetField);
