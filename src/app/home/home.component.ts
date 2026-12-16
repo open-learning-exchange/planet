@@ -30,7 +30,7 @@ import { ChangePasswordDirective } from '@shared/auth/change-password.directive'
 import { ANDROID_APPS } from '@shared/android/android-apps';
 
 import { NotificationsService, notificationUserFilter } from '../notifications/notifications.service';
-import { LoginDialogComponent, loginDialogId } from '../login/login-dialog.component';
+import { LoginDialogComponent, loginDialogConfig, loginDialogId } from '../login/login-dialog.component';
 import { FeedbackDirective } from '../feedback/feedback.directive';
 import { SyncDirective } from '../manager-dashboard/sync.directive';
 import { PulsateIconDirective } from './pulsate-icon.directive';
@@ -286,7 +286,7 @@ export class HomeComponent implements OnInit, DoCheck, AfterViewChecked, OnDestr
 
   openLoginDialog() {
     if (!this.dialog.getDialogById(loginDialogId)) {
-      this.dialog.open(LoginDialogComponent, { id: loginDialogId });
+      this.dialog.open(LoginDialogComponent, loginDialogConfig);
     }
   }
 

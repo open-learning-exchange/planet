@@ -162,14 +162,14 @@
             @if (!element.doc.isUserAdmin && element.doc.roles.length > 0) {
               <button class="km-promote-button" (click)="toggleStatus($event, element.doc, 'admin', false)" mat-raised-button color="primary">
                 <mat-icon>vertical_align_top</mat-icon>
-                <label i18n> Promote </label>
+                <label i18n>Make admin</label>
               </button>
             }
             @if (element.doc.isUserAdmin && filterType === 'local' && (element.doc.name + '@' + configuration.code) !== configuration.adminName) {
               <button
                 (click)="toggleStatus($event, element.doc, element.doc.roles.length === 0 ? 'admin' : 'manager', true)" mat-raised-button color="primary">
                 <mat-icon>vertical_align_bottom</mat-icon>
-                <label i18n> Demote </label>
+                <label i18n>Remove admin</label>
               </button>
             }
           }

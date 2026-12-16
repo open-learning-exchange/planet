@@ -6,6 +6,7 @@ import { MaterialModule } from '@shared/material.module';
 import { LoginFormComponent } from './login-form.component';
 
 export const loginDialogId = 'login-dialog';
+export const loginDialogConfig = { id: loginDialogId, backdropClass: [ 'cdk-overlay-dark-backdrop', 'login-dialog-backdrop' ] };
 
 @Component({
   template: `
