@@ -135,7 +135,7 @@ describe('CoursesService', () => {
       getRatings: vi.fn().mockReturnValue(of([])),
       createItemList: vi.fn().mockImplementation((items: any[]) => items.map(item => ({ ...item, rating: {} })))
     } as any,
-    { showMessage: vi.fn() } as any,
+    { showMessage: vi.fn(), showAlert: vi.fn() } as any,
     { configuration: {}, ...stateService } as any,
     new TagsService({} as any, {} as any),
     {} as any,
@@ -201,7 +201,7 @@ describe('CoursesService', () => {
       const notFound: string[] = [];
       service.courseNotFound$.subscribe(courseId => notFound.push(courseId));
       service.requestCourse({ courseId: 'course-1', forceLatest: true });
-      return notFound;
+      return { notFound, alerts: (service as any).planetMessageService.showAlert.mock.calls };
     };
 
     afterEach(() => {
@@ -210,14 +210,14 @@ describe('CoursesService', () => {
     });
 
     it('reports a 404 on the course itself as a missing course', () => {
-      expect(requestFailing('course', 404)).toEqual([ 'course-1' ]);
+      expect(requestFailing('course', 404)).toEqual({ notFound: [ 'course-1' ], alerts: [ [ 'Course does not exist' ] ] });
     });
 
     it.each([ [ 'course', 500 ], [ 'ratings', 404 ] ] as const)('leaves a %s read failing with %s as an error', (failing, status) => {
       vi.useFakeTimers();
       config.onUnhandledError = vi.fn();
 
-      expect(requestFailing(failing, status)).toEqual([]);
+      expect(requestFailing(failing, status)).toEqual({ notFound: [], alerts: [] });
       vi.runAllTimers();
       expect(config.onUnhandledError).toHaveBeenCalledWith({ status });
     });

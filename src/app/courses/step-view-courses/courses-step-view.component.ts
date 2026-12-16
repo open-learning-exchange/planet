@@ -3,7 +3,7 @@ import { Router, ActivatedRoute, ParamMap, RouterLink } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
 import { Subject, Subscription, combineLatest } from 'rxjs';
-import { map, switchMap, takeUntil } from 'rxjs/operators';
+import { filter, map, switchMap, takeUntil } from 'rxjs/operators';
 import { MatToolbar, MatToolbarRow } from '@angular/material/toolbar';
 import { MatButton, MatIconButton, MatAnchor } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -136,6 +136,10 @@ export class CoursesStepViewComponent implements OnInit, OnDestroy {
           this.countActivity = false;
         }
       });
+    this.coursesService.courseNotFound$.pipe(
+      filter(courseId => courseId === this.courseId),
+      takeUntil(this.onDestroy$)
+    ).subscribe(() => this.router.navigate([ '../../../../' ], { relativeTo: this.route, replaceUrl: true }));
     this.getSubmission();
     this.route.paramMap.pipe(takeUntil(this.onDestroy$)).subscribe((params: ParamMap) => {
       this.parent = this.route.snapshot.data.parent;

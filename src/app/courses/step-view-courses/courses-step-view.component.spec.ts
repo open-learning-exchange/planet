@@ -1,5 +1,5 @@
 import { signal } from '@angular/core';
-import { of, Subject } from 'rxjs';
+import { NEVER, of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 import { CoursesService } from '../courses.service';
 import { CoursesStepViewComponent } from './courses-step-view.component';
@@ -115,6 +115,7 @@ describe('CoursesStepViewComponent', () => {
     );
     Object.assign(coursesServiceMock, {
       courseUpdated$,
+      courseNotFound$: NEVER,
       canManageCourse: authorizationService.canManageCourse.bind(authorizationService),
       libraryStepResources: () => of(new Map()),
       requestCourse: vi.fn(),
@@ -133,6 +134,22 @@ describe('CoursesStepViewComponent', () => {
 
     expect(component.canManage).toBe(!parent);
     expect(component.hasActionButtons).toBe(!parent);
+    component.ngOnDestroy();
+  });
+
+  it('leaves for the courses list when its course no longer exists', () => {
+    const courseNotFound$ = new Subject<string>();
+    Object.assign(coursesServiceMock, { courseUpdated$: NEVER, courseNotFound$, requestCourse: vi.fn() });
+    component = new CoursesStepViewComponent(
+      { listAIProviders: () => of([]) } as any, coursesServiceMock, {} as any, routerMock,
+      { snapshot: { data: {} }, paramMap: of(new Map([ [ 'stepNum', '1' ], [ 'id', 'c1' ] ])) } as any,
+      { getCouchState: () => of([]) } as any, submissionsServiceMock, {} as any, { isMobile: signal(false) } as any, {} as any
+    );
+
+    component.ngOnInit();
+    courseNotFound$.next('c1');
+
+    expect(routerMock.navigate).toHaveBeenCalledWith([ '../../../../' ], expect.objectContaining({ replaceUrl: true }));
     component.ngOnDestroy();
   });
 

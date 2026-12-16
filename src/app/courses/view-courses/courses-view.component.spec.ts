@@ -12,7 +12,7 @@ describe('CoursesViewComponent', () => {
     component = new CoursesViewComponent(
       routerMock as any, { get: () => ({ name: 'u', shelf: { courseIds: [] } }) } as any,
       { snapshot: { data: {} } } as any, {} as any, {} as any,
-      { configuration: {} } as any, { isMobile: signal(false) } as any, {} as any, {} as any, {} as any, {} as any
+      { configuration: {} } as any, { isMobile: signal(false) } as any, {} as any, {} as any, {} as any
     );
   });
 
@@ -120,7 +120,7 @@ describe('CoursesViewComponent', () => {
       routerMock, { get: () => ({ name: 'u' }), shelf: { courseIds: [] } } as any,
       { snapshot: { data: {} }, paramMap: of(new Map([ [ 'id', 'c1' ] ])) } as any, coursesService as any, {} as any,
       { configuration: {}, getCouchState: () => of([]) } as any, { isMobile: signal(false) } as any, {} as any, {} as any,
-      { resetRatingInteraction: vi.fn() } as any, {} as any
+      { resetRatingInteraction: vi.fn() } as any
     );
 
     component.ngOnInit();
@@ -137,7 +137,6 @@ describe('CoursesViewComponent', () => {
 
   it('leaves for the courses list when its course no longer exists', () => {
     const courseNotFound$ = new Subject<string>();
-    const planetMessageService = { showAlert: vi.fn() };
     const coursesService = {
       courseUpdated$: NEVER, courseNotFound$, courseTagsListener$: () => NEVER, requestCourse: vi.fn()
     };
@@ -145,7 +144,7 @@ describe('CoursesViewComponent', () => {
       routerMock, { get: () => ({ name: 'u' }), shelf: { courseIds: [] } } as any,
       { snapshot: { data: {} }, paramMap: of(new Map([ [ 'id', 'c1' ] ])) } as any, coursesService as any, {} as any,
       { configuration: {} } as any, { isMobile: signal(false) } as any, {} as any, {} as any,
-      { resetRatingInteraction: vi.fn() } as any, planetMessageService as any
+      { resetRatingInteraction: vi.fn() } as any
     );
 
     component.ngOnInit();
@@ -153,8 +152,7 @@ describe('CoursesViewComponent', () => {
     expect(routerMock.navigate).not.toHaveBeenCalled();
 
     courseNotFound$.next('c1');
-    expect(planetMessageService.showAlert).toHaveBeenCalledWith('Course does not exist');
-    expect(routerMock.navigate).toHaveBeenCalledWith([ '/courses' ]);
+    expect(routerMock.navigate).toHaveBeenCalledWith([ '../../' ], expect.objectContaining({ replaceUrl: true }));
     component.ngOnDestroy();
   });
 });

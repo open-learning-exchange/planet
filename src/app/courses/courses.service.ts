@@ -157,6 +157,7 @@ export class CoursesService {
         if (error.status !== 404) {
           return throwError(() => error);
         }
+        this.planetMessageService.showAlert($localize`Course does not exist`);
         this.courseNotFound.next(courseId);
         return EMPTY;
       })));
