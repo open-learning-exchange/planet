@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { forkJoin } from 'rxjs';
-import { map, take } from 'rxjs/operators';
+import { map } from 'rxjs/operators';
 import { MatDialog } from '@angular/material/dialog';
 
 import { CouchService } from '@shared/database/couchdb.service';
@@ -13,7 +13,6 @@ import { createGenderCounts, normalizeGender } from '@shared/demographics/gender
 
 import { environment } from '../../../environments/environment';
 import { UsersService } from '../../users/users.service';
-import { CoursesService } from '../../courses/courses.service';
 import { startOfDay, subtractMonthsClamped } from './reports.utils';
 
 interface ActivityRequestObject {
@@ -45,7 +44,6 @@ export class ReportsService {
     private usersService: UsersService,
     private dialog: MatDialog,
     private stateService: StateService,
-    private coursesService: CoursesService,
     private httpClient: HttpClient
   ) {}
 
@@ -187,7 +185,9 @@ export class ReportsService {
   }
 
   getAdminActivities({ planetCode, tillDate, domain }: { planetCode?: string, tillDate?: number, domain?: string }) {
-    return this.couchService.findAll('admin_activities', this.selector(planetCode, { tillDate, dateField: 'time' }), { domain })
+    const selector = planetCode ? { createdOn: planetCode, ...this.timeFilter('time', tillDate) } : { _id: { $gt: null } };
+    const fields = [ 'parentCode', 'createdOn', 'type', 'time' ];
+    return this.couchService.findAll('admin_activities', findDocuments(selector, fields), { domain })
       .pipe(map(adminActivities => this.groupBy(adminActivities, [ 'parentCode', 'createdOn', 'type' ], { maxField: 'time' })));
   }
 
@@ -293,28 +293,27 @@ export class ReportsService {
     });
   }
 
-  courseProgressReport(parent = false) {
-    this.coursesService.requestCourses(parent);
+  courseProgressReport() {
     return forkJoin([
       this.couchService.get('courses_progress/_design/courses_progress/_view/enrollment?group=true'),
       this.couchService.get('courses_progress/_design/courses_progress/_view/completion?group=true'),
       this.couchService.get('courses_progress/_design/courses_progress/_view/steps?group=true'),
-      this.coursesService.coursesListener$().pipe(take(1))
+      this.couchService.findAll('courses', findDocuments({ _id: { $gt: null } }, [ '_id', 'courseTitle', 'steps' ]))
     ]).pipe(map(([ { rows: enrollments }, { rows: completions }, { rows: steps }, courses ]) => ({
       courses: courses.map(course => ({
-        steps: course.doc.steps.length,
-        exams: course.doc.steps.filter(step => step.exam).length,
+        steps: course.steps.length,
+        exams: course.steps.filter(step => step.exam).length,
         _id: course._id
       })),
       enrollments: enrollments.map(({ key, value }) => ({ ...key, time: value.min })),
       completions: completions.filter(({ key, value }) => {
         const course = courses.find(c => c._id === key.courseId);
-        return course && value.count === course.doc.steps.length;
+        return course && value.count === course.steps.length;
       })
         .map(({ key, value }) => ({ ...key, time: value.max, stepCount: value.count })),
       steps: steps.map(({ key, value }) => {
         const course = courses.find(c => c._id === key.courseId);
-        return { ...key, time: value.max, title: course ? course.doc.courseTitle : '' };
+        return { ...key, time: value.max, title: course ? course.courseTitle : '' };
       })
     })));
   }

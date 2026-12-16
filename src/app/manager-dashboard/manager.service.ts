@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { of, forkJoin } from 'rxjs';
-import { map, switchMap, catchError } from 'rxjs/operators';
+import { map, catchError } from 'rxjs/operators';
 
 import { CouchService } from '@shared/database/couchdb.service';
 import { UserService } from '@shared/auth/user.service';
@@ -34,15 +34,16 @@ export class ManagerService {
     return this.couchService.updateDocument('admin_activities', { ...log, type });
   }
 
-  getLogs(tillDate?: number) {
+  getLogs(tillDate: number) {
     const configuration = this.configuration;
-    return this.activityService.getTotalUsers(configuration.code, true).pipe(switchMap(() =>
-      forkJoin([
-        this.activityService.getAdminActivities({ planetCode: configuration.code, tillDate }),
-        this.activityService.getActivities('resource_activities', 'byPlanetRecent'),
-        this.activityService.getRatingInfo({ planetCode: configuration.code, tillDate, filterAdmin: true }),
-      ])
-    )).pipe(map(([ adminActivities, resourceVisits, ratings ]) => ({
+    const adminName = configuration.adminName.split('@')[0];
+    return forkJoin([
+      this.activityService.getAdminActivities({ planetCode: configuration.code, tillDate }),
+      this.activityService.getActivities('resource_activities', 'byPlanetRecent'),
+      this.couchService.findAll('ratings', findDocuments(
+        { createdOn: configuration.code, time: { $gt: tillDate }, 'user.name': { $ne: adminName } }, [ '_id' ]
+      ))
+    ]).pipe(map(([ adminActivities, resourceVisits, ratings ]) => ({
       resourceVisits: (resourceVisits.rows.find(row => row.key === configuration.code) || { value: 0 }).value,
       ratings: ratings.length,
       ...this.activityService.mostRecentAdminActivities(configuration, [], adminActivities)

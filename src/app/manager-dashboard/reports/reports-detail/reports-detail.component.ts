@@ -393,20 +393,15 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
   }
 
   getCourseProgress() {
-    combineLatest([
-      this.activityService.courseProgressReport(),
-      this.couchService.findAll('courses')
-    ]).pipe(finalize(() => this.progressLoading = false)).subscribe(([ { enrollments, completions, steps }, courses ]: [ any, any[] ]) => {
+    this.activityService.courseProgressReport().pipe(
+      finalize(() => this.progressLoading = false)
+    ).subscribe(({ courses, enrollments, completions, steps }) => {
       this.progress.enrollments.data = enrollments;
       this.progress.completions.data = completions;
       this.progress.steps.data = steps.map(({ userId, ...step }) => ({ ...step, user: userId.replace('org.couchdb.user:', '') }));
       this.courseActivities.total.data = this.courseActivities.total.data.map(courseActivity => {
-        const course: any = courses.find(c => c._id === courseActivity.courseId) || { steps: [] };
-        return {
-          ...courseActivity,
-          steps: course.steps?.length || 0,
-          exams: course.steps?.filter(step => step.exam)?.length || 0
-        };
+        const course = courses.find(c => c._id === courseActivity.courseId);
+        return { ...courseActivity, steps: course?.steps || 0, exams: course?.exams || 0 };
       });
       this.setStepCompletion();
       this.setDocVisits('courseActivities', false);
