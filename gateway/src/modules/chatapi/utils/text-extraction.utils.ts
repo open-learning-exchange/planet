@@ -13,25 +13,44 @@ const MAX_OUTPUT_BYTES = 10 * 1024 * 1024;
 
 const execFileAsync = promisify(execFile);
 
-export async function extractPdfText(
+// Poppler parses uploaded files, so it doesn't inherit the CouchDB credentials
+const runPoppler = (command: string, args: string[], signal: AbortSignal) =>
+  execFileAsync(command, args, { signal, 'maxBuffer': MAX_OUTPUT_BYTES, 'env': { 'PATH': process.env.PATH } });
+
+export async function withDownloadedPdf<T>(
   openSource: (signal: AbortSignal) => Promise<NodeJS.ReadableStream>,
+  use: (filePath: string, signal: AbortSignal) => Promise<T>,
   timeoutMs = EXTRACTION_TIMEOUT_MS
-): Promise<string> {
+): Promise<T> {
   const directory = await mkdtemp(join(tmpdir(), 'chatapi-'));
   const filePath = join(directory, 'document');
   // A download that stalls would otherwise wait for undici's 5-minute body timeout
   const deadline = AbortSignal.timeout(timeoutMs);
   try {
     await pipeline(await openSource(deadline), createWriteStream(filePath), { 'signal': deadline });
-    const { stdout } = await execFileAsync(
-      'pdftotext',
-      [ '-q', '-raw', '-enc', 'UTF-8', '-l', String(LAST_PAGE), filePath, '-' ],
-      // pdftotext parses uploaded files, so it doesn't inherit the CouchDB credentials
-      { 'signal': deadline, 'maxBuffer': MAX_OUTPUT_BYTES, 'env': { 'PATH': process.env.PATH } }
-    );
-    // Google Docs exports pad words with zero-width spaces, which \s doesn't match
-    return stdout.replace(/[\s\u200B]+/g, ' ').trim();
+    return await use(filePath, deadline);
   } finally {
     await rm(directory, { 'recursive': true, 'force': true });
   }
+}
+
+export async function pdfText(filePath: string, signal: AbortSignal): Promise<string> {
+  const { stdout } = await runPoppler('pdftotext', [ '-q', '-raw', '-enc', 'UTF-8', '-l', String(LAST_PAGE), filePath, '-' ], signal);
+  // Google Docs exports pad words with zero-width spaces, which \s doesn't match
+  return stdout.replace(/[\s\u200B]+/g, ' ').trim();
+}
+
+export function extractPdfText(
+  openSource: (signal: AbortSignal) => Promise<NodeJS.ReadableStream>,
+  timeoutMs = EXTRACTION_TIMEOUT_MS
+): Promise<string> {
+  return withDownloadedPdf(openSource, pdfText, timeoutMs);
+}
+
+export async function pdfInfo(filePath: string, signal: AbortSignal): Promise<{ pages: number; encrypted: boolean }> {
+  const { stdout } = await runPoppler('pdfinfo', [ filePath ], signal);
+  return {
+    'pages': Number(/^Pages:\s+(\d+)/m.exec(stdout)?.[1]),
+    'encrypted': /^Encrypted:\s+yes/m.test(stdout)
+  };
 }

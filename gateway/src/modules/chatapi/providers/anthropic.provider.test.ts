@@ -32,6 +32,50 @@ describe('Anthropic provider', () => {
     });
   });
 
+  it('puts the documents before the first message, citations on and cached after the last, later messages unchanged', async () => {
+    const client = clientEnding([ text('answer') ], 'end_turn');
+    const messages = [
+      { 'role': 'user' as const, 'content': 'what is on page 2?' },
+      { 'role': 'assistant' as const, 'content': 'a table' },
+      { 'role': 'user' as const, 'content': 'and page 3?' }
+    ];
+
+    const documents = [ { 'fileId': 'file-1', 'title': 'guide.pdf' }, { 'fileId': 'file-2', 'title': 'notes.pdf' } ];
+
+    await anthropicChat(client, { ...baseRequest(), messages, documents });
+
+    expect(client.messages.stream.mock.calls[0][0].messages).toEqual([
+      { 'role': 'user', 'content': [
+        { 'type': 'document', 'source': { 'type': 'file', 'file_id': 'file-1' }, 'title': 'guide.pdf', 'citations': { 'enabled': true } },
+        {
+          'type': 'document', 'source': { 'type': 'file', 'file_id': 'file-2' }, 'title': 'notes.pdf', 'citations': { 'enabled': true },
+          'cache_control': { 'type': 'ephemeral' }
+        },
+        { 'type': 'text', 'text': 'what is on page 2?' }
+      ] },
+      ...messages.slice(1)
+    ]);
+  });
+
+  it('returns one citation per cited page range, with the end page inclusive and the quote on one line', async () => {
+    const page = (start: number, end: number, quote: string) => ({
+      'type': 'page_location', 'document_title': 'guide.pdf', 'start_page_number': start, 'end_page_number': end, 'cited_text': quote
+    });
+    const client = clientEnding([
+      { ...text('Water boils at 100 C'), 'citations': [ page(2, 3, 'boils at\r\n100\r\n') ] },
+      text(' and '),
+      { ...text('freezes at 0 C.'), 'citations': [ page(2, 3, 'boils again'), page(4, 6, 'freezes at 0') ] }
+    ], 'end_turn');
+
+    const result = await anthropicChat(client, baseRequest());
+
+    expect(result.text).toBe('Water boils at 100 C and freezes at 0 C.');
+    expect(result.citations).toEqual([
+      { 'title': 'guide.pdf', 'startPage': 2, 'endPage': 2, 'quote': 'boils at 100' },
+      { 'title': 'guide.pdf', 'startPage': 4, 'endPage': 5, 'quote': 'freezes at 0' }
+    ]);
+  });
+
   it('streams each piece of text and answers with the text blocks only', async () => {
     const client = clientEnding([ { 'type': 'thinking', 'thinking': '' }, text('an'), text('swer') ], 'end_turn', [ 'an', 'swer' ]);
     const deltas: string[] = [];

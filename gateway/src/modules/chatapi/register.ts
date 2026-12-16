@@ -37,6 +37,7 @@ export function registerChatApiRoutes(app: Router) {
       return res.status(201).json({
         'status': 'Success',
         'chat': response.completionText,
+        'citations': response.citations,
         'couchDBResponse': response.couchSaveResponse
       });
     } catch (error) {
@@ -101,6 +102,7 @@ export function registerChatApiWebSocket(wss: WebSocket.Server) {
         ws.send(JSON.stringify({
           'type': 'final',
           'completionText': chatResponse.completionText,
+          'citations': chatResponse.citations,
           'couchDBResponse': chatResponse.couchSaveResponse
         }));
       } catch (error) {

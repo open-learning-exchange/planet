@@ -19,7 +19,7 @@ const collectCitations = (response: OpenAI.Responses.Response | undefined): Cita
       for (const annotation of part.annotations || []) {
         if (annotation.type === 'file_citation' && !seenFileIds.has(annotation.file_id)) {
           seenFileIds.add(annotation.file_id);
-          citations.push({ 'fileId': annotation.file_id });
+          citations.push({ 'title': annotation.filename });
         }
       }
     }

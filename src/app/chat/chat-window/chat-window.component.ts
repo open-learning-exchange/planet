@@ -18,7 +18,7 @@ import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.compon
 import { SubmitDirective } from '@shared/dialogs/submit.directive';
 
 import { CustomValidators } from '../../validators/custom-validators';
-import { ConversationForm, AIProvider } from '../chat.model';
+import { ConversationForm, AIProvider, Message } from '../chat.model';
 
 type PromptFormGroup = FormGroup<{ prompt: FormControl<string> }>;
 
@@ -197,11 +197,14 @@ export class ChatWindowComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   streamTurn(content: string) {
-    const turn = { id: Date.now().toString(), role: 'user', query: content, response: '', error: false };
+    const turn: Message & { role: string, error: boolean } = {
+      id: Date.now().toString(), role: 'user', query: content, response: '', error: false
+    };
     this.conversations.push(turn);
     this.streamSubscription = this.chatService.streamPrompt(this.data).subscribe({
       next: (message) => {
         if (message.type === 'final') {
+          turn.citations = message.citations;
           this.selectedConversationId = message.couchDBResponse.id;
           this.postSubmit(content);
         } else {
@@ -271,7 +274,9 @@ export class ChatWindowComponent implements OnInit, OnDestroy, AfterViewInit {
     } else {
       this.chatService.getPrompt(this.data, true).subscribe(
         (completion: any) => {
-          this.conversations.push({ id: Date.now().toString(), query: content, response: completion?.chat });
+          this.conversations.push({
+            id: Date.now().toString(), query: content, response: completion?.chat, citations: completion?.citations
+          });
           this.selectedConversationId = completion.couchDBResponse.id;
           this.postSubmit(content);
         },

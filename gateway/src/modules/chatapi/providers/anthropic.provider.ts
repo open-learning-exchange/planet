@@ -1,16 +1,54 @@
 import Anthropic from '@anthropic-ai/sdk';
 
-import { ProviderChatRequest, ProviderChatResult } from '../models/chat.model';
+import { ChatMessage, Citation, ProviderChatRequest, ProviderChatResult, ProviderDocument } from '../models/chat.model';
 
 const MAX_TOKENS = 16000;
 const UNUSABLE_STOP_REASONS = new Set([ 'refusal', 'tool_use', 'pause_turn' ]);
+
+const documentBlock = (document: ProviderDocument): Anthropic.DocumentBlockParam => ({
+  'type': 'document',
+  'source': { 'type': 'file', 'file_id': document.fileId },
+  'title': document.title,
+  'citations': { 'enabled': true }
+});
+
+const withDocuments = (messages: ChatMessage[], documents: ProviderDocument[] = []): Anthropic.MessageParam[] => {
+  if (!documents.length) {
+    return messages;
+  }
+  const [ first, ...rest ] = messages;
+  const blocks = documents.map(documentBlock);
+  blocks[blocks.length - 1].cache_control = { 'type': 'ephemeral' };
+  return [ { 'role': first.role, 'content': [ ...blocks, { 'type': 'text', 'text': first.content } ] }, ...rest ];
+};
+
+const pageCitations = (message: Anthropic.Message): Citation[] => {
+  const citations = new Map<string, Citation>();
+  for (const block of message.content) {
+    for (const citation of block.type === 'text' ? block.citations || [] : []) {
+      if (citation.type !== 'page_location') {
+        continue;
+      }
+      const page = {
+        'title': citation.document_title || '',
+        'startPage': citation.start_page_number,
+        'endPage': citation.end_page_number - 1
+      };
+      const key = JSON.stringify(page);
+      if (!citations.has(key)) {
+        citations.set(key, { ...page, 'quote': citation.cited_text.replace(/\s+/g, ' ').trim() });
+      }
+    }
+  }
+  return [ ...citations.values() ];
+};
 
 export async function anthropicChat(client: Anthropic, request: ProviderChatRequest): Promise<ProviderChatResult> {
   const stream = client.messages.stream({
     'model': request.model,
     'max_tokens': MAX_TOKENS,
     'system': request.instructions,
-    'messages': request.messages,
+    'messages': withDocuments(request.messages, request.documents),
     // Automatic caching: each turn reads the prefix the last turn cached
     'cache_control': { 'type': 'ephemeral' }
   }, { 'signal': request.signal });
@@ -24,5 +62,5 @@ export async function anthropicChat(client: Anthropic, request: ProviderChatRequ
   if (!text.trim()) {
     throw new Error('Unexpected AI response');
   }
-  return { text, 'citations': [] };
+  return { text, 'citations': pageCitations(message) };
 }
