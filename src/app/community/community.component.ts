@@ -389,9 +389,10 @@ export class CommunityComponent implements OnInit, OnDestroy {
         dialogRef.close();
         this.challengesProgressService.record('voice_post').subscribe();
       }),
-      switchMap(() => this.notifyMembers().pipe(catchError(() => of(undefined)))),
       finalize(() => this.dialogsLoadingService.stop()),
-      takeUntil(this.onDestroy$)
+      takeUntil(this.onDestroy$),
+      // After takeUntil, so leaving the page doesn't cancel the notifications
+      switchMap(() => this.notifyMembers().pipe(catchError(() => of(undefined))))
     ).subscribe({ error: () => this.planetMessageService.showAlert($localize`There was a problem saving your changes.`) });
   }
 

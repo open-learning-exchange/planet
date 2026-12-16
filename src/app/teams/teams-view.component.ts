@@ -711,8 +711,8 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
       ...message
     }, $localize`Message has been posted successfully`).pipe(
       tap(() => dialogRef.close()),
-      switchMap(() => this.sendNotifications('message').pipe(catchError(() => of(undefined)))),
-      finalize(() => this.dialogsLoadingService.stop())
+      finalize(() => this.dialogsLoadingService.stop()),
+      switchMap(() => this.sendNotifications('message').pipe(catchError(() => of(undefined))))
     ).subscribe({ error: () => this.planetMessageService.showAlert($localize`There was a problem saving your changes.`) });
   }
 

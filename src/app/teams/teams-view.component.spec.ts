@@ -23,13 +23,13 @@ describe('TeamsViewComponent services page', () => {
 });
 
 describe('TeamsViewComponent posting a message', () => {
-  const setup = () => {
+  const setup = (notified$: any = throwError({ status: 500 })) => {
     const component: any = Object.create(TeamsViewComponent.prototype);
     const saved$ = new Subject<void>();
     const dialogRef = { close: vi.fn() };
     component.team = { _id: 't1', name: 'Team', teamType: 'local', teamPlanetCode: 'local' };
     component.newsService = { postNews: vi.fn(() => saved$) };
-    component.sendNotifications = vi.fn(() => throwError({ status: 500 }));
+    component.sendNotifications = vi.fn(() => notified$);
     component.dialogsLoadingService = { stop: vi.fn() };
     component.planetMessageService = { showAlert: vi.fn() };
     return { component, saved$, dialogRef };
@@ -49,6 +49,19 @@ describe('TeamsViewComponent posting a message', () => {
     expect(component.dialogsLoadingService.stop).toHaveBeenCalledTimes(1);
     expect(component.newsService.postNews).toHaveBeenCalledTimes(1);
     expect(component.planetMessageService.showAlert).not.toHaveBeenCalled();
+  });
+
+  it('frees the page while members are notified', () => {
+    const notified$ = new Subject<void>();
+    const { component, saved$, dialogRef } = setup(notified$);
+
+    component.postMessage({ message: 'Hello' }, undefined, dialogRef);
+    expect(component.dialogsLoadingService.stop).not.toHaveBeenCalled();
+    saved$.next();
+    saved$.complete();
+
+    expect(component.dialogsLoadingService.stop).toHaveBeenCalledTimes(1);
+    expect(notified$.observed).toBe(true);
   });
 
   it('keeps the dialog open and alerts when the message is not saved', () => {

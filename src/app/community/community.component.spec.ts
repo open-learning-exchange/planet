@@ -100,11 +100,11 @@ describe('CommunityComponent description', () => {
 });
 
 describe('CommunityComponent posting a voice', () => {
-  const setup = () => {
+  const setup = (notified$: any = throwError({ status: 500 })) => {
     const component = Object.create(CommunityComponent.prototype) as CommunityComponent;
     const saved$ = new Subject<void>();
     const postNews = vi.fn(() => saved$);
-    const updateDocument = vi.fn(() => throwError({ status: 500 }));
+    const updateDocument = vi.fn(() => notified$);
     const record = vi.fn(() => of(true));
     const stop = vi.fn();
     const showAlert = vi.fn();
@@ -139,6 +139,20 @@ describe('CommunityComponent posting a voice', () => {
     expect(stop).toHaveBeenCalledTimes(1);
     expect(postNews).toHaveBeenCalledTimes(1);
     expect(showAlert).not.toHaveBeenCalled();
+  });
+
+  it('frees the page while members are notified, and leaving does not cancel it', () => {
+    const notified$ = new Subject<void>();
+    const { component, saved$, stop, dialogRef } = setup(notified$);
+
+    component.postMessage({ message: 'Voice' }, undefined, dialogRef);
+    expect(stop).not.toHaveBeenCalled();
+    saved$.next();
+    saved$.complete();
+    expect(stop).toHaveBeenCalledTimes(1);
+
+    (component as any).onDestroy$.next();
+    expect(notified$.observed).toBe(true);
   });
 
   it('keeps the dialog open and alerts when the voice is not saved', () => {
