@@ -8,8 +8,10 @@
       </span>
     }
     <span class="toolbar-fill"></span>
-    <button mat-icon-button [disabled]="disablePrevious" (click)="previous.emit()"><mat-icon>navigate_before</mat-icon></button>
-    <button mat-icon-button [disabled]="disableNext" (click)="next.emit()"><mat-icon>navigate_next</mat-icon></button>
+    @if (showArrows) {
+      <button mat-icon-button [disabled]="disablePrevious" (click)="previous.emit()"><mat-icon>navigate_before</mat-icon></button>
+      <button mat-icon-button [disabled]="disableNext" (click)="next.emit()"><mat-icon>navigate_next</mat-icon></button>
+    }
   </mat-toolbar>
   @if (!isLoading && maxQuestions > 0) {
     <div class="progress-bar-track">

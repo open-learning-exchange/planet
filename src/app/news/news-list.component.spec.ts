@@ -1,4 +1,4 @@
-import { Subject, of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { DialogGuardService } from '@shared/dialogs/dialog-guard.service';
@@ -31,6 +31,8 @@ const createComponent = (items: any[] = []) => {
   component.newsService = { postSharedWithCommunity: () => true, requestNews: vi.fn() };
   component.dialogsLoadingService = { start: vi.fn(), stop: vi.fn() };
   component.challengesProgressService = { record: vi.fn().mockReturnValue(of(false)) };
+  component.chatPreviews = {};
+  component.freshChatPreviews = new Set<string>();
   return component;
 };
 
@@ -59,6 +61,33 @@ describe('NewsListComponent reply form', () => {
     component.openUpdateDialog(reply);
 
     expect(openDialogsForm).toHaveBeenCalledTimes(2);
+  });
+
+  const submitForm = (news: any, viewableId: string) => {
+    const component = createComponent();
+    const openDialogsForm = vi.fn(() => ({ afterClosed: () => new Subject<void>() }));
+    component.viewableId = viewableId;
+    component.authGuard = { checkAuthenticationStatus: vi.fn().mockReturnValue(of(true)) };
+    component.dialogGuard = new DialogGuardService({ start: vi.fn(), stop: vi.fn() } as any);
+    component.dialogsFormService = { openDialogsForm };
+    component.postNews = vi.fn();
+    component.openUpdateDialog({ title: 'Edit', placeholder: 'Your message', news });
+    const { onSubmit } = (openDialogsForm.mock.calls[0] as any[])[3];
+    onSubmit({ message: 'edited' }, undefined, {});
+    return component.postNews.mock.calls[0][0];
+  };
+
+  const viewIn = [
+    { _id: 'team-1', section: 'teams' },
+    { _id: 'planet-1', section: 'community', sharedDate: 1 }
+  ];
+
+  it('keeps every view and share date when a shared voice is edited', () => {
+    expect(submitForm({ _id: 'voice-1', viewIn }, 'team-1').viewIn).toEqual(viewIn);
+  });
+
+  it('gives a reply to a shared voice only the view it was written in, without the share date', () => {
+    expect(submitForm({ replyTo: 'voice-1', viewIn }, 'planet-1').viewIn).toEqual([ { _id: 'planet-1', section: 'community' } ]);
   });
 });
 
@@ -452,5 +481,149 @@ describe('NewsListComponent reply notifications', () => {
 
     expect(sendReplyNotification).not.toHaveBeenCalled();
     expect(component.challengesProgressService.record).not.toHaveBeenCalled();
+  });
+});
+
+describe('NewsListComponent shared chat previews', () => {
+  const chatVoice = (id: string) => ({ _id: id, doc: { chat: true, news: { shareId: `share-${id}`, title: id } } });
+
+  it('asks once per page, even when it reloads before the answer, and marks a share left out as unavailable', () => {
+    const component = createComponent([ chatVoice('a'), { _id: 'b', doc: { message: 'Hello' } }, chatVoice('c') ]);
+    const preview = { title: 'a', turns: [], totalTurns: 1, live: false, sharedDate: 1 };
+    const answer = new Subject<any>();
+    const sharePreviews = vi.fn().mockReturnValue(answer);
+    component.aiChatService = { sharePreviews };
+
+    component.loadPagedItems();
+    component.loadPagedItems();
+    answer.next({ 'share-a': preview });
+
+    expect(sharePreviews).toHaveBeenCalledOnce();
+    expect(sharePreviews).toHaveBeenCalledWith([ 'share-a', 'share-c' ]);
+    expect(component.chatPreviews).toEqual({ 'share-a': preview, 'share-c': null });
+  });
+
+  it('asks again after the voices refresh, keeping the shown preview until the answer arrives', () => {
+    const component = createComponent([ chatVoice('a') ]);
+    const preview = { title: 'a', turns: [], totalTurns: 1, live: true, sharedDate: 1 };
+    const refreshed = { ...preview, totalTurns: 2 };
+    const answer = new Subject<any>();
+    component.aiChatService = { sharePreviews: vi.fn().mockReturnValueOnce(of({ 'share-a': preview })).mockReturnValueOnce(answer) };
+    component.loadPagedItems();
+
+    component.ngOnChanges({ items: {} as any });
+
+    expect(component.chatPreviews['share-a']).toBe(preview);
+    answer.next({ 'share-a': refreshed });
+    expect(component.chatPreviews['share-a']).toBe(refreshed);
+  });
+
+  it('drops the previews shown to the previous reader when the reader changes', () => {
+    const component = createComponent([ chatVoice('a') ]);
+    const preview = { title: 'a', turns: [], totalTurns: 1, live: false, sharedDate: 1 };
+    component.aiChatService = { sharePreviews: vi.fn().mockReturnValueOnce(of({ 'share-a': preview }))
+      .mockReturnValueOnce(throwError(() => new Error('401'))) };
+    component.router = { events: new Subject() };
+    component.route = { firstChild: null, snapshot: { paramMap: { get: () => null } } };
+    component.ngOnInit();
+    component.loadPagedItems();
+
+    component.userService.userChange$.next();
+
+    expect(component.chatPreviews).toEqual({});
+  });
+
+  it('never shows an answer that was asked for by the previous reader', () => {
+    const component = createComponent([ chatVoice('a') ]);
+    const preview = { title: 'a', turns: [], totalTurns: 1, live: false, sharedDate: 1 };
+    const answer = new Subject<any>();
+    const signedOut = throwError(() => ({ status: 401 }));
+    component.aiChatService = { sharePreviews: vi.fn().mockReturnValueOnce(answer).mockReturnValueOnce(signedOut) };
+    component.router = { events: new Subject() };
+    component.route = { firstChild: null, snapshot: { paramMap: { get: () => null } } };
+    component.ngOnInit();
+    component.loadPagedItems();
+
+    component.userService.userChange$.next();
+    answer.next({ 'share-a': preview });
+
+    expect(component.chatPreviews).toEqual({ 'share-a': null });
+  });
+
+  it('marks shares unreadable for a signed-out reader instead of asking again', () => {
+    const component = createComponent([ chatVoice('a') ]);
+    const sharePreviews = vi.fn().mockReturnValue(throwError(() => ({ status: 401 })));
+    component.aiChatService = { sharePreviews };
+
+    component.loadPagedItems();
+    component.loadPagedItems();
+
+    expect(sharePreviews).toHaveBeenCalledOnce();
+    expect(component.chatPreviews).toEqual({ 'share-a': null });
+  });
+
+  it('asks again for a page whose request failed', () => {
+    const component = createComponent([ chatVoice('a') ]);
+    const sharePreviews = vi.fn().mockReturnValueOnce(throwError(() => new Error('gateway down'))).mockReturnValueOnce(of({}));
+    component.aiChatService = { sharePreviews };
+
+    component.loadPagedItems();
+    component.loadPagedItems();
+
+    expect(sharePreviews).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('NewsListComponent community sharing', () => {
+  it('names the community and shares only after confirming', () => {
+    const component = createComponent();
+    component.isMainPostShared = false;
+    let dialogData: any;
+    const share$ = new Subject<void>();
+    component.newsService.shareNews = vi.fn().mockReturnValue(share$);
+    component.stateService = { configuration: { name: 'mutugiX1' } };
+    component.dialog = { open: vi.fn((_, config) => {
+      dialogData = config.data;
+      return { close: vi.fn() };
+    }) };
+
+    component.shareNews({ news: { _id: 'root' }, local: true });
+
+    expect(dialogData.extraMessage).toContain('Everyone in mutugiX1');
+    expect(component.isMainPostShared).toBe(false);
+
+    dialogData.okClick.request.subscribe(dialogData.okClick.onNext);
+    share$.next();
+
+    expect(component.isMainPostShared).toBe(true);
+  });
+});
+
+describe('NewsListComponent delete', () => {
+  const setup = (isPlaceholder: boolean) => {
+    const voice = { _id: 'news-1', viewIn: [] };
+    const component = createComponent([ { _id: 'news-1', doc: voice } ]);
+    component.viewableId = 'planet-1';
+    component.replyViewing = { _id: 'news-1', doc: voice };
+    component.newsService = { deleteNews: vi.fn().mockReturnValue(of(isPlaceholder)) };
+    component.deleteDialog = { close: vi.fn() };
+    component.showReplies = vi.fn();
+    const { request, onNext } = component.deleteNews(voice);
+    request.subscribe(onNext);
+    return { component, voice };
+  };
+
+  it('keeps the thread open on a voice that became a placeholder', () => {
+    const { component, voice } = setup(true);
+
+    expect(component.newsService.deleteNews).toHaveBeenCalledWith(voice, 'planet-1', false);
+    expect(component.showReplies).not.toHaveBeenCalled();
+    expect(component.deleteDialog.close).toHaveBeenCalled();
+  });
+
+  it('returns to the feed when the open voice was deleted outright', () => {
+    const { component } = setup(false);
+
+    expect(component.showReplies).toHaveBeenCalledWith({ _id: 'root' });
   });
 });

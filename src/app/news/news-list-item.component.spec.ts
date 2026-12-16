@@ -102,6 +102,15 @@ describe('NewsListItemComponent read-only behavior', () => {
     expect(linkCopyService.copyLink.mock.calls[0][0]).toEqual([ '/teams/view/team-1', { voice: 'message-id' } ]);
   });
 
+  it('links a message on a team opened from myTeams to its thread there', () => {
+    const { component, linkCopyService, router } = createComponent();
+    router.url = '/myDashboard/myTeams/view/team-1';
+
+    component.copyLink({ _id: 'message-id' });
+
+    expect(linkCopyService.copyLink.mock.calls[0][0]).toEqual([ '/myDashboard/myTeams/view/team-1', { voice: 'message-id' } ]);
+  });
+
 });
 
 describe('NewsListItemComponent read-only template', () => {
@@ -224,6 +233,17 @@ describe('NewsListItemComponent label choices', () => {
 
     component.item.doc.messagePlanetCode = 'foreign';
     expect(component.canEditLabels).toBe(false);
+  });
+});
+
+describe('NewsListItemComponent shared chat voices', () => {
+  it('offers no onward share, since the chat\'s share sets who can read it', () => {
+    const component = Object.create(NewsListItemComponent.prototype) as NewsListItemComponent;
+    component.item = { doc: { chat: true, news: { shareId: 'share-1', title: 'Fractions' }, user: { _id: 'author' } } };
+    component.shareTarget = 'community';
+    component.editable = true;
+
+    expect(component.shouldShowShare()).toBe(false);
   });
 });
 
@@ -475,5 +495,39 @@ describe('NewsListItemComponent reactions template', () => {
 
     expect(fixture.debugElement.query(By.css('.km-react-voice'))).not.toBeNull();
     expect(fixture.debugElement.query(By.css('.km-reply-count')).nativeElement.textContent).toContain('3 replies');
+  });
+});
+
+describe('NewsListItemComponent deleted voice', () => {
+  it('shows only the deleted notice and the replies, with no author or actions', async () => {
+    await TestBed.configureTestingModule({
+      imports: [NewsListItemComponent],
+      providers: [
+        { provide: Router, useValue: { url: '/community', navigate: vi.fn() } },
+        { provide: UserService, useValue: { get: () => ({ _id: 'user', name: 'user', isUserAdmin: true }), userChange$: of(undefined) } },
+        { provide: NewsService, useValue: { postSharedWithCommunity: vi.fn(() => false) } },
+        { provide: StateService, useValue: { configuration: { code: 'local', planetType: 'community' } } },
+        { provide: MatDialog, useValue: {} },
+        { provide: AuthGuard, useValue: {} },
+        { provide: LinkCopyService, useValue: { copyLink: vi.fn() } },
+        { provide: DeviceInfoService, useValue: { isMobile: signal(false) } },
+        provideNoopAnimations()
+      ]
+    }).compileComponents();
+    const fixture = TestBed.createComponent(NewsListItemComponent);
+    fixture.componentRef.setInput('item', {
+      _id: 'voice',
+      doc: {
+        _id: 'voice', createdOn: 'local', message: 'edited on an older planet', deletedDate: 1, time: 0,
+        user: { _id: 'user', name: 'user' }, viewIn: []
+      }
+    });
+    fixture.componentRef.setInput('replyObject', { voice: [ { _id: 'reply' } ] });
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.css('.km-deleted-voice'))).not.toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('edited on an older planet');
+    expect(fixture.debugElement.query(By.css('.km-reply-count'))).not.toBeNull();
+    expect(fixture.debugElement.query(By.css('mat-card-actions'))).toBeNull();
   });
 });

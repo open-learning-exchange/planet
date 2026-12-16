@@ -32,4 +32,4 @@
   </p>
 }
 <p><b i18n>Description:</b></p>
-<planet-markdown [content]="courseDetail?.description" [imageSource]="imageSource" class="img-resize"></planet-markdown>
+<planet-markdown [content]="courseDetail?.description" [imageSource]="parent ? 'parent' : 'local'" class="img-resize"></planet-markdown>

@@ -3,10 +3,9 @@
 } @else if (questionCharts.length === 0) {
   <p class="submissions-results-note" i18n>This survey has no choice or rating scale questions to chart.</p>
 } @else {
-  <p i18n>Total respondents: <strong>{{submissions.length}}</strong></p>
   <div class="submissions-results-grid">
     @for (questionChart of questionCharts; track questionChart.index) {
-      <section class="submissions-results-question">
+      <section class="submissions-results-question" [id]="'survey-question-card-' + (questionChart.index + 1)">
         <h3 class="mat-subtitle-1" i18n>Question {{questionChart.index + 1}}</h3>
         <planet-markdown [content]="questionChart.body"></planet-markdown>
         <planet-chart

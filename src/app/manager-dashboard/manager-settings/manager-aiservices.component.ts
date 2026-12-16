@@ -128,9 +128,10 @@ export class ManagerAIServicesComponent implements OnInit, OnDestroy {
     }
     this.dialogsLoadingService.start();
     const { streaming, models, generalChatPrompt } = this.configForm.getRawValue();
+    const trimmedModels = Object.fromEntries(Object.entries(models).map(([ name, model ]) => [ name, model.trim() ]));
     const configPatch = {
       streaming,
-      models: { ...this.configuration.models, ...models },
+      models: { ...this.configuration.models, ...trimmedModels },
       promptProfiles: { ...this.configuration.promptProfiles, general_chat: generalChatPrompt.trim() || this.defaultPrompt }
     };
     this.keysCard.saveKeys().pipe(

@@ -1,0 +1,19 @@
+<div class="exams-page-details">
+  <div><span class="exams-page-label" i18n>Submitted by</span>{{ submittedBy || unknown }}</div>
+  <div><span class="exams-page-label" i18n>Source</span>{{ source }}</div>
+  @if (submission.team?.name) {
+    <div><span class="exams-page-label" i18n>Team</span>{{ submission.team.name }}</div>
+  }
+  <div><span class="exams-page-label" i18n>Updated On</span>{{ submission.lastUpdateTime | date:'medium' }}</div>
+</div>
+@for (question of questions; track $index) {
+  <section class="exams-page-question" [id]="'question-' + ($index + 1)">
+    <span class="exams-page-label"><ng-container i18n>Question</ng-container>{{ ' ' + ($index + 1) }}</span>
+    <planet-markdown class="question-body" [content]="question.body"></planet-markdown>
+    @if (answerText($index)) {
+      <planet-markdown class="exams-page-answer" [content]="answerText($index)"></planet-markdown>
+    } @else {
+      <p class="exams-page-answer exams-page-no-answer" i18n>No answer</p>
+    }
+  </section>
+}

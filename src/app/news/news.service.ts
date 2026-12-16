@@ -6,6 +6,7 @@ import { CouchService } from '@shared/database/couchdb.service';
 import { StateService } from '@shared/state.service';
 import { UserService } from '@shared/auth/user.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
+import { AiChatService } from '@shared/ai/ai-chat.service';
 import { avatarCopyId } from '@shared/ui/avatar.component';
 import { findDocuments } from '@shared/database/mango-queries';
 import { dedupeObjectArray, planetAndParentId } from '@shared/utils';
@@ -24,7 +25,8 @@ export class NewsService {
     private couchService: CouchService,
     private stateService: StateService,
     private userService: UserService,
-    private planetMessageService: PlanetMessageService
+    private planetMessageService: PlanetMessageService,
+    private aiChatService: AiChatService
   ) {}
 
   requestNews({ selectors, viewId } = this.currentOptions) {
@@ -39,7 +41,9 @@ export class NewsService {
         )
       )
     ).subscribe(({ newsItems, avatarMap }) => {
-      this.newsUpdated$.next(newsItems.map((item: any) => (
+      // Chat voices from before share links hold a whole copy; hidden
+      const visible = newsItems.filter((item: any) => !item.chat || item.news?.shareId);
+      this.newsUpdated$.next(this.withoutEmptyPlaceholders(visible).map((item: any) => (
         {
           doc: item,
           sharedDate: this.findShareDate(item, viewId),
@@ -48,6 +52,17 @@ export class NewsService {
         }
       )));
     });
+  }
+
+  private withoutEmptyPlaceholders(newsItems: any[]) {
+    let items = newsItems;
+    let previousLength;
+    do {
+      previousLength = items.length;
+      const repliedToIds = new Set(items.map(item => item.replyTo));
+      items = items.filter(item => !item.deletedDate || repliedToIds.has(item._id));
+    } while (items.length < previousLength);
+    return items;
   }
 
   findAvatarAttachment(user: any, attachments: Map<string, any>) {
@@ -92,16 +107,26 @@ export class NewsService {
   }
 
   deleteNews(post, viewId, deleteFromAllViews = false) {
-    if (deleteFromAllViews) {
-      return this.postNews({ ...post, _deleted: true }, $localize`Message deleted`);
-    } else {
-      const updatedViewIn = post.viewIn.filter(view => view._id !== viewId);
-      if (updatedViewIn.length === 0) {
-        return this.postNews({ ...post, _deleted: true }, $localize`Message deleted`);
-      } else {
-        return this.postNews({ ...post, viewIn: updatedViewIn }, $localize`Message deleted`);
-      }
+    const viewIn = deleteFromAllViews ? [] : post.viewIn.filter(view => view._id !== viewId);
+    if (viewIn.length > 0) {
+      return this.postNews({ ...post, viewIn }, $localize`Message deleted`).pipe(map(() => false));
     }
+    const stopShare = post.chat && post.user?.name === this.userService.get().name ?
+      // Stopped first, so a failure keeps the voice
+      this.aiChatService.stopSharing(post.news.shareId).pipe(
+        catchError(error => error.status === 404 ? of(undefined) : throwError(error))
+      ) :
+      of(undefined);
+    return stopShare.pipe(
+      switchMap(() => this.couchService.post(`${this.dbName}/_find`, findDocuments({ replyTo: post._id }, [ '_id' ], 0, 1))),
+      switchMap(({ docs }) => {
+        const hasReplies = docs.length > 0;
+        const { message, images, labels, reactions, chat, news, _attachments, ...placeholder } = post;
+        const deletedDate = this.couchService.datePlaceholder;
+        const deletedDoc = hasReplies ? { ...placeholder, message: '', deletedDate } : { ...placeholder, message: '', _deleted: true };
+        return this.postNews(deletedDoc, $localize`Message deleted`, false).pipe(map(() => hasReplies));
+      })
+    );
   }
 
   createImagesArray(post, message) {
@@ -109,10 +134,6 @@ export class NewsService {
       ...(post.images || []),
       ...(post.message.images || [])
     ].filter(image => message.indexOf(image.resourceId) > -1), [ 'resourceId' ]);
-  }
-
-  rearrangeRepliesForDelete(replies: any[] = [], newReplyToId: string) {
-    return this.couchService.bulkDocs(this.dbName, replies.map(reply => ({ ...reply.doc, replyTo: newReplyToId })));
   }
 
   shareNews(news, planets?: any[], successMessage = $localize`Message has been successfully shared`) {

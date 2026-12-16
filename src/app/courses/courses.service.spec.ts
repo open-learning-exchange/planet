@@ -314,4 +314,28 @@ describe('CoursesService', () => {
       expect([ ...library.keys() ]).toEqual([ 'with-file', 'deleted' ]);
     });
   });
+
+  it('keeps each member\'s course draft apart on a shared browser', () => {
+    let member = 'ana';
+    const userService = { get: () => ({ name: member }) };
+    const service = new CoursesService(
+      {} as any,
+      userService as any,
+      { ratingsUpdated$: of(undefined) } as any,
+      {} as any,
+      { couchStateListener: vi.fn().mockReturnValue(of(undefined)) } as any,
+      {} as any,
+      {} as any,
+      {} as any
+    );
+    localStorage.clear();
+
+    service.saveDraft({ courseTitle: 'Ana draft' });
+    member = 'ben';
+
+    expect(service.getDraft()).toBeUndefined();
+    service.deleteDraft();
+    member = 'ana';
+    expect(service.getDraft()).toEqual({ courseTitle: 'Ana draft' });
+  });
 });

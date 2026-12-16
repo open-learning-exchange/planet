@@ -75,7 +75,7 @@
 
 <div class="primary-link-hover space-container">
   @if (surveyId) {
-    <planet-list-actions>
+    <planet-list-actions class="list-actions-wrap">
       <div class="survey-summary margin-lr-5">
         <planet-filtered-amount [table]="submissions" labelFor="responses"></planet-filtered-amount>
         @if (survey) {
@@ -88,17 +88,38 @@
         }
       </div>
       <span class="toolbar-fill"></span>
+      @if (surveyView === 'charts' && chartedQuestions.length) {
+        <button mat-button class="margin-lr-5" [matMenuTriggerFor]="questionMenu">
+          <ng-container i18n>Jump to question</ng-container>
+          <mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
+        </button>
+        <mat-menu #questionMenu="matMenu">
+          @for (index of chartedQuestions; track index) {
+            <button mat-menu-item (click)="surveyResults.showQuestion(index)" i18n>Question {{index + 1}}</button>
+          }
+        </mat-menu>
+      }
       <mat-button-toggle-group class="margin-lr-5 font-size-1" [value]="surveyView" (change)="showSurveyView($event.value)">
         <mat-button-toggle value="responses" i18n>Responses</mat-button-toggle>
         <mat-button-toggle value="charts" i18n>Charts</mat-button-toggle>
+        <mat-button-toggle value="data" i18n>Data</mat-button-toggle>
       </mat-button-toggle-group>
+      <button mat-button class="margin-lr-3" [disabled]="!survey || !submissions.filteredData.length" [matMenuTriggerFor]="exportMenu">
+        <span i18n>Export</span><mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
+      </button>
+      <mat-menu #exportMenu="matMenu">
+        <button mat-menu-item (click)="downloadCsv()"><mat-icon>grid_on</mat-icon><span i18n>Excel (CSV)</span></button>
+        <button mat-menu-item (click)="exportPdf()"><mat-icon>picture_as_pdf</mat-icon><span i18n>Print (PDF)</span></button>
+      </mat-menu>
     </planet-list-actions>
   }
   <div class="view-container view-table view-full-height">
     @if (surveyView === 'charts') {
       <planet-submissions-results [survey]="survey" [submissions]="submissions.filteredData"></planet-submissions-results>
+    } @else if (surveyView === 'data') {
+      <planet-submissions-data [survey]="survey" [submissions]="submissions.filteredData" [teamNames]="teamNames"></planet-submissions-data>
     }
-    <mat-table #table class="card-mode" [class.min-width-table]="!isDialog" [class.hidden]="surveyView === 'charts'"
+    <mat-table #table class="card-mode" [class.min-width-table]="!isDialog" [class.hidden]="surveyView !== 'responses'"
       [class.no-name-column]="!displayedColumns.includes('name')" [dataSource]="submissions" matSort [matSortDisableClear]="true">
       <ng-container matColumnDef="name">
         <mat-header-cell *matHeaderCellDef mat-sort-header="name" i18n>Name</mat-header-cell>
@@ -184,7 +205,7 @@
       </tr>
     </mat-table>
     <mat-paginator #paginator
-      [class.hidden]="surveyView === 'charts'"
+      [class.hidden]="surveyView !== 'responses'"
       [pageSize]="50"
       [pageSizeOptions]="[5, 10, 20, 50, 100, 200]">
     </mat-paginator>

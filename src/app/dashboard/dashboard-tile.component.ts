@@ -22,11 +22,10 @@ import { DeviceInfoService } from '@shared/ui/device-info.service';
 import { AuthorizedRolesDirective } from '@shared/auth/authorized-roles.directive';
 import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
 import { TruncateTextPipe } from '@shared/text/truncate-text.pipe';
-import { couchAttachmentUrl } from '@shared/utils';
+import { coverUrl } from '@shared/ui/cover';
 
 import { TeamsService } from '../teams/teams.service';
 import { CoursesService } from '../courses/courses.service';
-import { environment } from '../../environments/environment';
 
 @Component({
   selector: 'planet-dashboard-tile-title',
@@ -282,7 +281,6 @@ export class DashboardTileComponent implements AfterViewChecked {
   }
 
   coverImageUrl(item: any): string {
-    const db = this.cardType() === 'myTeams' ? 'teams' : 'courses';
-    return couchAttachmentUrl(environment.couchAddress, db, item._id, item.coverFileName);
+    return coverUrl(this.cardType() === 'myTeams' ? 'teams' : 'courses', item);
   }
 }

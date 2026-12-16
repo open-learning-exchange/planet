@@ -12,6 +12,13 @@ planet-list-actions {
   }
 }
 
+// On a phone, a bar with more controls than fit wraps them instead of pushing them off-screen
+planet-list-actions.list-actions-wrap .mat-toolbar {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: var(--mat-toolbar-standard-height);
+}
+
 // Courses and resources put their Change Collections field in the selection menu, so its button is made to read as a menu row
 .list-actions-menu .mat-mdc-menu-content {
   --mat-button-outlined-label-text-size: var(--mat-menu-item-label-text-size, 16px);

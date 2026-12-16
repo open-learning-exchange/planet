@@ -55,7 +55,7 @@ describe('key routes', () => {
     const body = await response.text();
 
     expect(JSON.parse(body)).toEqual({
-      'ai': { 'openai': true, 'perplexity': false, 'deepseek': false, 'gemini': false },
+      'ai': { 'openai': true, 'perplexity': false, 'deepseek': false, 'gemini': false, 'anthropic': false },
       'currency': { 'openexchangerates': false }
     });
     expect(body).not.toContain('sk-secret');
@@ -73,7 +73,7 @@ describe('key routes', () => {
   it('refuses unknown and blank keys', async () => {
     const put = (path: string, key: unknown) => request(path, 'manager', { 'method': 'PUT', 'body': JSON.stringify({ key }) });
 
-    expect((await put('/keys/ai/anthropic', 'sk-1')).status).toEqual(404);
+    expect((await put('/keys/ai/mistral', 'sk-1')).status).toEqual(404);
     expect((await put('/keys/constructor/name', 'sk-1')).status).toEqual(404);
     expect((await put('/keys/ai/openai', '  ')).status).toEqual(400);
     expect((await put('/keys/ai/openai', 42)).status).toEqual(400);

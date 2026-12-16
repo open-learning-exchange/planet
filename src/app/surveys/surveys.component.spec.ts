@@ -1,4 +1,3 @@
-import { FormBuilder } from '@angular/forms';
 import { NEVER, of } from 'rxjs';
 import { vi } from 'vitest';
 
@@ -14,7 +13,6 @@ describe('SurveysComponent', () => {
   let router: any;
   let route: any;
   let stateService: any;
-  let dialogsFormService: any;
   let linkCopyService: any;
   let dialog: any;
   let examsService: any;
@@ -31,10 +29,7 @@ describe('SurveysComponent', () => {
     stateService,
     dialogsLoadingService,
     { doesUserHaveRole: vi.fn().mockReturnValue(false), get: vi.fn() } as any,
-    dialogsFormService,
-    { listAIProviders: vi.fn().mockReturnValue(of([])) } as any,
     examsService,
-    new FormBuilder().nonNullable,
     linkCopyService,
     dialogGuard
   );
@@ -63,9 +58,6 @@ describe('SurveysComponent', () => {
       snapshot: { url: [ 'surveys' ] }
     };
     stateService = { configuration: { name: 'Local Planet' } };
-    dialogsFormService = {
-      openDialogsForm: vi.fn()
-    };
     linkCopyService = { copyLink: vi.fn() };
     dialog = {};
     examsService = {};
@@ -95,6 +87,17 @@ describe('SurveysComponent', () => {
     expect(router.navigate.mock.calls[0][1].state.recordingSurvey).toEqual({
       _id: 'nation-survey', name: 'Nation survey', questions: [ { body: 'Q1' } ]
     });
+  });
+
+  it('saves a public link change without the fields the list adds to each row', () => {
+    couchService.updateDocument = vi.fn().mockReturnValue(NEVER);
+
+    component.toggleSurveyPublicAccess({
+      _id: 'survey-1', name: 'Survey 1', teamId: 'team-1', teamIds: [ 'team-1' ], taken: 3, courseTitle: '', course: undefined
+    });
+
+    expect(couchService.updateDocument)
+      .toHaveBeenCalledWith('exams', { _id: 'survey-1', name: 'Survey 1', teamId: 'team-1', publicAccess: true });
   });
 
   it('delegates public survey links to the shared copy service', () => {
@@ -183,7 +186,7 @@ describe('SurveysComponent', () => {
   it('explains question-dependent actions when a survey has no questions', () => {
     const survey = { _id: 'survey-1', questions: [], taken: 1 };
 
-    for (const action of [ 'send', 'record', 'public', 'submissions' ] as const) {
+    for (const action of [ 'send', 'record', 'public' ] as const) {
       expect(component.getActionTooltip(survey, action)).toBe('Survey has no questions');
     }
   });
@@ -192,7 +195,6 @@ describe('SurveysComponent', () => {
     const survey = { _id: 'survey-1', questions: [], taken: 1 };
 
     expect(component.getActionTooltip(survey, 'select')).toBe('');
-    expect(component.getActionTooltip(survey, 'export')).toBe('Export Survey Submissions');
     expect(component.getActionTooltip(survey, 'edit')).toBe('Edit Survey');
   });
 
@@ -208,7 +210,6 @@ describe('SurveysComponent', () => {
 
     expect(component.getActionTooltip(survey, 'select')).toBe('');
     expect(component.getActionTooltip(survey, 'submissions')).toBe('View Submissions');
-    expect(component.getActionTooltip(survey, 'export')).toBe('Export Survey Submissions');
   });
 
   it('still explains the actions the archive does block', () => {
@@ -227,7 +228,6 @@ describe('SurveysComponent', () => {
     const survey = { _id: 'survey-1', isArchived: true, taken: 0 };
 
     expect(component.getActionTooltip(survey, 'submissions')).toBe('There are no submissions to view');
-    expect(component.getActionTooltip(survey, 'export')).toBe('There is no data to export');
   });
 
   it('explains why team surveys cannot be sent or recorded from the manager route', () => {
@@ -262,14 +262,6 @@ describe('SurveysComponent', () => {
 
     expect(component.surveys.data).toEqual([ teamSurvey, managerSurvey ]);
   });
-  it('opens the export dialog for a survey whose questions property is missing', () => {
-    component.exportPdf({ _id: 'survey-1', taken: 1 });
-
-    expect(dialogsFormService.openDialogsForm).toHaveBeenCalled();
-    const fields = dialogsFormService.openDialogsForm.mock.calls[0][1];
-    expect(fields.find(field => field.name === 'includeCharts').disabled).toBe(true);
-  });
-
   it('ends the page overlay once, though sends reload the list', () => {
     couchService.findAll = vi.fn().mockReturnValue(of([]));
     couchService.get = vi.fn().mockReturnValue(of({ rows: [] }));
