@@ -74,7 +74,6 @@ export class UsersService {
   }
 
   usersListener(includeSelf = false) {
-    // Option to remove current user from list. Users should not be able to change their own roles so this protects from that.
     return this.usersUpdated.pipe(map(users => users.filter(user => includeSelf || this.userService.get().name !== user.doc.name)));
   }
 
@@ -88,7 +87,6 @@ export class UsersService {
     );
   }
 
-  // Triggers state service for 'child_users' DB.  After that completes fetches '_users' and 'login_activities' data (see constructor).
   requestUserData() {
     this.stateService.requestData('child_users', 'local');
     this.stateService.requestData('parent_users', 'local');
@@ -180,7 +178,6 @@ export class UsersService {
     );
   }
 
-  // A login name is unique per server only, so the planet code keeps another planet's same-named member
   private deleteUserFromTeams(user) {
     return this.couchService.findAll('teams', { selector: { userId: user._id, userPlanetCode: user.planetCode } }).pipe(
       switchMap(teams => {
@@ -193,7 +190,6 @@ export class UsersService {
   setRolesForUsers(users: any[], roles: string[]) {
     const newRoles = [ 'learner', ...roles ];
     return forkJoin(users.reduce((observers, user) => {
-      // Do not allow an admin to be given another role
       if (user.isUserAdmin === false) {
         observers.push(this.setRoles(user, newRoles));
       }
