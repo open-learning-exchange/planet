@@ -101,7 +101,6 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
   teamId: string;
   members = [];
   requests = [];
-  // Every stored copy of each request, so adding a member deletes the duplicates that requests hides
   private requestDocs = [];
   disableAddingMembers = false;
   displayedColumns = [ 'name' ];
@@ -234,7 +233,6 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
         const existingIds = new Set(docs.map(course => course._id));
         return courses.filter(course => existingIds.has(course._id));
       }),
-      // A failed local lookup is not evidence that synced courses were deleted.
       catchError(() => of(courses))
     );
   }
