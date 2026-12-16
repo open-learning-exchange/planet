@@ -1,4 +1,4 @@
-import { of, throwError } from 'rxjs';
+import { of, Subject, Subscription, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { TablesAddDialogComponent } from '@shared/tables/tables-add-dialog.component';
@@ -19,6 +19,96 @@ describe('TeamsViewComponent services page', () => {
     expect(component.planetMessageService.showAlert).toHaveBeenCalled();
     expect(component.getMembers).not.toHaveBeenCalled();
     expect(component.userStatus).toBeUndefined();
+  });
+});
+
+describe('TeamsViewComponent messages loading', () => {
+  const setup = (mode = 'team') => {
+    const component: any = Object.create(TeamsViewComponent.prototype);
+    const newsUpdated$ = new Subject<any>();
+    const requestNews = vi.fn();
+    Object.assign(component, {
+      mode, news: [], newsLoading: true, teamDataLoading: true, visits: {}, userStatus: 'member', onDestroy$: new Subject<void>(),
+      newsService: { newsUpdated$, requestNews },
+      teamsService: { teamActivity: () => of({}), ensureServicesDoc: () => of({}) },
+      couchService: { findAll: () => of([]) },
+      reportsService: { groupBy: () => [] },
+      userService: { get: () => ({}) },
+      planetMessageService: { showAlert: vi.fn() },
+      getTeam: () => of(component.team = { _id: 't1' }),
+      getMembers: () => of([]),
+      setStatus: vi.fn(),
+      goBack: vi.fn()
+    });
+    return { component, newsUpdated$, requestNews };
+  };
+
+  it('stops loading when messages fail, and keeps the ones on screen when a refresh fails', () => {
+    const { component, newsUpdated$ } = setup();
+    component.initTeam('t1');
+    expect(component.newsLoading).toBe(true);
+
+    newsUpdated$.next(null);
+    expect(component.newsLoading).toBe(false);
+    expect(component.news).toEqual([]);
+
+    newsUpdated$.next([ { _id: 'm1', doc: {} } ]);
+    newsUpdated$.next(null);
+    expect(component.news.map(({ _id }) => _id)).toEqual([ 'm1' ]);
+  });
+
+  it('drops the previous team\'s messages when the next team\'s fail', () => {
+    const { component, newsUpdated$ } = setup();
+    component.initTeam('t1');
+    newsUpdated$.next([ { _id: 'm1', doc: {} } ]);
+
+    component.initTeam('t2');
+    expect(component.newsLoading).toBe(true);
+    newsUpdated$.next(null);
+
+    expect(component.news).toEqual([]);
+  });
+
+  it('cancels a pending messages request when the team changes or the page closes', () => {
+    const { component, requestNews } = setup();
+    const requests = [ new Subscription(), new Subscription() ];
+    requestNews.mockReturnValueOnce(requests[0]).mockReturnValueOnce(requests[1]);
+
+    component.initTeam('t1');
+    component.initTeam('t2');
+    expect(requests.map(({ closed }) => closed)).toEqual([ true, false ]);
+
+    component.ngOnDestroy();
+    expect(requests[1].closed).toBe(true);
+  });
+
+  it('requests messages when visits fail to load', () => {
+    const { component, requestNews } = setup();
+    component.couchService.findAll = () => throwError({ status: 500 });
+
+    component.initTeam('t1');
+
+    expect(requestNews).toHaveBeenCalledOnce();
+  });
+
+  it('stops loading and alerts when members fail to load', () => {
+    const { component, requestNews } = setup();
+    component.getMembers = () => throwError({ status: 500 });
+
+    component.initTeam('t1');
+
+    expect(component.newsLoading).toBe(false);
+    expect(component.teamDataLoading).toBe(false);
+    expect(component.planetMessageService.showAlert).toHaveBeenCalledOnce();
+    expect(requestNews).not.toHaveBeenCalled();
+  });
+
+  it('requests messages on the services page', () => {
+    const { component, requestNews } = setup('services');
+
+    component.initTeam('local@parent');
+
+    expect(requestNews).toHaveBeenCalledWith(expect.objectContaining({ viewId: 'local@parent' }));
   });
 });
 

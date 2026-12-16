@@ -125,7 +125,7 @@ describe('CommunityComponent remote exchange behavior', () => {
     };
     const dialog = { open: vi.fn() };
     const dialogsFormService = { openDialogsForm: vi.fn() };
-    const newsService = { newsUpdated$: EMPTY, requestNews: vi.fn(() => new Subscription()) };
+    const newsService = { newsUpdated$: EMPTY as any, requestNews: vi.fn(() => new Subscription()) };
     const teamsService = { getTeamMembers: vi.fn(() => of([])) };
     const couchService = {
       findAll: vi.fn((_db: unknown, _query: unknown) => of([])),
@@ -207,6 +207,22 @@ describe('CommunityComponent remote exchange behavior', () => {
 
     expect(component.teamLoading).toBe(false);
     expect(component.teamLoaded).toBe(false);
+  });
+
+  it('stops loading when voices fail, and keeps the ones on screen when a refresh fails', () => {
+    const { component, newsService } = createComponent();
+    const newsUpdated$ = new Subject<any>();
+    newsService.newsUpdated$ = newsUpdated$;
+    component.ngOnInit();
+
+    newsUpdated$.next(null);
+    expect(component.newsLoading).toBe(false);
+    expect(component.news).toEqual([]);
+
+    const voice = { _id: 'voice-1', doc: { time: 1 } };
+    newsUpdated$.next([ voice ]);
+    newsUpdated$.next(null);
+    expect(component.news).toEqual([ voice ]);
   });
 
   it('loads member data, not voices, when a guest logs in', () => {

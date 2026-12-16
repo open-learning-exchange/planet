@@ -2,7 +2,7 @@ import { Component, OnInit, OnDestroy, ViewChild, AfterViewChecked, ViewEncapsul
 import { Router, ActivatedRoute, ParamMap, RouterLink } from '@angular/router';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatTab, MatTabGroup, MatTabLabel } from '@angular/material/tabs';
-import { Subject, forkJoin, of, throwError } from 'rxjs';
+import { EMPTY, Subject, Subscription, forkJoin, of, throwError } from 'rxjs';
 import { takeUntil, switchMap, finalize, map, tap, catchError, distinctUntilChanged, skip } from 'rxjs/operators';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconAnchor, MatIconButton, MatButton, MatAnchor } from '@angular/material/button';
@@ -112,6 +112,7 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
   news: any[] = [];
   private readonly emptyVoiceLabels: CustomVoiceLabel[] = [];
   newsLoading = true;
+  private newsRequestSubscription?: Subscription;
   resources: any[] = [];
   visibleCourses: any[] = [];
   enrolledCourseIds = new Set<string>(this.userService.shelf.courseIds);
@@ -204,6 +205,7 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.newsRequestSubscription?.unsubscribe();
     this.onDestroy$.next();
     this.onDestroy$.complete();
   }
@@ -238,13 +240,16 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
   }
 
   initTeam(teamId: string) {
+    this.newsRequestSubscription?.unsubscribe();
+    this.news = [];
+    this.newsLoading = true;
     this.newsService.newsUpdated$.pipe(takeUntil(this.onDestroy$))
       .subscribe(news => {
-        this.news = news.map(post => ({
-          ...post, public: ((post.doc.viewIn || []).find(view => view._id === teamId) || {}).public
-        }));
-        this.newsLoading = false;
-      }, () => {
+        if (news) {
+          this.news = news.map(post => ({
+            ...post, public: ((post.doc.viewIn || []).find(view => view._id === teamId) || {}).public
+          }));
+        }
         this.newsLoading = false;
       });
     if (this.mode === 'services') {
@@ -252,9 +257,9 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
       return;
     }
     this.getTeam(teamId).pipe(
-      catchError(err => {
+      catchError(() => {
         this.goBack(true);
-        return throwError(err);
+        return EMPTY;
       }),
       switchMap(() => {
         if (this.team.status === 'archived') {
@@ -262,14 +267,20 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
         }
         return this.getMembers();
       }),
-      switchMap(() => this.userStatus === 'member' ? this.teamsService.teamActivity(this.team, 'teamVisit') : of([])),
-      switchMap(() => this.couchService.findAll('team_activities', findDocuments({ teamId })))
+      switchMap(() => (this.userStatus === 'member' ? this.teamsService.teamActivity(this.team, 'teamVisit') : of([])).pipe(
+        switchMap(() => this.couchService.findAll('team_activities', findDocuments({ teamId }))),
+        catchError(() => of([]))
+      ))
     ).subscribe((activities) => {
       this.reportsService.groupBy(activities, [ 'user' ], { maxField: 'time' }).forEach((visit) => {
         this.visits[visit.user] = { count: visit.count, recentTime: visit.max && visit.max.time };
       });
       this.setStatus(teamId, this.leader, this.userService.get());
       this.requestTeamNews(teamId);
+    }, () => {
+      this.teamDataLoading = false;
+      this.newsLoading = false;
+      this.planetMessageService.showAlert($localize`There was a problem loading this team.`);
     });
   }
 
@@ -284,18 +295,19 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
       next: () => {
         this.leader = {};
         this.userStatus = 'member';
+        this.requestTeamNews(teamId);
       },
       error: () => {
         this.teamDataLoading = false;
+        this.newsLoading = false;
         this.planetMessageService.showAlert($localize`There was a problem loading the services page.`);
       }
     });
   }
 
   requestTeamNews(teamId) {
-    this.newsLoading = true;
     const showAll = this.userStatus === 'member' || this.team.public === true;
-    this.newsService.requestNews({
+    this.newsRequestSubscription = this.newsService.requestNews({
       selectors: {
         $or: [
           ...(showAll ? [ { viewableBy: 'teams', viewableId: teamId } ] : []),
