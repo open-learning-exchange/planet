@@ -3,10 +3,15 @@ import WebSocket from 'ws';
 
 import { requireManager, SessionInfo } from '../../middleware/auth';
 import { HttpError, toHttpError } from '../../middleware/errors';
-import { DbDoc } from './models/db-doc.model';
+import { DbDoc, ShareAudience } from './models/db-doc.model';
 import { listProviders } from './providers/clients';
 import { chat, chatNoSave } from './services/chat.service';
 import { chatUsage, conversationChange, getConversation, listConversations, updateConversation } from './services/history.service';
+import { getSharedChat, MAX_PREVIEW_IDS, shareConversation, sharePreviews, stopSharing } from './services/share.service';
+import { isPlainDocId } from './utils/db.utils';
+
+// Under nginx's 150 s proxy_read_timeout, so a model that thinks for minutes before writing keeps its socket
+const HEARTBEAT_MS = 30000;
 
 const isValidData = (data: any) => data && typeof data === 'object' && !Array.isArray(data) && Object.keys(data).length > 0;
 
@@ -14,9 +19,16 @@ const respondWithConversation = (res: any, next: any, conversation?: DbDoc) => c
   res.status(200).json(conversation) :
   next(new HttpError(404, 'Conversation not found'));
 
+const shareAudience = ({ audience, teamId }: any = {}): ShareAudience | undefined => {
+  if (audience === 'community') {
+    return { 'type': 'community' };
+  }
+  return audience === 'team' && isPlainDocId(teamId) ? { 'type': 'team', teamId } : undefined;
+};
+
 export function registerChatApiRoutes(app: Router) {
   app.post('/chat', async (req: any, res: any, next: any) => {
-    const { data, save } = req.body;
+    const { data, save } = req.body ?? {};
 
     if (!isValidData(data)) {
       return next(new HttpError(400, 'The "data" field must be a non-empty object'));
@@ -58,11 +70,41 @@ export function registerChatApiRoutes(app: Router) {
   app.patch('/chat/conversations/:id', (req: any, res: any, next: any) => {
     const change = conversationChange(req.body);
     if (!change) {
-      return next(new HttpError(400, 'Send a non-empty "title" or "shared": true'));
+      return next(new HttpError(400, 'Send a non-empty "title"'));
     }
     return updateConversation(req.params.id, res.locals.session, change)
       .then((conversation) => respondWithConversation(res, next, conversation))
       .catch(next);
+  });
+
+  app.post('/chat/conversations/:id/shares', (req: any, res: any, next: any) => {
+    const audience = shareAudience(req.body);
+    if (!audience) {
+      return next(new HttpError(400, 'Send "audience": "community", or "audience": "team" with a "teamId"'));
+    }
+    return shareConversation(req.params.id, res.locals.session, audience, req.body.live === true)
+      .then((share) => share ? res.status(201).json(share) : next(new HttpError(404, 'Conversation not found')))
+      .catch(next);
+  });
+
+  app.delete('/chat/shares/:shareId', (req: any, res: any, next: any) => {
+    stopSharing(req.params.shareId, res.locals.session)
+      .then((stopped) => stopped ? res.status(204).end() : next(new HttpError(404, 'Share not found')))
+      .catch(next);
+  });
+
+  app.get('/chat/shares/:shareId', (req: any, res: any, next: any) => {
+    getSharedChat(req.params.shareId, res.locals.session)
+      .then((sharedChat) => sharedChat ? res.status(200).json(sharedChat) : next(new HttpError(404, 'Share not found')))
+      .catch(next);
+  });
+
+  app.get('/chat/shares', (req: any, res: any, next: any) => {
+    const ids = typeof req.query.ids === 'string' ? [ ...new Set(req.query.ids.split(',').filter(Boolean)) ] as string[] : [];
+    if (ids.length === 0 || ids.length > MAX_PREVIEW_IDS) {
+      return next(new HttpError(400, `Send 1 to ${MAX_PREVIEW_IDS} comma-separated share "ids"`));
+    }
+    return sharePreviews(ids, res.locals.session).then((previews) => res.status(200).json(previews)).catch(next);
   });
 
   app.get('/chat/usage', requireManager, (req: any, res: any, next: any) => {
@@ -78,6 +120,7 @@ export function registerChatApiWebSocket(wss: WebSocket.Server) {
       return;
     }
     ws.on('message', async (data) => {
+      const heartbeat = setInterval(() => ws.ping(), HEARTBEAT_MS);
       try {
         const payload = JSON.parse(data.toString());
         if (!isValidData(payload)) {
@@ -85,9 +128,14 @@ export function registerChatApiWebSocket(wss: WebSocket.Server) {
           return;
         }
 
-        const chatResponse = await chat(payload, session, true, (response) => {
-          ws.send(JSON.stringify({ 'type': 'partial', response }));
-        });
+        const sendPartial = (response: string) => ws.send(JSON.stringify({ 'type': 'partial', response }));
+        if (payload.save === false) {
+          const completionText = await chatNoSave(payload.content, payload.aiProvider, payload.context, sendPartial);
+          ws.send(JSON.stringify({ 'type': 'final', completionText }));
+          return;
+        }
+
+        const chatResponse = await chat(payload, session, true, sendPartial);
 
         ws.send(JSON.stringify({
           'type': 'final',
@@ -96,6 +144,8 @@ export function registerChatApiWebSocket(wss: WebSocket.Server) {
         }));
       } catch (error) {
         ws.send(JSON.stringify({ 'type': 'error', 'error': toHttpError(error).message }));
+      } finally {
+        clearInterval(heartbeat);
       }
     });
 

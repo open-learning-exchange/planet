@@ -1,0 +1,38 @@
+@use '../variables' as v;
+
+.exams-page-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+.exams-page-label {
+  display: block;
+  color: v.$grey-text;
+  font-size: 0.875rem;
+}
+
+.exams-page-question {
+  padding-top: 16px;
+  border-top: 1px solid v.$medium-grey;
+  margin-top: 16px;
+  scroll-margin-top: 16px;
+}
+
+.exams-page-answer {
+  display: block;
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: v.$primary-lighter;
+
+  ::ng-deep .markdown-content > :last-child {
+    margin-bottom: 0;
+  }
+}
+
+.exams-page-no-answer {
+  background: v.$light-grey;
+  color: v.$grey-text;
+  font-style: italic;
+}

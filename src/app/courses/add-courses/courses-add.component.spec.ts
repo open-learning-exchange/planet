@@ -13,7 +13,6 @@ import { FormErrorMessagesComponent } from '@shared/forms/form-error-messages.co
 import { CouchService } from '@shared/database/couchdb.service';
 import { MaterialModule } from '@shared/material.module';
 import { DialogsPromptComponent } from '@shared/dialogs/dialogs-prompt.component';
-import { PouchService } from '@shared/database/pouch.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { StateService } from '@shared/state.service';
 import { FileUploadComponent } from '@shared/forms/file-upload.component';
@@ -155,11 +154,11 @@ describe('CoursesAddComponent', () => {
     TestBed.inject(CoursesService).course = stash;
     (TestBed.inject(ActivatedRoute).snapshot.params as any).continue = 'true';
     const saved$ = new Subject<any>();
-    vi.spyOn(TestBed.inject(PouchService), 'getDocEditing').mockReturnValue(of(undefined));
+    vi.spyOn(TestBed.inject(CoursesService), 'getDraft').mockReturnValue(undefined);
     vi.spyOn(TestBed.inject(CouchService), 'get').mockReturnValue(saved$);
     vi.spyOn(TestBed.inject(StateService), 'getCouchState').mockReturnValue(of([]));
     vi.spyOn(component as any, 'normalizedCover').mockResolvedValue({});
-    const saveDraft = vi.spyOn(TestBed.inject(PouchService), 'saveDocEditing').mockImplementation(() => undefined);
+    const saveDraft = vi.spyOn(TestBed.inject(CoursesService), 'saveDraft').mockImplementation(() => undefined);
     const updateCourse = vi.spyOn(component, 'updateCourse');
     const upload = new FileUploadComponent();
     upload.stateChange.subscribe(state => component.onCoverStateChange(state));
@@ -187,7 +186,7 @@ describe('CoursesAddComponent', () => {
     expect(updateCourse).not.toHaveBeenCalled();
     expect(saveDraft).toHaveBeenLastCalledWith(expect.objectContaining({
       steps: [ expect.objectContaining({ survey: { _id: 'survey-1' } }) ]
-    }), 'courses', undefined);
+    }), undefined);
     expect((component as any).coverState).toEqual({ retained: [], removed: [], added: [ expect.objectContaining({ file: cover.file }) ] });
   });
 
@@ -211,13 +210,13 @@ describe('CoursesAddComponent', () => {
 
   it('writes no draft when a step saved before passingRequired existed is opened', () => {
     vi.useFakeTimers();
-    vi.spyOn(TestBed.inject(PouchService), 'getDocEditing').mockReturnValue(of(undefined));
+    vi.spyOn(TestBed.inject(CoursesService), 'getDraft').mockReturnValue(undefined);
     vi.spyOn(TestBed.inject(CouchService), 'get').mockReturnValue(of({
       _id: 'course-1', _rev: '1-a', courseTitle: 'Course', description: 'Description',
       steps: [ { stepTitle: 'Step', description: 'Text', resources: [] } ]
     }));
     vi.spyOn(TestBed.inject(StateService), 'getCouchState').mockReturnValue(of([]));
-    const saveDraft = vi.spyOn(TestBed.inject(PouchService), 'saveDocEditing').mockImplementation(() => undefined);
+    const saveDraft = vi.spyOn(TestBed.inject(CoursesService), 'saveDraft').mockImplementation(() => undefined);
     component.ngOnInit();
     const stepEditor = new CoursesStepComponent({} as any, new FormBuilder().nonNullable, {} as any, {} as any, {} as any);
     stepEditor.steps = component.steps;
@@ -289,11 +288,10 @@ describe('CoursesAddComponent', () => {
 
   it('should open confirmation dialog when deleteDraft is called and draftExists is true', () => {
     const dialog = TestBed.inject(MatDialog);
-    const pouchService = TestBed.inject(PouchService);
     const afterClosed$ = new Subject<void>();
     const dialogRef = { close: vi.fn(), afterClosed: () => afterClosed$ } as any;
     const openSpy = vi.spyOn(dialog, 'open').mockReturnValue(dialogRef);
-    const deleteDraftSpy = vi.spyOn(pouchService, 'deleteDocEditing').mockImplementation(() => undefined);
+    const deleteDraftSpy = vi.spyOn(TestBed.inject(CoursesService), 'deleteDraft').mockImplementation(() => undefined);
     component.courseForm.controls.courseTitle.setValue('Test draft');
     component.draftExists = true;
     component.deleteDraft();
@@ -323,7 +321,7 @@ describe('CoursesAddComponent', () => {
     const dialog = TestBed.inject(MatDialog);
     const dialogRef = { close: vi.fn(), afterClosed: () => new Subject<void>() } as any;
     const openSpy = vi.spyOn(dialog, 'open').mockReturnValue(dialogRef);
-    const deleteDraftSpy = vi.spyOn(TestBed.inject(PouchService), 'deleteDocEditing').mockImplementation(() => undefined);
+    const deleteDraftSpy = vi.spyOn(TestBed.inject(CoursesService), 'deleteDraft').mockImplementation(() => undefined);
     const showMessageSpy = vi.spyOn(TestBed.inject(PlanetMessageService), 'showMessage');
     const coverUpload = { clear: vi.fn() };
     component.coverUploadComponent = coverUpload as any;
@@ -352,7 +350,7 @@ describe('CoursesAddComponent', () => {
     expect(component.courseForm.controls.description.value).toBe('');
     expect(component.existingCoverAttachments).toEqual([]);
     expect(coverUpload.clear).toHaveBeenCalled();
-    expect(deleteDraftSpy).toHaveBeenCalledWith('courses', component.courseId);
+    expect(deleteDraftSpy).toHaveBeenCalledWith(component.courseId);
     expect(showMessageSpy).toHaveBeenCalledWith('Draft discarded');
     expect(dialogRef.close).toHaveBeenCalled();
   });
@@ -361,7 +359,7 @@ describe('CoursesAddComponent', () => {
     const dialog = TestBed.inject(MatDialog);
     const dialogRef = { close: vi.fn(), afterClosed: () => new Subject<void>() } as any;
     const openSpy = vi.spyOn(dialog, 'open').mockReturnValue(dialogRef);
-    vi.spyOn(TestBed.inject(PouchService), 'deleteDocEditing').mockImplementation(() => undefined);
+    vi.spyOn(TestBed.inject(CoursesService), 'deleteDraft').mockImplementation(() => undefined);
     component.coursesStepComponent = { toList: vi.fn() } as any;
     component.savedCourse = {
       _id: 'saved-course',

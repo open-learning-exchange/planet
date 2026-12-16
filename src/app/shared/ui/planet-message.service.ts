@@ -24,6 +24,12 @@ export class PlanetMessageService {
     });
   }
 
+  showUndo(message: string) {
+    return this.snackBar.open(message, $localize`Undo`, {
+      duration: 10000
+    }).onAction();
+  }
+
   showReload() {
     this.snackBar.open($localize`Part of Planet could not be downloaded`, $localize`Reload`)
       .onAction().subscribe(() => location.reload());
