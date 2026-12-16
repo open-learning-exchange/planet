@@ -14,15 +14,15 @@ const MAX_OUTPUT_BYTES = 10 * 1024 * 1024;
 const execFileAsync = promisify(execFile);
 
 export async function extractPdfText(
-  openSource: () => NodeJS.ReadableStream,
+  openSource: (signal: AbortSignal) => Promise<NodeJS.ReadableStream>,
   timeoutMs = EXTRACTION_TIMEOUT_MS
 ): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), 'chatapi-'));
   const filePath = join(directory, 'document');
-  // nano's stream never ends if CouchDB drops mid-transfer
+  // A download that stalls would otherwise wait for undici's 5-minute body timeout
   const deadline = AbortSignal.timeout(timeoutMs);
   try {
-    await pipeline(openSource(), createWriteStream(filePath), { 'signal': deadline });
+    await pipeline(await openSource(deadline), createWriteStream(filePath), { 'signal': deadline });
     const { stdout } = await execFileAsync(
       'pdftotext',
       [ '-q', '-raw', '-enc', 'UTF-8', '-l', String(LAST_PAGE), filePath, '-' ],

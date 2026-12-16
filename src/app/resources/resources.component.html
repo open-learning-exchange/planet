@@ -265,7 +265,7 @@
               <span i18n>View Ratings</span>
             </button>
             @if (element.downloadUrl) {
-              <a [href]="element.downloadUrl" mat-menu-item download [disabled]="!(myView === 'myPersonals') && !element.doc.isDownloadable">
+              <a [href]="element.downloadUrl" mat-menu-item [attr.download]="element.downloadName" [disabled]="!(myView === 'myPersonals') && !element.doc.isDownloadable">
                 <mat-icon>file_download</mat-icon>
                 <span i18n>Download file</span>@if (element.downloadFileSize) {<span> ({{ element.downloadFileSize }})</span>}
               </a>

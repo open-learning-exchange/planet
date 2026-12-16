@@ -40,6 +40,12 @@ describe('AiChatService', () => {
     expect(latest(service.providerDiscovery$)).toEqual({ state: 'loaded', providers: [ openai, gemini ] });
   });
 
+  it('checks again when the providers are listed after a failed check', () => {
+    const service = createService(throwError(() => new Error('Bad Gateway')), of({ providers: [ openai, gemini ] }));
+
+    expect(latest(service.listAIProviders())).toEqual([ openai ]);
+  });
+
   it('ignores the late failure of a request a refresh replaced', () => {
     const older = new Subject<unknown>();
     const service = createService(older, of({ providers: [ openai ] }));

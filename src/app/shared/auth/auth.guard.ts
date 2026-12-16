@@ -4,11 +4,11 @@ import { filter, switchMap, map } from 'rxjs/operators';
 import { Router, ActivatedRouteSnapshot, RouterStateSnapshot, CanActivateFn } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 
-import { PouchAuthService } from '@shared/database/pouch-auth.service';
 import { StateService } from '@shared/state.service';
 
+import { AuthService } from './auth.service';
 import { UserService } from './user.service';
-import { LoginDialogComponent, loginDialogId } from '../../login/login-dialog.component';
+import { LoginDialogComponent, loginDialogConfig, loginDialogId } from '../../login/login-dialog.component';
 
 @Injectable({
   providedIn: 'root'
@@ -18,13 +18,13 @@ export class AuthGuard {
   constructor(
     private userService: UserService,
     private router: Router,
-    private pouchAuthService: PouchAuthService,
+    private authService: AuthService,
     private dialog: MatDialog,
     private stateService: StateService
   ) { }
 
   private getSession$() {
-    return this.pouchAuthService.getSessionInfo();
+    return this.authService.getSessionInfo();
   }
 
   private checkUser(url: any, roles: any[]): Observable<boolean> {
@@ -42,7 +42,7 @@ export class AuthGuard {
           }
         }
         this.userService.unset();
-        const dialogRef = this.dialog.getDialogById(loginDialogId) ?? this.dialog.open(LoginDialogComponent, { id: loginDialogId });
+        const dialogRef = this.dialog.getDialogById(loginDialogId) ?? this.dialog.open(LoginDialogComponent, loginDialogConfig);
         return dialogRef.afterClosed().pipe(switchMap(loginState => {
           if (loginState === undefined) {
             // If the current routerState snapshot url is a blank string, the user got here via

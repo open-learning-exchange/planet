@@ -14,7 +14,7 @@ import { SharedComponentsModule } from '@shared/shared-components.module';
 import { CouchService } from '@shared/database/couchdb.service';
 import { UserService } from '@shared/auth/user.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
-import { PouchAuthService } from '@shared/database/pouch-auth.service';
+import { AuthService } from '@shared/auth/auth.service';
 import { StateService } from '@shared/state.service';
 
 import { CustomValidators } from '../validators/custom-validators';
@@ -64,7 +64,7 @@ export class LoginFormComponent implements OnInit {
     private fb: NonNullableFormBuilder,
     private planetMessageService: PlanetMessageService,
     private validatorService: ValidatorService,
-    private pouchAuthService: PouchAuthService,
+    private authService: AuthService,
     private stateService: StateService,
     private loginTasksService: LoginTasksService
   ) {
@@ -123,7 +123,7 @@ export class LoginFormComponent implements OnInit {
       roles: configuration.autoAccept ? [ 'learner' ] : []
     };
 
-    this.pouchAuthService.signup(name, password, opts).pipe(
+    this.authService.signup(name, password, opts).pipe(
       switchMap(() => this.couchService.put('shelf/org.couchdb.user:' + name, {}))
     ).subscribe(
       res => {
@@ -135,64 +135,45 @@ export class LoginFormComponent implements OnInit {
     );
   }
 
-  async checkArchiveStatus(name: string): Promise<boolean> {
-    try {
-      const userData = await this.couchService.get('_users/org.couchdb.user:' + name).toPromise();
-
-      if (userData?.isArchived) {
-        this.errorHandler($localize`Member ${name} is not registered.`)();
-        return true;
-      }
-      return false;
-    } catch (error) {
-      this.errorHandler($localize`There was an error connecting to Planet`)();
-      return false;
-    }
-  }
-
-  async login({ name, password }: LoginCredentials, isCreate: boolean) {
+  login({ name, password }: LoginCredentials, isCreate: boolean) {
     const configuration = this.stateService.configuration;
     const userId = `org.couchdb.user:${name}`;
 
-    try {
-      if (await this.checkArchiveStatus(name)) {
-        return;
-      }
-      if (this.isDialog) {
-        this.pouchAuthService.login(name, password).pipe(
-          switchMap((userCtx) => this.userService.setUserAndShelf(userCtx))
-        ).subscribe(() => {
-          this.loginEvent.emit('loggedIn');
-          this.loginTasksService.runPostLoginTasks(name, password, isCreate, userId, configuration);
-        }, this.loginError.bind(this));
-        return;
-      }
-      this.pouchAuthService.login(name, password).pipe(
-        switchMap(() => (isCreate ?
-          from(this.router.navigate([ 'users/update/' + name ])) :
-          from(this.reRoute())
-        )),
-        switchMap(() => this.loginTasksService.postLoginTasks$(name, password, isCreate, userId, configuration)),
-        catchError(error => error.status === 404 ? of({}) : throwError(error))
+    if (this.isDialog) {
+      this.authService.login(name, password).pipe(
+        switchMap((userCtx) => this.userService.setUserAndShelf(userCtx))
       ).subscribe(() => {
         this.loginEvent.emit('loggedIn');
+        this.loginTasksService.runPostLoginTasks(name, password, isCreate, userId, configuration);
       }, this.loginError.bind(this));
-    } catch (error) {
-      console.error('Error during login:', error);
+      return;
     }
+    this.authService.login(name, password).pipe(
+      switchMap(() => (isCreate ?
+        from(this.router.navigate([ 'users/update/' + name ])) :
+        from(this.reRoute())
+      )),
+      switchMap(() => this.loginTasksService.postLoginTasks$(name, password, isCreate, userId, configuration)),
+      catchError(error => error.status === 404 ? of({}) : throwError(error))
+    ).subscribe(() => {
+      this.loginEvent.emit('loggedIn');
+    }, this.loginError.bind(this));
   }
 
-  loginError() {
+  loginError(error) {
     const userName = this.userForm.controls.name.value;
-    this.couchService.get('_users/org.couchdb.user:' + userName).subscribe(() => {
-      this.errorHandler($localize`Username and/or password do not match`)();
-    }, (err) => {
-      if (err.error.reason === 'missing') {
-        this.errorHandler($localize`Member ${userName} is not registered`)();
+    const notRegistered = this.errorHandler($localize`Member ${userName} is not registered`);
+    if (error?.isArchived) {
+      notRegistered();
+      return;
+    }
+    this.userService.findUserDoc(userName).subscribe((userDoc) => {
+      if (userDoc) {
+        this.errorHandler($localize`Username and/or password do not match`)();
       } else {
-        this.errorHandler($localize`There was an error connecting to Planet`)();
+        notRegistered();
       }
-    });
+    }, this.errorHandler($localize`There was an error connecting to Planet`));
   }
 
   errorHandler(message: string) {

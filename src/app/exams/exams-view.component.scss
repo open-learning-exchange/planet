@@ -1,0 +1,10 @@
+// Keeps the page's gradient behind the drawer
+mat-drawer-container {
+  background: transparent;
+}
+
+mat-drawer.mat-drawer-side {
+  padding: 12px 0 12px 12px;
+  background: transparent;
+  border-right: none;
+}

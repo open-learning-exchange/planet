@@ -143,7 +143,9 @@ export class ChangePasswordDirective implements OnChanges {
   }
 
   changePassword(credentialData, userDetail) {
-    const updateDoc = Object.assign({ password: credentialData.password }, userDetail);
+    // A password reset is how an admin reactivates an archived member
+    const { isArchived, archiveReason, ...user } = userDetail;
+    const updateDoc = { password: credentialData.password, ...user };
     return this.changePasswordRequest(updateDoc).pipe(switchMap((responses) => {
       const obs = [ ...responses.map(r => of(r)) ];
       if (this.isLoggedInUser) {
@@ -178,7 +180,7 @@ export class ChangePasswordDirective implements OnChanges {
       // Silent error for now so other specific messages are shown
       catchError(() => of({})),
       // Reset user data with credential information
-      switchMap(() => this.userService.resetUserData(`org.couchdb.user:${username}`))
+      switchMap(() => this.userService.resetUserData(username))
     );
   }
 
