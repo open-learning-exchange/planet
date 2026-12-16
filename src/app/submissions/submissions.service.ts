@@ -677,14 +677,13 @@ export class SubmissionsService {
     let response;
     try {
       const payloadString = JSON.stringify(payload, null, 2);
+      const status = this.dialogsLoadingService.status;
       const final = await lastValueFrom(this.chatService.streamPrompt({
         content: surveyAnalysisPrompt(exam.type, exam.name, exam.description, payloadString),
         save: false
       }).pipe(
-        tap(message => this.dialogsLoadingService.status.set(
-          message.type === 'thinking' ? $localize`AI is thinking...` : $localize`AI is writing...`
-        )),
-        finalize(() => this.dialogsLoadingService.status.set(null)),
+        tap(message => status.set(message.type === 'thinking' ? $localize`AI is thinking...` : $localize`AI is writing...`)),
+        finalize(() => status.set(null)),
         filter(message => message.type === 'final')
       ));
       response = { chat: final.completionText };

@@ -25,9 +25,9 @@ type PromptFormGroup = FormGroup<{ prompt: FormControl<string> }>;
 const THINKING_TAIL_LENGTH = 600;
 
 const thinkingStep = (reasoning: string) => {
-  const headings = reasoning.match(/\*\*[^*\n]+\*\*/g);
-  if (headings) {
-    return headings[headings.length - 1].replace(/\*\*/g, '');
+  const headings = [ ...reasoning.matchAll(/^\*\*([^*\n]+)\*\*$/gm) ];
+  if (headings.length) {
+    return headings[headings.length - 1][1];
   }
   const line = reasoning.replace(/\*\*/g, '').trim().split('\n').pop();
   const sentences = line.match(/[^.!?]+[.!?]/g);

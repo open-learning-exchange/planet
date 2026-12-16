@@ -20,6 +20,7 @@ export class DialogsLoadingService {
     this.requestCount++;
     if (!this.isSpinnerOn) {
       this.isSpinnerOn = true;
+      this.status = signal<string | null>(null);
       const spinnerDialog = this.dialog.open(DialogsLoadingComponent, {
         disableClose: true,
         data: { status: this.status.asReadonly() }

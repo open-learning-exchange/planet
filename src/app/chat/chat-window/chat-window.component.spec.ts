@@ -131,10 +131,10 @@ describe('ChatWindowComponent streaming', () => {
     expect(component.conversations[0].thinkingLive).toBe(false);
   });
 
-  it('heads thinking without step titles by its last finished sentence', () => {
+  it('heads thinking without step titles by its last finished sentence, inline bold included', () => {
     const component = sendTurn();
 
-    stream.next({ type: 'thinking', text: 'Try b = 1.\nThen b = 2. Check a' });
+    stream.next({ type: 'thinking', text: 'Try b = 1.\nThen **b** = 2. Check a' });
 
     expect(component.conversations).toEqual([ expect.objectContaining({ thinkingStep: 'Then b = 2.' }) ]);
   });
