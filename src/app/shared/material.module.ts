@@ -37,12 +37,10 @@ import { MatPaginatorIntl } from '@angular/material/paginator';
 
 import { CustomMatPaginatorIntl } from '@shared/tables/custom-mat-paginator-intl.service';
 
-// Each build follows the communities that use it, not CLDR: Spanish is for Guatemala (Sunday) and Somali keeps Saturday (#4878)
 const firstDays: Record<string, number> = { fr: 1, ar: 6, so: 6 };
 
 export const firstDayOfWeek = (locale: string): number => firstDays[locale.split('-')[0]] ?? 0;
 
-/** Adapts the native JS Date for use with cdk-based components that work with dates. */
 @Injectable()
 export class CustomDateAdapter extends NativeDateAdapter {
   getFirstDayOfWeek(): number {
@@ -92,7 +90,6 @@ export class CustomDateAdapter extends NativeDateAdapter {
     MatTooltipModule,
   ],
   providers: [
-    // MatChipsModule and MatStepperModule provide the default matcher, which would shadow one provided at the root.
     { provide: ErrorStateMatcher, useClass: ShowOnDirtyErrorStateMatcher },
     { provide: DateAdapter, useClass: CustomDateAdapter },
     { provide: MatPaginatorIntl, useClass: CustomMatPaginatorIntl },
