@@ -236,7 +236,6 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
       );
   }
 
-  // The window stays mounted under a share, so it still hears this selection
   private leaveShare() {
     if (this.readingShare) {
       this.router.navigate([ '/chat' ]);
