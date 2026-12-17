@@ -373,7 +373,8 @@ export const deepEqual = (item1: any, item2: any) => {
     return false;
   }
   if (item1 instanceof Array) {
-    return item1.length === item2.length && item1.every(value1 => item2.find(value2 => deepEqual(value1, value2)) !== undefined);
+    const includesAll = (items: any[], others: any[]) => others.every(other => items.some(item => deepEqual(item, other)));
+    return item1.length === item2.length && includesAll(item1, item2) && includesAll(item2, item1);
   }
   if (item1 && item2 && item1 instanceof Object) {
     return Object.keys({ ...item1, ...item2 }).every((key) => deepEqual(item1[key], item2[key])) ;

@@ -25,6 +25,17 @@ export const resourceAttachmentFilename = (doc?: ResourceDocumentWithAttachments
   return Object.keys(attachments)[0] ?? '';
 };
 
+export const resourceDownloadFilename = (title: string | undefined, filename: string): string => {
+  const name = title?.trim();
+  if (!name) {
+    return '';
+  }
+  const basename = filename.slice(filename.lastIndexOf('/') + 1);
+  const dot = basename.lastIndexOf('.');
+  const extension = dot > -1 ? basename.slice(dot) : '';
+  return name.toLowerCase().endsWith(extension.toLowerCase()) ? name : name + extension;
+};
+
 const fileTypeFor = (value: string) => fileTypes.find(fileType => fileType.value === value);
 
 const matchFileType = (contentType?: string | null) => fileTypes.find(({ pattern }) => contentType && pattern?.test(contentType));

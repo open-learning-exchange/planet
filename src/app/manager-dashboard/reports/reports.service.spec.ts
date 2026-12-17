@@ -14,13 +14,22 @@ describe('ReportsService', () => {
   });
 
   it('leaves deleted voices out of the voices created', () => {
-    const couchService = { get: vi.fn(() => of({ rows: [ { doc: { _id: 'kept' } }, { doc: { _id: 'placeholder', deletedDate: 1 } } ] })) };
+    const couchService = { findAll: vi.fn(() => of([ { _id: 'kept' }, { _id: 'placeholder', deletedDate: 1 } ])) };
     service = new ReportsService(couchService as any, {} as any, {} as any, {} as any, {} as any);
     const voices = vi.fn();
 
-    service.getVoicesCreated().subscribe(voices);
+    service.getVoicesCreated('village').subscribe(voices);
 
     expect(voices).toHaveBeenCalledWith([ { _id: 'kept' } ]);
+  });
+
+  it('asks only for the voices created on the planet being viewed', () => {
+    const couchService = { findAll: vi.fn(() => of([])) };
+    service = new ReportsService(couchService as any, {} as any, {} as any, {} as any, {} as any);
+
+    service.getVoicesCreated('village').subscribe();
+
+    expect(couchService.findAll).toHaveBeenCalledWith('news', expect.objectContaining({ selector: { createdOn: 'village' } }));
   });
 
   it('builds the course progress from one load of the course titles and steps', () => {

@@ -27,7 +27,8 @@ import { AvatarComponent, mayHaveAvatar } from '@shared/ui/avatar.component';
 
 import { HealthService } from './health.service';
 import { HealthEventDialogComponent } from './health-event-dialog.component';
-import { conditionAndTreatmentFields } from './health.constants';
+import { conditionAndTreatmentFields, vitals } from './health.constants';
+import { isVitalOutOfRange } from './health.utils';
 
 @Component({
   templateUrl: './health.component.html',
@@ -167,7 +168,8 @@ export class HealthComponent implements OnInit, AfterViewChecked, OnDestroy {
         hasInfo: event.hasInfo === true || Object.entries(event).find(
           ([ key, value ]: [ string, string ]) => (conditionAndTreatmentFields.indexOf(key) > -1) &&
           value !== ''
-        ) !== undefined
+        ) !== undefined,
+        outOfRange: Object.fromEntries(vitals.map(vital => [ vital, isVitalOutOfRange(vital, event[vital], event.age) ]))
       }
     }), {});
     this.displayedColumns = Object.keys(this.eventTable.data[0]);
