@@ -348,6 +348,7 @@ export default defineConfig([globalIgnores(["projects/**/*", "gateway/**/*"]), {
     },
 }, {
     files: ["**/*.html"],
+    extends: compat.extends("plugin:@angular-eslint/template/recommended"),
     plugins: {
       "@html-eslint/angular-template": angularTemplate,
     },
