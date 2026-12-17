@@ -15,7 +15,9 @@ import { environment } from '../../environments/environment';
 })
 export class ManagerService {
 
-  private configuration = this.stateService.configuration;
+  private get configuration() {
+    return this.stateService.configuration;
+  }
 
   constructor(
     private couchService: CouchService,

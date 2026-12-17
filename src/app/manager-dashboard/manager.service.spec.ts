@@ -24,4 +24,19 @@ describe('ManagerService', () => {
       selector: { createdOn: 'local', time: { $gt: 5 }, 'user.name': { $ne: 'admin' } }, fields: [ '_id' ]
     }));
   });
+
+  it('uses the configuration saved after the service was created', () => {
+    const couchService = { updateDocument: vi.fn(() => of({})) };
+    const stateService = { configuration: {} };
+    const service = new ManagerService(
+      couchService as any, { get: () => ({ name: 'admin' }) } as any, stateService as any, {} as any
+    );
+    stateService.configuration = { code: 'local', parentCode: 'nation' };
+
+    service.addAdminLog('sync');
+
+    expect(couchService.updateDocument).toHaveBeenCalledWith(
+      'admin_activities', expect.objectContaining({ createdOn: 'local', parentCode: 'nation' })
+    );
+  });
 });
