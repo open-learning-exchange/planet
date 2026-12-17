@@ -56,6 +56,13 @@ describe('TasksService assignee cleanup', () => {
     expect(updatedTask.assignees[0]).toEqual(expect.objectContaining(assignee));
   });
 
+  it('limits the deadline picker to today onwards only for new tasks', () => {
+    const deadlineField = (task?): any => service.addDialogForm(task).fields.find(field => field.name === 'deadline');
+
+    expect(deadlineField().min).toEqual(new Date(new Date().setHours(0, 0, 0, 0)));
+    expect(deadlineField({ title: 'Old task', deadline: new Date('2026-01-01').getTime() }).min).toBeUndefined();
+  });
+
   it('queries array assignees with elemMatch and planet identity', () => {
     couchService.findAll.mockReturnValue(of([]));
 
