@@ -49,7 +49,6 @@ export class SyncDirective {
       switchMap(([ achievements, teamResources, news ]: any[]) =>
         forkJoin(this.achievementResourceReplicator(achievements), this.teamAndNewsResourcesReplicator(teamResources, news))
       ),
-      // A failed tags request completes without a value
       throwIfEmpty(() => $localize`Sync could not start, please try again`),
       tap({ error: () => this.dialogsLoadingService.stop() }),
       switchMap((replicators: any) => {
