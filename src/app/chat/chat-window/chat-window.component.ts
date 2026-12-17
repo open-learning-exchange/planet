@@ -3,7 +3,7 @@ import {
 } from '@angular/core';
 import { NonNullableFormBuilder, FormGroup, FormGroupDirective, FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Subject, Subscription } from 'rxjs';
-import { filter, map, takeUntil } from 'rxjs/operators';
+import { filter, finalize, map, takeUntil } from 'rxjs/operators';
 import { NgClass } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { CdkTextareaAutosize } from '@angular/cdk/text-field';
@@ -26,6 +26,22 @@ import { ConversationForm, AIProvider } from '../chat.model';
 type PromptFormGroup = FormGroup<{ prompt: FormControl<string> }>;
 
 const BOTTOM_TOLERANCE = 10;
+const THINKING_TAIL_LENGTH = 600;
+
+const thinkingStep = (reasoning: string) => {
+  const headings = [ ...reasoning.matchAll(/^\*\*([^*\n]+)\*\*$/gm) ];
+  if (headings.length) {
+    return headings[headings.length - 1][1];
+  }
+  const line = reasoning.replace(/\*\*/g, '').trim().split('\n').pop();
+  const sentences = line.match(/[^.!?]+[.!?]/g);
+  return sentences ? sentences[sentences.length - 1].trim() : line;
+};
+
+const elapsedTime = (since: number) => {
+  const seconds = Math.round((Date.now() - since) / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+};
 
 @Component({
   selector: 'planet-chat-window',
@@ -220,14 +236,31 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
     this.isSubmitting = false;
   }
 
-  streamTurn(turn: { response: string, error: boolean }) {
-    this.streamSubscription = this.chatService.streamPrompt(this.data).subscribe({
+  streamTurn(turn: {
+    response: string; error: boolean; thinking?: string; thinkingStep?: string; thinkingTime?: string; thinkingLive?: boolean;
+  }) {
+    const sentAt = Date.now();
+    let reasoning = '';
+    this.streamSubscription = this.chatService.streamPrompt(this.data).pipe(
+      finalize(() => turn.thinkingLive = false)
+    ).subscribe({
       next: (message) => {
         if (message.type === 'final') {
           this.selectedConversationId = message.couchDBResponse.id;
           this.postSubmit();
+        } else if (message.type === 'thinking') {
+          this.spinnerOn = false;
+          reasoning = (reasoning + message.text).slice(-THINKING_TAIL_LENGTH);
+          turn.thinking = reasoning.replace(/\*\*/g, '');
+          turn.thinkingStep = thinkingStep(reasoning);
+          turn.thinkingTime = elapsedTime(sentAt);
+          turn.thinkingLive = true;
         } else {
           this.spinnerOn = false;
+          if (turn.thinkingLive) {
+            turn.thinkingTime = elapsedTime(sentAt);
+            turn.thinkingLive = false;
+          }
           turn.response += message.response;
         }
       },

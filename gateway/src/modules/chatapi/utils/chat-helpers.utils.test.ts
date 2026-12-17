@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ChatMessage } from '../models/chat.model';
+import { ChatMessage, StreamFrame } from '../models/chat.model';
 import { ProviderClient } from '../providers/clients';
 import { ProviderName } from '../providers/registry';
 
@@ -95,12 +95,12 @@ describe('OpenAI chat turns', () => {
       yield { 'type': 'response.output_text.delta', 'delta': 'streamed' };
       yield { 'type': 'response.completed', 'response': { 'status': 'completed', 'output_text': 'streamed' } };
     })());
-    const deltas: string[] = [];
+    const frames: StreamFrame[] = [];
 
-    const text = await aiChat(history, provider('openai'), 'PLANET PROMPT', courseContext, (delta) => deltas.push(delta));
+    const text = await aiChat(history, provider('openai'), 'PLANET PROMPT', courseContext, (frame) => frames.push(frame));
 
     expect(text).toEqual('streamed');
-    expect(deltas).toEqual([ 'streamed' ]);
+    expect(frames).toEqual([ { 'type': 'partial', 'response': 'streamed' } ]);
     expect(mocks.responsesCreate.mock.calls[0][0].input[0].content).toContain('PDF TEXT');
   });
 
@@ -131,13 +131,13 @@ describe('Chat Completions turns', () => {
       yield { 'choices': [ { 'delta': { 'content': 'stre' } } ] };
       yield { 'choices': [ { 'delta': { 'content': 'amed' } } ] };
     })());
-    const deltas: string[] = [];
+    const frames: StreamFrame[] = [];
 
-    const text = await aiChat(history, provider('deepseek'), 'PLANET PROMPT', courseContext, (delta) => deltas.push(delta));
+    const text = await aiChat(history, provider('deepseek'), 'PLANET PROMPT', courseContext, (frame) => frames.push(frame));
 
     const params = mocks.completionsCreate.mock.calls[0][0];
     expect(text).toEqual('streamed');
-    expect(deltas).toEqual([ 'stre', 'amed' ]);
+    expect(frames.map((frame) => frame.type === 'partial' && frame.response)).toEqual([ 'stre', 'amed' ]);
     expect(params.stream).toBe(true);
     expect(params.messages[0]).toEqual({ 'role': 'system', 'content': 'PLANET PROMPT' });
     expect(params.messages[1].content).toContain('PDF TEXT');
@@ -302,31 +302,60 @@ describe('provider deadline and failures', () => {
     await expect(aiChat(history, provider('deepseek'), '', '', () => undefined)).rejects.toMatchObject({ 'statusCode': 502 });
   });
 
-  it('waits longer for the first text when asked, for a model that thinks before writing', async () => {
+  it('keeps a turn alive while the model streams its reasoning, sending the reasoning as thinking frames', async () => {
+    vi.useFakeTimers();
+    mocks.completionsCreate.mockResolvedValue((async function* () {
+      for (const delta of [ { 'reasoning_content': 'Counting ' }, { 'reasoning_content': 'cubes' }, { 'content': 'answer' } ]) {
+        await new Promise((resolve) => setTimeout(resolve, 100000));
+        yield { 'choices': [ { delta } ] };
+      }
+    })());
+    const frames: StreamFrame[] = [];
+
+    const reply = aiChat(history, provider('deepseek'), '', '', (frame) => frames.push(frame));
+    await vi.advanceTimersByTimeAsync(300000);
+    await expect(reply).resolves.toEqual('answer');
+    expect(frames).toEqual([
+      { 'type': 'thinking', 'text': 'Counting ' },
+      { 'type': 'thinking', 'text': 'cubes' },
+      { 'type': 'partial', 'response': 'answer' }
+    ]);
+  });
+
+  it('ends a turn at ten minutes even while the model keeps reasoning', async () => {
+    vi.useFakeTimers();
+    mocks.completionsCreate.mockResolvedValue((async function* () {
+      for (;;) {
+        await new Promise((resolve) => setTimeout(resolve, 100000));
+        yield { 'choices': [ { 'delta': { 'reasoning_content': 'still counting' } } ] };
+      }
+    })());
+
+    const reply = expect(aiChat(history, provider('deepseek'), '', '', () => undefined)).rejects.toMatchObject({ 'statusCode': 504 });
+    await vi.advanceTimersByTimeAsync(600000);
+    await reply;
+  });
+
+  it('waits up to ten minutes for Gemini, whose stream is silent while it thinks', async () => {
     vi.useFakeTimers();
     mocks.completionsCreate.mockResolvedValue((async function* () {
       await new Promise((resolve) => setTimeout(resolve, 300000));
       yield { 'choices': [ { 'delta': { 'content': 'answer' } } ] };
     })());
 
-    const reply = aiChat(history, provider('deepseek'), '', '', () => undefined, 600000);
+    const reply = aiChat(history, provider('gemini'), '', '', () => undefined);
     await vi.advanceTimersByTimeAsync(300000);
     await expect(reply).resolves.toEqual('answer');
   });
 
-  it('goes back to 120 s between texts once the first text arrives', async () => {
+  it('gives an unstreamed Gemini turn the usual 120 s, since nothing keeps its request open past nginx\'s timeout', async () => {
     vi.useFakeTimers();
-    mocks.completionsCreate.mockResolvedValue((async function* () {
-      await new Promise((resolve) => setTimeout(resolve, 300000));
-      yield { 'choices': [ { 'delta': { 'content': 'one ' } } ] };
-      await new Promise((resolve) => setTimeout(resolve, 130000));
-      yield { 'choices': [ { 'delta': { 'content': 'two' } } ] };
-    })());
+    mocks.completionsCreate.mockReturnValue(new Promise(() => undefined));
 
-    const reply = expect(aiChat(history, provider('deepseek'), '', '', () => undefined, 600000))
-      .rejects.toMatchObject({ 'statusCode': 504 });
-    await vi.advanceTimersByTimeAsync(430000);
-    await reply;
+    const reply = aiChat(history, provider('gemini'), '');
+    const failed = expect(reply).rejects.toMatchObject({ 'statusCode': 504 });
+    await vi.advanceTimersByTimeAsync(120000);
+    await failed;
   });
 
   it('says when the prompt is too long for the model, streamed or not, however the provider words it', async () => {

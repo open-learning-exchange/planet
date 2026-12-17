@@ -102,7 +102,7 @@ export class ManagerDashboardComponent implements OnInit, OnDestroy {
     })).subscribe(logs => this.activityLogs = logs);
     this.countFetchItemAvailable();
     forkJoin([
-      this.couchService.findAll('send_items'),
+      this.couchService.findAll('send_items', findDocuments({ _id: { $gt: null } }, [ 'sendTo' ])),
       this.managerService.getChildPlanets(true)
     ]).subscribe(([ items, child ]: [ any, any ]) => {
       this.pendingPushCount = items.reduce(

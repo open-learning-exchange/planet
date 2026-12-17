@@ -24,7 +24,7 @@
     <mat-toolbar-row class="primary-color font-size-1">
       <span i18n>myPlanet</span>
       <span class="toolbar-fill"></span>
-      @if (!isEmpty) {
+      @if (!isEmpty && !isLoading) {
         <button mat-raised-button color="accent" (click)="exportAll()">
           <span i18n>Export All</span>
         </button>
@@ -32,7 +32,7 @@
     </mat-toolbar-row>
   </mat-toolbar>
   <div class="view-container view-full-height">
-    <mat-accordion multi>
+    <mat-accordion multi [hidden]="isLoading">
       @for (planet of apklogs; track planet.doc._id) {
         @if (planet.children.length) {
           <mat-expansion-panel>
