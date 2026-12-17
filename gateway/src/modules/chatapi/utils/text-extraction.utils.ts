@@ -13,7 +13,6 @@ const MAX_OUTPUT_BYTES = 10 * 1024 * 1024;
 
 const execFileAsync = promisify(execFile);
 
-// Poppler parses uploaded files, so it doesn't inherit the CouchDB credentials
 const runPoppler = (command: string, args: string[], signal: AbortSignal) =>
   execFileAsync(command, args, { signal, 'maxBuffer': MAX_OUTPUT_BYTES, 'env': { 'PATH': process.env.PATH } });
 
