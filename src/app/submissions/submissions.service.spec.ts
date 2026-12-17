@@ -170,6 +170,31 @@ describe('SubmissionsService survey exports', () => {
       expect(coursesService.updateProgress).toHaveBeenCalledWith({ courseId: 'course-1', stepNum: 2, passed: true }, learner._id);
     });
 
+    it('steps through a complete attempt in order when re-grading it, and finishes after the last question', () => {
+      const saved = vi.fn();
+      service.submission = { ...attempt([ 1, 1 ], 50), status: 'complete', grade: 2,
+        answers: [ { value: 'yes', grade: 1 }, { value: 'because', grade: 1 } ] };
+
+      service.submitGrade(0, 0, 'Check the units').subscribe(saved);
+      expect(saved).toHaveBeenLastCalledWith(expect.objectContaining({ nextQuestion: 1 }));
+      expect(couchService.updateDocument).toHaveBeenLastCalledWith('submissions', expect.objectContaining({
+        status: 'complete',
+        grade: 1,
+        answers: [ { value: 'yes', grade: 0, gradeComment: 'Check the units' }, { value: 'because', grade: 1 } ]
+      }));
+
+      service.submitGrade(1, 1, '').subscribe(saved);
+      expect(saved).toHaveBeenLastCalledWith(expect.objectContaining({ nextQuestion: -1 }));
+    });
+
+    it('returns to the list once a first grading saves the last grade', () => {
+      const saved = vi.fn();
+      service.submission = attempt([ 1, 1 ], 50);
+
+      service.submitGrade(1, 1, '').subscribe(saved);
+      expect(saved).toHaveBeenCalledWith(expect.objectContaining({ nextQuestion: -1 }));
+    });
+
     it('leaves progress alone when the attempt fails to save', () => {
       couchService.updateDocument.mockReturnValue(throwError(() => new Error('conflict')));
       service.submission = attempt([ 1, 1 ], 50);

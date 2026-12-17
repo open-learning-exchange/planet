@@ -36,6 +36,26 @@ describe('CertificationsService', () => {
     expect(service.certifiedUsers({ courseIds: [ 'c1', 'c2' ] }, courses, progress, users)).toEqual([ user ]);
   });
 
+  it('dates a certification by the last passed current step of its courses', () => {
+    const courses = [
+      { _id: 'c1', doc: { steps: [ {}, {} ] } },
+      { _id: 'c2', doc: { steps: [ {} ] } },
+      { _id: 'c3', doc: { steps: [ {} ] } }
+    ];
+    const progress = [
+      { courseId: 'c1', userId: 'learner', stepNum: 1, passed: true, updatedDate: 100 },
+      { courseId: 'c1', userId: 'learner', stepNum: 2, passed: true, updatedDate: 300 },
+      { courseId: 'c2', userId: 'learner', stepNum: 1, passed: true, updatedDate: 200 },
+      { courseId: 'c1', userId: 'learner', stepNum: 3, passed: true, updatedDate: 900 },
+      { courseId: 'c1', userId: 'learner', stepNum: 0, passed: true, updatedDate: 1000 },
+      { courseId: 'c2', userId: 'learner', stepNum: 1, passed: false, updatedDate: 800 },
+      { courseId: 'c3', userId: 'learner', stepNum: 1, passed: true, updatedDate: 700 },
+      { courseId: 'c1', userId: 'another-learner', stepNum: 2, passed: true, updatedDate: 600 }
+    ];
+
+    expect(service.dateCertified({ courseIds: [ 'c1', 'c2' ] }, courses, progress, user)).toBe(300);
+  });
+
   it('certifies nobody when a course the certification names was deleted', () => {
     const courses = [ { _id: 'c1', doc: { steps: [ {} ] } } ];
     const progress = [ { courseId: 'c1', userId: 'learner', stepNum: 1, passed: true } ];
