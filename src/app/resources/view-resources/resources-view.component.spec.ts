@@ -238,7 +238,7 @@ describe('ResourcesViewComponent', () => {
     resourcesServiceMock.isActiveResourceFetch = false;
     resources.next([ { _id: 'other', doc: {} } ]);
     expect(planetMessageServiceMock.showAlert).toHaveBeenCalledWith('Resource does not exist in Library');
-    expect(router.navigate).toHaveBeenCalledWith([ '/resources' ]);
+    expect(router.navigate).toHaveBeenCalledWith([ '../../' ], expect.objectContaining({ replaceUrl: true }));
     expect(component.isLoading).toBe(false);
   });
 });
