@@ -3,24 +3,24 @@
     <ng-content></ng-content>
     <span class="toolbar-fill"></span>
     <ng-content select="[planetListToolbarEnd]"></ng-content>
-    @if (compact()) {
-      @if (searchTemplate) {
-        <button mat-icon-button (click)="searchOpen.set(!searchOpen())" [attr.aria-expanded]="searchOpen()" [attr.aria-controls]="searchRowId" aria-label="Search" i18n-aria-label>
-          <mat-icon class="list-toolbar-dot" matBadge="•" [matBadgeHidden]="searchOpen() || !searchValue()" matBadgeColor="accent" matBadgeSize="small">search</mat-icon>
-        </button>
-      }
-      @if (filtersTemplate) {
-        <button mat-icon-button (click)="openFilters()" aria-label="Filters" i18n-aria-label>
-          <mat-icon [matBadge]="activeFilters().length" [matBadgeHidden]="!activeFilters().length" matBadgeColor="accent" matBadgeSize="small">filter_list</mat-icon>
-        </button>
-      }
-    } @else {
+    @if (!compact()) {
       <ng-container *ngTemplateOutlet="filtersTemplate; context: { $implicit: false }"></ng-container>
+    }
+    @if (!narrow()) {
       <ng-container *ngTemplateOutlet="searchTemplate; context: { $implicit: false }"></ng-container>
+    } @else if (searchTemplate) {
+      <button mat-icon-button (click)="searchOpen.set(!searchOpen())" [attr.aria-expanded]="searchOpen()" [attr.aria-controls]="searchRowId" aria-label="Search" i18n-aria-label>
+        <mat-icon class="list-toolbar-dot" matBadge="•" [matBadgeHidden]="searchOpen() || !searchValue()" matBadgeColor="accent" matBadgeSize="small">search</mat-icon>
+      </button>
+    }
+    @if (compact() && filtersTemplate) {
+      <button mat-icon-button (click)="openFilters()" aria-label="Filters" i18n-aria-label>
+        <mat-icon [matBadge]="activeFilters().length" [matBadgeHidden]="!activeFilters().length" matBadgeColor="accent" matBadgeSize="small">filter_list</mat-icon>
+      </button>
     }
   </mat-toolbar-row>
   <ng-content select="[planetListToolbarRow]" ngProjectAs="mat-toolbar-row"></ng-content>
-  @if (compact() && searchTemplate && searchOpen()) {
+  @if (narrow() && searchTemplate && searchOpen()) {
     <mat-toolbar-row #searchRow class="list-toolbar-search" [id]="searchRowId">
       <ng-container *ngTemplateOutlet="searchTemplate; context: { $implicit: true }"></ng-container>
     </mat-toolbar-row>

@@ -1,3 +1,5 @@
+@use '../../variables' as v;
+
 planet-list-toolbar {
   display: block;
   // The full-height layout keeps only direct mat-toolbar children from shrinking
@@ -61,6 +63,18 @@ planet-list-toolbar {
       white-space: normal;
     }
 
+    @media (max-width: v.$screen-sm) {
+      .mdc-evolution-chip-set__chips {
+        flex-wrap: nowrap;
+        overflow: auto hidden;
+        scrollbar-width: none;
+      }
+
+      .mat-mdc-chip {
+        flex-shrink: 0;
+      }
+    }
+
     .mat-mdc-chip-remove .mat-icon {
       font-size: 18px;
       width: 18px;
@@ -83,9 +97,17 @@ planet-list-toolbar {
   // Material narrows the sheet only from 960px; one width keeps it the same across tablets
   min-width: min(100vw, 640px);
   max-width: 100vw;
-  padding: 1.5rem 1rem 1rem;
   border-top-left-radius: 12px;
   border-top-right-radius: 12px;
+}
+
+.list-filters-panel .mat-mdc-dialog-surface {
+  border-radius: 0;
+}
+
+.list-filters-sheet .mat-bottom-sheet-container,
+.list-filters-panel .mat-mdc-dialog-surface {
+  padding: 1.5rem 1rem 1rem;
 
   .list-filters-title {
     margin: 0 0 1rem;
@@ -117,8 +139,13 @@ planet-list-toolbar {
   }
 
   .list-filters-actions {
+    position: sticky;
+    bottom: -1rem;
+    z-index: 1;
     display: flex;
     justify-content: space-between;
-    margin-top: 1.5rem;
+    margin: 1.5rem 0 -1rem;
+    padding-block: 0.5rem 1rem;
+    background: inherit;
   }
 }
