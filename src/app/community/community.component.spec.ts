@@ -99,6 +99,76 @@ describe('CommunityComponent description', () => {
   });
 });
 
+describe('CommunityComponent posting a voice', () => {
+  const setup = (notified$: any = throwError({ status: 500 })) => {
+    const component = Object.create(CommunityComponent.prototype) as CommunityComponent;
+    const saved$ = new Subject<void>();
+    const postNews = vi.fn(() => saved$);
+    const updateDocument = vi.fn(() => notified$);
+    const record = vi.fn(() => of(true));
+    const stop = vi.fn();
+    const showAlert = vi.fn();
+    const dialogRef = { close: vi.fn() };
+    Object.assign(component, {
+      planetCode: null,
+      configuration: { code: 'local' },
+      user: { _id: 'org.couchdb.user:ana' },
+      onDestroy$: new Subject<void>(),
+      newsService: { postNews },
+      usersService: { getAllUsers: () => of([ { _id: 'org.couchdb.user:ben' } ]) },
+      couchService: { findAll: () => of([]), updateDocument },
+      challengesProgressService: { record },
+      dialogsLoadingService: { stop },
+      planetMessageService: { showAlert }
+    });
+    return { component, saved$, postNews, updateDocument, record, stop, showAlert, dialogRef };
+  };
+
+  it('closes the dialog once the voice is saved, even when notifying members fails', () => {
+    const { component, saved$, postNews, updateDocument, record, stop, showAlert, dialogRef } = setup();
+
+    component.postMessage({ message: 'Voice' }, undefined, dialogRef);
+    expect(dialogRef.close).not.toHaveBeenCalled();
+
+    saved$.next();
+    saved$.complete();
+
+    expect(updateDocument).toHaveBeenCalledTimes(1);
+    expect(dialogRef.close).toHaveBeenCalledTimes(1);
+    expect(record).toHaveBeenCalledWith('voice_post');
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(postNews).toHaveBeenCalledTimes(1);
+    expect(showAlert).not.toHaveBeenCalled();
+  });
+
+  it('frees the page while members are notified, and leaving does not cancel it', () => {
+    const notified$ = new Subject<void>();
+    const { component, saved$, stop, dialogRef } = setup(notified$);
+
+    component.postMessage({ message: 'Voice' }, undefined, dialogRef);
+    expect(stop).not.toHaveBeenCalled();
+    saved$.next();
+    saved$.complete();
+    expect(stop).toHaveBeenCalledTimes(1);
+
+    (component as any).onDestroy$.next();
+    expect(notified$.observed).toBe(true);
+  });
+
+  it('keeps the dialog open and alerts when the voice is not saved', () => {
+    const { component, saved$, updateDocument, record, stop, showAlert, dialogRef } = setup();
+
+    component.postMessage({ message: 'Voice' }, undefined, dialogRef);
+    saved$.error({ status: 500 });
+
+    expect(showAlert).toHaveBeenCalledTimes(1);
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(dialogRef.close).not.toHaveBeenCalled();
+    expect(updateDocument).not.toHaveBeenCalled();
+    expect(record).not.toHaveBeenCalled();
+  });
+});
+
 describe('CommunityComponent remote exchange behavior', () => {
   const createComponent = (
     localPlanetType: 'center' | 'nation' = 'nation',
