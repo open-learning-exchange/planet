@@ -234,12 +234,12 @@
 
 .banner {
   grid-area: banner;
-  position: relative;
   background-color: v.$primary;
   box-sizing: border-box;
   color: white;
   gap: 16px;
   padding: 10px;
+  position: relative;
   text-align: center;
   display: flex;
   justify-content: space-evenly;

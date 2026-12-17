@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ViewChild, ElementRef, ChangeDetectorRef, Input, AfterViewInit } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewChild, ElementRef, ChangeDetectorRef, Input, afterNextRender } from '@angular/core';
 import { NonNullableFormBuilder, FormGroup, FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Subject, Subscription } from 'rxjs';
 import { filter, map, takeUntil } from 'rxjs/operators';
@@ -41,7 +41,7 @@ type PromptFormGroup = FormGroup<{ prompt: FormControl<string> }>;
     MatIcon
   ]
 })
-export class ChatWindowComponent implements OnInit, OnDestroy, AfterViewInit {
+export class ChatWindowComponent implements OnInit, OnDestroy {
   @Input() context: any;
   @Input() isEditing: boolean;
   @Input() conversations: any[] | null = null;
@@ -73,7 +73,10 @@ export class ChatWindowComponent implements OnInit, OnDestroy, AfterViewInit {
     private fb: NonNullableFormBuilder,
     private planetMessageService: PlanetMessageService,
     private stateService: StateService
-  ) {}
+  ) {
+    // Focusing during ngAfterViewInit left the label unfloated over the placeholder until something else ran change detection
+    afterNextRender(() => this.focusInput());
+  }
 
   ngOnInit() {
     if (this.conversations === null) {
@@ -87,10 +90,6 @@ export class ChatWindowComponent implements OnInit, OnDestroy, AfterViewInit {
     this.chatService.listAIProviders().pipe(takeUntil(this.onDestroy$)).subscribe((providers) => {
       this.providers = providers;
     });
-  }
-
-  ngAfterViewInit() {
-    this.focusInput();
   }
 
   ngOnDestroy() {
