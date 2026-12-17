@@ -119,16 +119,17 @@ export class PublicSurveyComponent implements OnInit {
     }
     this.isSubmitting = true;
     const teamId = this.route.snapshot.paramMap.get('teamId') || '';
-    const surveyId = this.route.snapshot.paramMap.get('surveyId') || '';
     const answers = this.snapshotAnswers().map(storedAnswer => storedAnswer.value || null);
     const user = this.getDemographics();
-    this.publicSurveysService.submitSurvey(teamId, surveyId, answers, user).subscribe({
+    this.publicSurveysService.submitSurvey(teamId, this.survey, answers, user).subscribe({
       next: () => {
         this.step = 'submitted';
         this.isSubmitting = false;
       },
       error: (error) => {
-        this.errorMessage = error?.error?.message || $localize`There was a problem submitting this survey.`;
+        this.errorMessage = error?.status === 409 ?
+          $localize`This survey has changed. Please reload the page.` :
+          error?.error?.message || $localize`There was a problem submitting this survey.`;
         this.isSubmitting = false;
       }
     });

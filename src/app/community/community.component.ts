@@ -192,9 +192,11 @@ export class CommunityComponent implements OnInit, OnDestroy {
     });
     const newsSortValue = (item: any) => item.sharedDate || item.doc.time;
     this.newsService.newsUpdated$.pipe(takeUntil(this.onDestroy$)).subscribe(news => {
-      this.news = news.sort((a, b) => newsSortValue(b) - newsSortValue(a));
+      if (news) {
+        this.news = news.sort((a, b) => newsSortValue(b) - newsSortValue(a));
+      }
       this.newsLoading = false;
-    }, () => this.newsLoading = false);
+    });
     this.usersService.usersListener(true).pipe(takeUntil(this.onDestroy$)).subscribe(users => {
       if (!this.isRemoteExchange) {
         this.setCouncillors(users);
@@ -385,10 +387,22 @@ export class CommunityComponent implements OnInit, OnDestroy {
       messagePlanetCode: this.configuration.code,
       ...message
     }, $localize`Message has been posted successfully`).pipe(
-      switchMap(() => forkJoin([
-        this.usersService.getAllUsers(),
-        this.couchService.findAll('notifications', findDocuments({ status: 'unread', type: 'communityMessage' }))
-      ])),
+      tap(() => {
+        dialogRef.close();
+        this.challengesProgressService.record('voice_post').subscribe();
+      }),
+      finalize(() => this.dialogsLoadingService.stop()),
+      takeUntil(this.onDestroy$),
+      // After takeUntil, so leaving the page doesn't cancel the notifications
+      switchMap(() => this.notifyMembers().pipe(catchError(() => of(undefined))))
+    ).subscribe({ error: () => this.planetMessageService.showAlert($localize`There was a problem saving your changes.`) });
+  }
+
+  notifyMembers() {
+    return forkJoin([
+      this.usersService.getAllUsers(),
+      this.couchService.findAll('notifications', findDocuments({ status: 'unread', type: 'communityMessage' }))
+    ]).pipe(
       switchMap(([ users, notifications ]: [ any[], any[] ]) => {
         const docs = users.filter(user => (
           this.user._id !== user._id &&
@@ -396,13 +410,8 @@ export class CommunityComponent implements OnInit, OnDestroy {
           notifications.every(notification => notification.user !== user._id)
         )).map(user => this.sendNotifications(user._id, this.user._id));
         return this.couchService.updateDocument('notifications/_bulk_docs', { docs });
-      }),
-      finalize(() => this.dialogsLoadingService.stop()),
-      takeUntil(this.onDestroy$)
-    ).subscribe(() => {
-      dialogRef.close();
-      this.challengesProgressService.record('voice_post').subscribe();
-    });
+      })
+    );
   }
 
   sendNotifications(user, currentUser) {

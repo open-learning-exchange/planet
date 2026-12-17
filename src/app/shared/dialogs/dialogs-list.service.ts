@@ -7,6 +7,7 @@ import { CouchService } from '@shared/database/couchdb.service';
 import { filterSpecificFields } from '@shared/tables/table.helpers';
 
 import { attachNamesToPlanets } from '../../manager-dashboard/reports/reports.utils';
+import { hasResourceFile } from '../../resources/resources.utils';
 
 const userColumns = [ { key: 'Full Name', label: $localize`Full Name` }, { key: 'name', label: $localize`Username` } ];
 const listColumns = {
@@ -79,7 +80,7 @@ export class DialogsListService {
 
   attachDocsData(db: string, field: string, callback: () => void, initialSelection?: any[]) {
     return this.getListAndColumns(db).pipe(map((res) => {
-      res.tableData = db === 'resources' ? res.tableData.filter((tableValue: any) => tableValue._attachments) : res.tableData;
+      res.tableData = db === 'resources' ? res.tableData.filter((tableValue: any) => hasResourceFile(tableValue)) : res.tableData;
       return ({ okClick: callback,
         filterPredicate: filterSpecificFields([ field ]),
         itemDescription: db,
