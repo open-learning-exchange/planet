@@ -84,39 +84,39 @@
           @if (!taskProgress.settled) {
             @switch (task.type) {
               @case ('course_join') {
-                <a mat-raised-button color="primary" type="button" [disabled]="isJoining" (click)="joinCourse(task)" i18n>Join</a>
+                <a mat-raised-button color="primary" [disabled]="isJoining" (click)="joinCourse(task)" i18n>Join</a>
               }
               @case ('course_complete') {
-                <a mat-raised-button color="primary" type="button" (click)="openCourse(task)" i18n>Open course</a>
+                <a mat-raised-button color="primary" (click)="openCourse(task)" i18n>Open course</a>
               }
               @case ('course_step') {
-                <a mat-raised-button color="primary" type="button" (click)="openCourse(task)" i18n>Open course</a>
+                <a mat-raised-button color="primary" (click)="openCourse(task)" i18n>Open course</a>
               }
               @case ('exam_pass') {
                 @if (taskStep(task)) {
-                  <a mat-raised-button color="primary" type="button" (click)="openTestStep(task)" i18n>Test</a>
+                  <a mat-raised-button color="primary" (click)="openTestStep(task)" i18n>Test</a>
                 }
               }
               @case ('survey_complete') {
                 @if (taskStep(task)) {
-                  <a mat-raised-button color="primary" type="button" (click)="doSurvey(task)" i18n>Survey</a>
+                  <a mat-raised-button color="primary" (click)="doSurvey(task)" i18n>Survey</a>
                 }
               }
               @case ('voice_post') {
-                <a mat-raised-button color="primary" type="button" (click)="shareVoice()" i18n>Chat and share</a>
+                <a mat-raised-button color="primary" (click)="shareVoice()" i18n>Chat and share</a>
               }
               @case ('voice_reply') {
-                <a mat-raised-button color="primary" type="button" (click)="shareVoice()" i18n>Our Voices</a>
+                <a mat-raised-button color="primary" (click)="shareVoice()" i18n>Our Voices</a>
               }
               @case ('resource_open') {
-                <a mat-raised-button color="primary" type="button"
+                <a mat-raised-button color="primary"
                   (click)="openPage(task.targetId ? '/resources/view/' + task.targetId : '/resources')" i18n>Library</a>
               }
               @case ('rating') {
-                <a mat-raised-button color="primary" type="button" (click)="openPage('/resources')" i18n>Library</a>
+                <a mat-raised-button color="primary" (click)="openPage('/resources')" i18n>Library</a>
               }
               @case ('team_join') {
-                <a mat-raised-button color="primary" type="button" (click)="openPage('/teams/view/' + task.targetId)" i18n>Open team</a>
+                <a mat-raised-button color="primary" (click)="openPage('/teams/view/' + task.targetId)" i18n>Open team</a>
               }
             }
           } @else if (isRepeatable(task)) {
