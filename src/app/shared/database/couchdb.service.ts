@@ -129,7 +129,7 @@ export class CouchService {
       map((res: any) => ({
         ...res,
         res,
-        doc: { ...docWithDate, _rev: res.rev || res.couchDBResponse.rev, _id: res.id || res.couchDBResponse.id }
+        doc: { ...docWithDate, _rev: res.rev || res.couchDBResponse?.rev, _id: res.id || res.couchDBResponse?.id }
       }))
     );
   }
