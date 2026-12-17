@@ -1,7 +1,7 @@
 import { Inject, Injectable, LOCALE_ID } from '@angular/core';
 import { formatDate as formatLocaleDate } from '@angular/common';
 import { Observable, Subject, of, firstValueFrom, forkJoin, lastValueFrom } from 'rxjs';
-import { filter, map, switchMap } from 'rxjs/operators';
+import { filter, finalize, map, switchMap, tap } from 'rxjs/operators';
 import type { ChartConfiguration } from 'chart.js';
 
 import { findDocuments } from '@shared/database/mango-queries';
@@ -583,10 +583,15 @@ export class SubmissionsService {
     let response;
     try {
       const payloadString = JSON.stringify(payload, null, 2);
+      const status = this.dialogsLoadingService.status;
       const final = await lastValueFrom(this.chatService.streamPrompt({
         content: surveyAnalysisPrompt(exam.type, exam.name, exam.description, payloadString),
         save: false
-      }).pipe(filter(message => message.type === 'final')));
+      }).pipe(
+        tap(message => status.set(message.type === 'thinking' ? $localize`AI is thinking...` : $localize`AI is writing...`)),
+        finalize(() => status.set(null)),
+        filter(message => message.type === 'final')
+      ));
       response = { chat: final.completionText };
 
       this.planetMessageService.showMessage($localize`AI analysis completed successfully.`);
