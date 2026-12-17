@@ -96,7 +96,6 @@ async function addResourceMaterial(reference: Reference, resourceId: unknown, cl
   }
 }
 
-/** Course context plus the resource's PDF attachments: documents for Claude up to a page and token budget, otherwise capped text */
 async function buildReference(context: any, claude?: Anthropic): Promise<{ text: string; documents: ProviderDocument[] }> {
   const reference: Reference = {
     'parts': typeof context?.data === 'string' && context.data.trim() ? [ context.data ] : [],
