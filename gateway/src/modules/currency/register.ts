@@ -8,7 +8,6 @@ export function registerCurrencyRoutes(app: Router) {
     getCurrencyRate(req, res).catch(next);
   });
 
-  // POST /currency/transaction - Create or update a transaction
   app.post('/currency/transaction', (req: Request, res: Response, next: NextFunction) => {
     submitTransaction(req, res).catch(next);
   });
