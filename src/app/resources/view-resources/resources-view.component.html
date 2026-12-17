@@ -21,7 +21,7 @@
       }
     }
     @if (!parent) {
-      @if (resource.doc?._attachments) {
+      @if (hasFile) {
         <a mat-menu-item [href]="resourceSrc" target="_blank">
           <mat-icon>open_in_new</mat-icon>
           <span i18n>Open in new tab</span>
@@ -64,7 +64,7 @@
 
   <ng-template #actionButtons>
     @if (!parent) {
-      @if (resource.doc?._attachments) {
+      @if (hasFile) {
         <a mat-raised-button [href]="resourceSrc" target="_blank" color="accent" i18n class = "toolbar-button margin-lr-3">Open in new tab</a>
       }
       @if (!isUserEnrolled) {
@@ -90,6 +90,9 @@
 
   <div class="view-container view-full-height" [ngClass]="{'full-view-container':fullView==='on'}">
     <div class="resource-detail bg-light-grey" [ngClass]="{'invisible':fullView==='on'}">
+      @if (coverImageUrl) {
+        <img class="resource-cover" [src]="coverImageUrl" alt="Resource cover" i18n-alt>
+      }
       <planet-rating [rating]="resource?.rating" [item]="resource.doc" [parent]="parent" [ratingType]="'resource'"></planet-rating>
       @if (formattedFileSize) {
         <p><b i18n>Total File Size:</b>{{' ' + formattedFileSize}}</p>
@@ -154,7 +157,7 @@
     <planet-loading-spinner text="Loading content..." i18n-text></planet-loading-spinner>
   }
   @if (!isLoading) {
-    @if (resource?.doc?._attachments) {
+    @if (hasFile) {
       <planet-resources-viewer
         [resourceId]="resourceId"
         (downloadFilename)="downloadFilename = $event"

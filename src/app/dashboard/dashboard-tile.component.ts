@@ -27,6 +27,8 @@ import { coverUrl } from '@shared/ui/cover';
 import { TeamsService } from '../teams/teams.service';
 import { CoursesService } from '../courses/courses.service';
 
+const coverDbs: Record<string, string> = { myLibrary: 'resources', myCourses: 'courses', myTeams: 'teams' };
+
 @Component({
   selector: 'planet-dashboard-tile-title',
   template: `
@@ -277,10 +279,10 @@ export class DashboardTileComponent implements AfterViewChecked {
   }
 
   hasCover(item: any): boolean {
-    return (this.cardType() === 'myCourses' || this.cardType() === 'myTeams') && !!item.coverFileName;
+    return !!coverDbs[this.cardType()] && !!item._attachments?.[item.coverFileName];
   }
 
   coverImageUrl(item: any): string {
-    return coverUrl(this.cardType() === 'myTeams' ? 'teams' : 'courses', item);
+    return coverUrl(coverDbs[this.cardType()], item);
   }
 }

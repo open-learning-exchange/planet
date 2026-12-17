@@ -29,6 +29,15 @@
     min-width: 0;
   }
 
+  .resource-cover {
+    display: block;
+    width: 180px;
+    height: 180px;
+    object-fit: cover;
+    border-radius: 4px;
+    margin-bottom: 1rem;
+  }
+
   .resource-view {
     grid-area: view;
     min-width: 0;
