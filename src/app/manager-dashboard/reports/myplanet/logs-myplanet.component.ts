@@ -1,12 +1,14 @@
-import { Component, Inject, LOCALE_ID, OnInit } from '@angular/core';
+import { Component, Inject, LOCALE_ID, OnDestroy, OnInit } from '@angular/core';
 import { formatDate } from '@angular/common';
 import { NonNullableFormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { forkJoin } from 'rxjs';
+import { EMPTY, forkJoin, Subject } from 'rxjs';
+import { catchError, switchMap, takeUntil } from 'rxjs/operators';
 import { MatToolbar, MatToolbarRow } from '@angular/material/toolbar';
 import { MatButton } from '@angular/material/button';
 import { MatAccordion, MatExpansionPanel, MatExpansionPanelHeader, MatExpansionPanelTitle } from '@angular/material/expansion';
 
 import { CouchService } from '@shared/database/couchdb.service';
+import { findDocuments } from '@shared/database/mango-queries';
 import { StateService } from '@shared/state.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { filterSpecificFieldsHybrid } from '@shared/tables/table.helpers';
@@ -14,7 +16,7 @@ import { CsvService } from '@shared/export/csv.service';
 import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
 
 import { ManagerService } from '../../manager.service';
-import { attachNamesToPlanets, areNoChildren, filterByDate } from '../reports.utils';
+import { attachNamesToPlanets, areNoChildren, endOfDay } from '../reports.utils';
 import { ReportsService } from '../reports.service';
 import { MyPlanetFiltersBase } from './filter.base';
 import { MyPlanetToolbarComponent } from './myplanet-toolbar.component';
@@ -38,9 +40,12 @@ import { MyPlanetTableComponent } from './myplanet-table.component';
     PlanetLoadingSpinnerComponent
   ]
 })
-export class LogsMyPlanetComponent extends MyPlanetFiltersBase implements OnInit {
+export class LogsMyPlanetComponent extends MyPlanetFiltersBase implements OnInit, OnDestroy {
 
+  private planets: any[] = [];
   private allPlanets: any[] = [];
+  private datesChange$ = new Subject<void>();
+  private onDestroy$ = new Subject<void>();
   apklogs: any[] = [];
   planetType = this.stateService.configuration.planetType;
   selectedChildren: any[] = [];
@@ -64,7 +69,22 @@ export class LogsMyPlanetComponent extends MyPlanetFiltersBase implements OnInit
   }
 
   ngOnInit() {
-    this.getApkLogs();
+    this.datesChange$.pipe(
+      switchMap(() => this.getApkLogs()),
+      takeUntil(this.onDestroy$)
+    ).subscribe(apklogs => {
+      this.getUniqueVersions(apklogs);
+      this.getUniqueTypes(apklogs);
+      this.setAllPlanets(this.planets, apklogs);
+      this.applyFilters();
+      this.isLoading = false;
+    });
+    this.getPlanets();
+  }
+
+  ngOnDestroy() {
+    this.onDestroy$.next();
+    this.onDestroy$.complete();
   }
 
   clearFilters() {
@@ -82,52 +102,57 @@ export class LogsMyPlanetComponent extends MyPlanetFiltersBase implements OnInit
   filterLogs(logs: any[]) {
     return logs
       .filter(log => !this.selectedVersion || log.version === this.selectedVersion)
-      .filter(log => !this.selectedType || log.type === this.selectedType)
-      .filter(log => filterByDate([ log ], 'time', { startDate: this.startDate, endDate: this.endDate }).length > 0);
+      .filter(log => !this.selectedType || log.type === this.selectedType);
   }
 
   getUniqueVersions(logs: any[]) {
-    this.versions = Array.from(new Set(logs.map(log => log.version))).filter(version => version).sort((a, b) => b.localeCompare(a));
+    this.versions = Array.from(new Set([ this.selectedVersion, ...logs.map(log => log.version) ]))
+      .filter(version => version).sort((a, b) => b.localeCompare(a));
   }
 
   getUniqueTypes(logs: any[]) {
-    this.types = Array.from(new Set(logs.map(log => log.type))).filter(type => type).sort();
+    this.types = Array.from(new Set([ this.selectedType, ...logs.map(log => log.type) ])).filter(type => type).sort();
   }
 
-  getEarliestDate(logs: any[]): Date {
-    const earliest = Math.min(...logs.flatMap(log => {
-      const dates = [];
-      if (log.time) {
-        dates.push(Number(log.time));
-      }
-      return dates;
-    }));
-    return new Date(earliest);
-  };
-
-  getApkLogs() {
+  getPlanets() {
     this.isLoading = true;
     forkJoin([
       this.managerService.getChildPlanets(),
-      this.couchService.findAll('apk_logs')
-    ]).subscribe(([planets, apklogs]) => {
-      this.updateMinDate(this.getEarliestDate(apklogs));
-      this.getUniqueVersions(apklogs);
-      this.getUniqueTypes(apklogs);
-      this.setAllPlanets(
-        [ { doc: this.stateService.configuration } ].concat(attachNamesToPlanets(planets))
-          .filter((planet: any) => planet.doc.docType !== 'parentName')
-          .map((planet: any) => ({ ...planet, name: planet.nameDoc ? planet.nameDoc.name : planet.doc.name })),
-        apklogs
-      );
-      this.apklogs = this.allPlanets;
-      this.onTimeFilterChange(this.selectedTimeFilter);
-      this.isEmpty = areNoChildren(this.apklogs);
+      this.couchService.findPage('apk_logs', findDocuments({ time: { $gt: null } }, [ 'time' ], [ { time: 'asc' } ], 1))
+    ]).pipe(takeUntil(this.onDestroy$)).subscribe(([ planets, { docs: [ earliestLog ] } ]) => {
+      this.planets = [ { doc: this.stateService.configuration } ].concat(attachNamesToPlanets(planets))
+        .filter((planet: any) => planet.doc.docType !== 'parentName')
+        .map((planet: any) => ({ ...planet, name: planet.nameDoc ? planet.nameDoc.name : planet.doc.name }));
       this.isLoading = false;
-    }, (error) => {
-      this.planetMessageService.showAlert($localize`There was a problem getting myPlanet activity.`);
-      this.isLoading = false;
-    });
+      this.updateMinDate(earliestLog ? new Date(Number(earliestLog.time)) : new Date());
+      if (this.showCustomDateFields) {
+        this.onDatesChange();
+      }
+    }, () => this.showLoadError());
+  }
+
+  getApkLogs() {
+    // myPlanet saves time as text
+    const time = { $gte: `${this.startDate.getTime()}`, $lte: `${endOfDay(this.endDate).getTime()}` };
+    return this.couchService.findAll('apk_logs', findDocuments({ time })).pipe(
+      catchError(() => {
+        this.showLoadError();
+        return EMPTY;
+      })
+    );
+  }
+
+  showLoadError() {
+    this.planetMessageService.showAlert($localize`There was a problem getting myPlanet activity.`);
+    this.allPlanets = [];
+    this.apklogs = [];
+    this.isEmpty = false;
+    this.isLoading = false;
+  }
+
+  protected onDatesChange() {
+    this.isLoading = true;
+    this.datesChange$.next();
   }
 
   onVersionChange(version: string) {
