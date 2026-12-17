@@ -88,7 +88,6 @@ $assistant-width: 400px;
     line-height: 1.25;
   }
 
-  // mat-sidenav-content's transform makes it the box that fixed children sit in, so top: 0 is just below the app header
   .assistant-fab,
   .assistant-panel {
     position: fixed;
@@ -119,7 +118,6 @@ $assistant-width: 400px;
     }
   }
 
-  // The band and step reflow beside the panel, so Next and the test buttons stay reachable
   .assistant-open {
     margin-right: calc(#{$assistant-width} + 0.75rem);
   }
