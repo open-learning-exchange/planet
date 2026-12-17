@@ -12,7 +12,7 @@ describe('SubmissionsResultsComponent', () => {
       { type: 'select', body: '## Section 1\n### 2. Pick one', choices: [ { id: 'a', text: 'Yes' }, { id: 'b', text: 'No' } ] },
       { type: 'selectMultiple', body: 'Pick any', choices: [ { id: 'c', text: 'Red' }, { id: 'd', text: 'Blue' } ] },
       { type: 'ratingScale', body: 'Rate water', scaleMax: 3 },
-      { type: 'ratingScale', body: 'Rate roads', scaleMax: 3 }
+      { type: 'ratingScale', body: 'Rate roads', scaleMax: 3, scaleLabels: [ 'Poor', '', 'Good' ] }
     ]
   };
   const submission = (userId: string, values: any[]) => ({ user: { _id: userId }, answers: values.map(value => ({ value })) });
@@ -31,7 +31,7 @@ describe('SubmissionsResultsComponent', () => {
   };
 
   it('charts each choice and rating scale question with its counts, percentages and title', () => {
-    const [ select, selectMultiple, ratingScale ] = results().questionCharts;
+    const [ select, selectMultiple, ratingScale, labelledScale ] = results().questionCharts;
 
     expect(results().questionCharts.map(chart => chart.index)).toEqual([ 1, 2, 3, 4 ]);
     expect(select).toMatchObject({
@@ -48,6 +48,9 @@ describe('SubmissionsResultsComponent', () => {
     expect(ratingScale.datasets[0].backgroundColor).toBe(styleVariables.chartPalette[0]);
     expect(ratingScale.options.plugins).toMatchObject({ title: { text: 'Mean 2.67 out of 3' }, subtitle: { text: 'Answered by 3 of 3' } });
     expect(ratingScale.summary).toBe('Mean 2.67 out of 3 · Answered by 3 of 3');
+    expect(labelledScale).toMatchObject({
+      labels: [ [ '1', 'Poor' ], '2', [ '3', 'Good' ] ], options: { scales: { x: { ticks: { autoSkip: false } } } }
+    });
   });
 
 });
