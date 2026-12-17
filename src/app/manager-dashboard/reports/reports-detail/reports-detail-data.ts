@@ -12,12 +12,16 @@ export interface ReportDetailFilter {
 export class ReportsDetailData {
 
   #data: any[] = [];
+  #filter: ReportDetailFilter;
   get data() {
     return this.#data;
   }
   set data(newData: any[]) {
     this.#data = newData;
     this.filteredData = newData;
+    if (this.#filter) {
+      this.filter(this.#filter);
+    }
   }
   filteredData: any[] = [];
   dateField: string;
@@ -28,7 +32,9 @@ export class ReportsDetailData {
     this.dateField = dateField;
   }
 
-  filter({ app, members, startDate, endDate }: ReportDetailFilter) {
+  filter(filter: ReportDetailFilter) {
+    this.#filter = filter;
+    const { app, members, startDate, endDate } = filter;
     const isCorrectApp = item => isFromAppSource(item, app);
     this.filteredData = filterByDate(
       this.data,

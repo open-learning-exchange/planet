@@ -14,7 +14,6 @@ export interface ChatUsage {
   user: string;
   createdDate: number;
   aiProvider?: string;
-  assistant: boolean;
   shared: boolean;
   turns: number;
   hasAttachments: boolean;
@@ -68,7 +67,6 @@ export async function chatUsage(): Promise<ChatUsage[]> {
       'user': doc.user,
       'createdDate': doc.createdDate,
       'aiProvider': doc.aiProvider,
-      'assistant': !!doc.assistant,
       'shared': (doc.shares?.length || 0) > 0,
       'turns': (doc.conversations?.length || 0) - (doc.forkedFrom?.turns || 0),
       // The course step stores the resource's `_attachments` object, not a list

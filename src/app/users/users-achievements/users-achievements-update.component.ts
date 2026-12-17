@@ -2,7 +2,7 @@ import { Component, OnInit, ViewEncapsulation, OnDestroy, HostListener, ViewChil
 import { FormArray, FormControl, FormGroup, NonNullableFormBuilder, Validators, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { combineLatest, Subject, interval, merge, of, race } from 'rxjs';
-import { catchError, takeUntil, debounce, filter, startWith, take, switchMap } from 'rxjs/operators';
+import { catchError, takeUntil, debounce, filter, finalize, startWith, take, switchMap, tap } from 'rxjs/operators';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconButton, MatAnchor, MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -26,9 +26,10 @@ import { FileUploadComponent } from '@shared/forms/file-upload.component';
 import { DialogsPromptComponent } from '@shared/dialogs/dialogs-prompt.component';
 import { FormErrorMessagesComponent } from '@shared/forms/form-error-messages.component';
 import { PlanetMarkdownTextboxComponent } from '@shared/markdown/planet-markdown-textbox.component';
-import { SubmitDirective } from '@shared/dialogs/submit.directive';
+import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { TruncateTextPipe } from '@shared/text/truncate-text.pipe';
 import { FullNamePipe } from '@shared/text/full-name.pipe';
+import { UploadService } from '@shared/uploads/upload.service';
 
 import { UsersAchievementsService } from './users-achievements.service';
 import { CustomValidators } from '../../validators/custom-validators';
@@ -108,7 +109,6 @@ type LinkFormGroup = FormGroup<LinkFormControls>;
     MatButton,
     MatCheckbox,
     MatTooltip,
-    SubmitDirective,
     FileUploadComponent,
     TruncateTextPipe,
     FullNamePipe
@@ -158,7 +158,9 @@ export class UsersAchievementsUpdateComponent implements OnInit, OnDestroy, CanC
     private dialogsFormService: DialogsFormService,
     private stateService: StateService,
     private validatorService: ValidatorService,
-    private dialog: MatDialog
+    private dialog: MatDialog,
+    private dialogsLoadingService: DialogsLoadingService,
+    private uploadService: UploadService
   ) {
     this.createForm();
     this.createProfileForm();
@@ -461,6 +463,10 @@ export class UsersAchievementsUpdateComponent implements OnInit, OnDestroy, CanC
   }
 
   onSubmit() {
+    if (this.uploadService.isPending(this.docInfo._id)) {
+      this.planetMessageService.showAlert($localize`Your achievements are still uploading. Save your changes once they finish`);
+      return;
+    }
     this.submitAttempted = true;
     if (this.resumeUploadError) {
       this.planetMessageService.showAlert($localize`Please upload your CV/Resume as a PDF file`);
@@ -537,19 +543,42 @@ export class UsersAchievementsUpdateComponent implements OnInit, OnDestroy, CanC
       }
     }
 
-    const saveAchievements = this.resumeFile ?
-      this.couchService.putDocumentWithFiles(this.dbName, achievementsDoc, { [this.resumeAttachmentKey]: this.resumeFile }) :
-      this.couchService.post(this.dbName, achievementsDoc);
-    saveAchievements.pipe(
-      switchMap(() => this.userService.updateUser(userInfo))
+    const savedMessage = $localize`Achievements successfully updated`;
+    this.dialogsLoadingService.start();
+    if (this.resumeFile) {
+      const resumeFile = this.resumeFile;
+      const label = $localize`Achievements: ${resumeFile.name}`;
+      this.userService.updateUser(userInfo).pipe(finalize(() => this.dialogsLoadingService.stop())).subscribe(() => {
+        this.uploadService.start({
+          docId: achievementsDoc._id,
+          label,
+          link: this.router.createUrlTree([ '..' ], { relativeTo: this.route }).toString(),
+          bytes: resumeFile.size,
+          save: (onProgress) => this.couchService.putDocumentWithFiles(
+            this.dbName, achievementsDoc, { [this.resumeAttachmentKey]: resumeFile }, onProgress
+          ).pipe(tap(() => this.planetMessageService.showMessage(savedMessage)))
+        });
+        this.goBack();
+        this.planetMessageService.showMessage($localize`Uploading: ${label}`);
+      }, () => this.saveFailed());
+      return;
+    }
+    this.couchService.post(this.dbName, achievementsDoc).pipe(
+      switchMap((res: any) => {
+        docInfo._rev = res.rev;
+        return this.userService.updateUser(userInfo);
+      }),
+      finalize(() => this.dialogsLoadingService.stop())
     ).subscribe(() => {
-      this.resumeFile = null;
       this.resumeMarkedForDeletion = false;
-      this.planetMessageService.showMessage($localize`Achievements successfully updated`);
+      this.planetMessageService.showMessage(savedMessage);
       this.goBack();
-    }, (err) => {
-      this.planetMessageService.showAlert($localize`There was an error updating your achievements`);
-    });
+    }, () => this.saveFailed());
+  }
+
+  private saveFailed() {
+    this.hasUnsavedChanges = true;
+    this.planetMessageService.showAlert($localize`There was an error updating your achievements`);
   }
 
   goBack() {

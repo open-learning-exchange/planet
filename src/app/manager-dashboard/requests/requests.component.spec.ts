@@ -101,4 +101,20 @@ describe('RequestsComponent', () => {
     expect(fixture.nativeElement.querySelector('mat-expansion-panel')).toBe(kenya);
     expect(kenya.classList).toContain('mat-expanded');
   });
+
+  it('offers View for a network whose planet still exists, even when a search does not match that planet', () => {
+    const planet = (name: string) => ({ doc: { _id: name, name, code: name, registrationRequest: 'accepted' } });
+    component.data = [ planet('nairobi'), planet('kibera') ];
+    component.hubs = [
+      { _id: 'kenya', name: 'Kenya', planetId: 'nairobi', spokes: [ 'kibera' ] },
+      { _id: 'highlands', name: 'Highlands', planetId: 'deleted', spokes: [ 'kibera' ] }
+    ];
+    component.shownStatusChange('accepted');
+    component.requestListFilter('kibera');
+    fixture.detectChanges();
+
+    const links = Array.from(fixture.nativeElement.querySelectorAll('mat-expansion-panel-header'), (header: HTMLElement) =>
+      header.textContent.includes('View'));
+    expect(links).toEqual([ true, false ]);
+  });
 });

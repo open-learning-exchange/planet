@@ -31,8 +31,8 @@ describe('ResourcesService', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: CouchService, useValue: couchService },
-        { provide: RatingService, useValue: { ratingsUpdated$: EMPTY } },
-        { provide: StateService, useValue: { couchStateListener: () => EMPTY } },
+        { provide: RatingService, useValue: { ratingsUpdated$: EMPTY, newRatings: vi.fn() } },
+        { provide: StateService, useValue: { couchStateListener: () => EMPTY, requestData: vi.fn() } },
         { provide: TagsService, useValue: tagsService },
         { provide: UserService, useValue: {} },
         { provide: UsersService, useValue: {} },
@@ -45,9 +45,13 @@ describe('ResourcesService', () => {
   it('saves an edit that replaces the file as one write carrying the doc and the new file', () => {
     const edit = { _id: 'res-1', _rev: '1-a', filename: 'canción__1.pdf', _attachments: {} };
 
-    setup(vi.fn().mockReturnValue(of({ ok: true, id: 'res-1', rev: '2-b' }))).updateResource(edit, { 'canción__1.pdf': file }).subscribe();
+    const onProgress = vi.fn();
 
-    expect(couchService.putDocumentWithFiles).toHaveBeenCalledWith('resources', expect.objectContaining(edit), { 'canción__1.pdf': file });
+    setup(vi.fn().mockReturnValue(of({ ok: true, id: 'res-1', rev: '2-b' })))
+      .updateResource(edit, { 'canción__1.pdf': file }, undefined, onProgress).subscribe();
+
+    expect(couchService.putDocumentWithFiles)
+      .toHaveBeenCalledWith('resources', expect.objectContaining(edit), { 'canción__1.pdf': file }, onProgress);
     expect(couchService.updateDocument).not.toHaveBeenCalled();
   });
 
@@ -83,9 +87,12 @@ describe('ResourcesService', () => {
     couchService.get.mockReturnValue(of({ _id: 'res-1', _rev: '1-a' }));
     couchService.findAll.mockReturnValue(of([ link ]));
 
-    service.updateResource(create, { 'canción__1.pdf': file }, { newTags: [ 'math' ], existingTags: undefined }).subscribe();
+    const onProgress = vi.fn();
 
-    expect(put).toHaveBeenLastCalledWith('resources', expect.objectContaining({ ...create, _rev: '1-a' }), { 'canción__1.pdf': file });
+    service.updateResource(create, { 'canción__1.pdf': file }, { newTags: [ 'math' ], existingTags: undefined }, onProgress).subscribe();
+
+    expect(put)
+      .toHaveBeenLastCalledWith('resources', expect.objectContaining({ ...create, _rev: '1-a' }), { 'canción__1.pdf': file }, onProgress);
     expect(tagsService.tagBulkDocs).toHaveBeenCalledWith('res-1', 'resources', [ 'math' ], [ { tagId: 'math', tagLink: link } ]);
   });
 

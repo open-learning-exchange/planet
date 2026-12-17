@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { Subject, forkJoin, of, throwError } from 'rxjs';
-import { catchError, map, switchMap } from 'rxjs/operators';
+import { catchError, map, switchMap, tap } from 'rxjs/operators';
 
 import { RatingService } from '@shared/ratings/rating.service';
 import { UserService } from '@shared/auth/user.service';
@@ -117,29 +117,30 @@ export class ResourcesService {
     }));
   }
 
-  updateResource(resourceInfo, files, { newTags, existingTags } = { newTags: [], existingTags: [] }) {
+  updateResource(resourceInfo, files, { newTags, existingTags } = { newTags: [], existingTags: [] }, onProgress?) {
     const resource = { createdDate: this.couchService.datePlaceholder, ...resourceInfo };
-    return this.writeResource(resource, files).pipe(
+    return this.writeResource(resource, files, onProgress).pipe(
       map((resourceRes) => ({ resourceRes, savedTags: existingTags })),
       // A 409 on a create means an earlier attempt from this form landed
       catchError((error) => error.status === 409 && !resource._rev ?
-        this.replaceLandedCreate(resource, files, error) :
+        this.replaceLandedCreate(resource, files, error, onProgress) :
         throwError(() => error)
       ),
       switchMap(({ resourceRes, savedTags }) => forkJoin([
         of(resourceRes),
         this.couchService.bulkDocs('tags', this.tagsService.tagBulkDocs(resourceRes.id, this.dbName, newTags, savedTags))
-      ]))
+      ])),
+      tap(() => this.requestResourcesUpdate(false))
     );
   }
 
-  private writeResource(resource, files) {
+  private writeResource(resource, files, onProgress?) {
     return Object.keys(files).length ?
-      this.couchService.putDocumentWithFiles(this.dbName, resource, files) :
+      this.couchService.putDocumentWithFiles(this.dbName, resource, files, onProgress) :
       this.couchService.updateDocument(this.dbName, resource);
   }
 
-  private replaceLandedCreate(resource, files, conflict) {
+  private replaceLandedCreate(resource, files, conflict, onProgress?) {
     return forkJoin([
       this.couchService.get(`${this.dbName}/${resource._id}`),
       this.couchService.findAll('tags', findDocuments({ docType: 'link', db: this.dbName, linkId: resource._id }))
@@ -149,7 +150,7 @@ export class ResourcesService {
         if (!_rev.startsWith('1-')) {
           return throwError(() => conflict);
         }
-        return this.writeResource({ ...resource, _rev }, files).pipe(
+        return this.writeResource({ ...resource, _rev }, files, onProgress).pipe(
           map((resourceRes) => ({ resourceRes, savedTags: links.map((tagLink) => ({ tagId: tagLink.tagId, tagLink })) }))
         );
       })

@@ -174,6 +174,19 @@ describe('NewsListItemComponent read-only template', () => {
     expect(fixture.nativeElement.querySelector('planet-avatar')).toBeNull();
     expect(fixture.nativeElement.querySelector('.profile-outline').getAttribute('src')).toBe('assets/image.png');
   });
+
+  it('expands the voice when a preview image is clicked', async () => {
+    const fixture = await renderReadOnly(DeviceType.DESKTOP);
+    const item = fixture.componentInstance.item;
+    fixture.componentRef.setInput('item', { ...item, doc: { ...item.doc, message: 'Voice\n\n![photo](resources/1/photo.png)' } });
+    fixture.detectChanges();
+
+    fixture.nativeElement.querySelector('.minified-image').click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.showLess).toBe(false);
+    expect(fixture.nativeElement.querySelector('.minified-image')).toBeNull();
+  });
 });
 
 describe('NewsListItemComponent label choices', () => {

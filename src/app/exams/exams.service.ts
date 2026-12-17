@@ -21,6 +21,7 @@ export interface QuestionValue {
   choices: QuestionChoice[];
   hasOtherOption: boolean;
   scaleMax: number;
+  scaleLabels: string[];
 }
 
 export type QuestionChoiceFormGroup = FormGroup<{
@@ -36,7 +37,10 @@ export type QuestionFormGroup = FormGroup<{
   choices: FormArray<QuestionChoiceFormGroup>;
   hasOtherOption: FormControl<boolean>;
   scaleMax: FormControl<number>;
+  scaleLabels: FormArray<FormControl<string>>;
 }>;
+
+export const ratingScaleMax = 9;
 
 export const markdownText = (value: string | ValueWithImages) => typeof value === 'string' ? value : value.text;
 
@@ -64,7 +68,8 @@ export class ExamsService {
         choices.length === 0 ? [] : choices.map(choice => this.newQuestionChoice(choice.id ?? '', choice))
       ),
       hasOtherOption: this.fb.control(false),
-      scaleMax: this.fb.control(9)
+      scaleMax: this.fb.control(ratingScaleMax),
+      scaleLabels: this.fb.array(Array.from({ length: ratingScaleMax }, () => this.fb.control('')))
     }, { validators: this.choiceRequiredValidator.bind(this) });
 
     return this.setInitalFormValue(formGroup, initialValue);

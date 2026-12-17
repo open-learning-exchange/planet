@@ -193,6 +193,7 @@ describe('CoursesAddComponent', () => {
   it('writes no draft when nothing changed during the builder round trip', () => {
     const step = { stepTitle: 'Step', description: '', resources: [], exam: { _id: 'exam-1' } };
     const existingCover = { name: 'cover.webp', contentType: 'image/webp', url: 'cover-url' };
+    component.courseId = 'course-1';
     const { saveDraft, updateCourse } = returnFromBuilder(
       { _id: 'course-1', _rev: '1-a', courseTitle: 'Course', description: 'Description', steps: [ step ] },
       {
@@ -217,6 +218,7 @@ describe('CoursesAddComponent', () => {
     }));
     vi.spyOn(TestBed.inject(StateService), 'getCouchState').mockReturnValue(of([]));
     const saveDraft = vi.spyOn(TestBed.inject(CoursesService), 'saveDraft').mockImplementation(() => undefined);
+    component.courseId = 'course-1';
     component.ngOnInit();
     const stepEditor = new CoursesStepComponent({} as any, new FormBuilder().nonNullable, {} as any, {} as any, {} as any);
     stepEditor.steps = component.steps;
@@ -226,6 +228,16 @@ describe('CoursesAddComponent', () => {
     vi.advanceTimersByTime(1000);
 
     expect(saveDraft).not.toHaveBeenCalled();
+  });
+
+  it('opens a new course without requesting a saved course', () => {
+    vi.spyOn(TestBed.inject(CoursesService), 'getDraft').mockReturnValue(undefined);
+    const get = vi.spyOn(TestBed.inject(CouchService), 'get');
+    vi.spyOn(TestBed.inject(StateService), 'getCouchState').mockReturnValue(of([]));
+    component.ngOnInit();
+
+    expect(get).not.toHaveBeenCalled();
+    expect(component.pageType).toBe('Add');
   });
 
   it('clears an invalid cover when Save finishes before selection validation', async () => {

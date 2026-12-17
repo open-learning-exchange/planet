@@ -1,0 +1,60 @@
+@if (uploads().length) {
+  <button mat-icon-button class="upload-indicator" [class]="state()" [matMenuTriggerFor]="uploadMenu" i18n-title title="Uploads">
+    @if (current(); as upload) {
+      <mat-progress-spinner mode="determinate" diameter="36" [value]="percent(upload)"></mat-progress-spinner>
+    }
+    <mat-icon [matBadge]="pending()" [matBadgeHidden]="pending() === 0" matBadgeColor="accent" matBadgeSize="small">
+      {{ state() === 'failed' ? 'error' : state() === 'saved' ? 'cloud_done' : 'upload' }}
+    </mat-icon>
+  </button>
+  <mat-menu #uploadMenu="matMenu" [overlapTrigger]="false" class="upload-menu">
+    <div class="upload-menu-header">
+      @if (busy()) {
+        <span i18n>Keep this tab open until uploads finish</span>
+      } @else {
+        <span i18n>Uploads</span>
+        <button mat-menu-item class="upload-action" (click)="clear()" i18n>Clear</button>
+      }
+    </div>
+    @for (upload of uploads(); track upload.id) {
+      <div class="upload-row" [class.stalled]="upload.stalled">
+        <div class="upload-text">
+          <span class="upload-label">{{ upload.label }}</span>
+          @switch (upload.status) {
+            @case ('waiting') {
+              <span class="small" i18n>Waiting · {{ formatBytes(upload.bytes) }}</span>
+            }
+            @case ('uploading') {
+              <mat-progress-bar mode="determinate" [value]="percent(upload)"></mat-progress-bar>
+              @if (upload.stalled) {
+                <span class="small" i18n>No progress for {{ stallSeconds }} s, check your connection</span>
+              } @else {
+                <span class="small" i18n>{{ formatBytes(upload.loaded) }} of {{ formatBytes(upload.bytes) }} · {{ percent(upload) }}%</span>
+              }
+            }
+            @case ('saving') {
+              <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+              <span class="small" i18n>Saving...</span>
+            }
+            @case ('failed') {
+              <span class="small warn-text-color" i18n>Upload failed</span>
+            }
+            @case ('saved') {
+              <span class="small" i18n>Saved</span>
+            }
+          }
+        </div>
+        @if (upload.status === 'failed') {
+          <button mat-menu-item class="upload-action" (click)="retry($event, upload.id)" i18n>Retry</button>
+        }
+        @if (upload.status === 'saved') {
+          <a mat-menu-item class="upload-action" [routerLink]="upload.link" i18n>Open</a>
+        } @else if (upload.status !== 'saving') {
+          <button mat-menu-item class="upload-action" (click)="remove($event, upload.id)" i18n-aria-label aria-label="Cancel upload" i18n-title title="Cancel upload">
+            <mat-icon>close</mat-icon>
+          </button>
+        }
+      </div>
+    }
+  </mat-menu>
+}

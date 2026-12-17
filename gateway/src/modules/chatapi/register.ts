@@ -3,6 +3,7 @@ import WebSocket from 'ws';
 
 import { requireManager, SessionInfo } from '../../middleware/auth';
 import { HttpError, toHttpError } from '../../middleware/errors';
+import { StreamFrame } from './models/chat.model';
 import { DbDoc, ShareAudience } from './models/db-doc.model';
 import { listProviders } from './providers/clients';
 import { chat, chatNoSave } from './services/chat.service';
@@ -46,6 +47,7 @@ export function registerChatApiRoutes(app: Router) {
       return res.status(201).json({
         'status': 'Success',
         'chat': response.completionText,
+        'citations': response.citations,
         'couchDBResponse': response.couchSaveResponse
       });
     } catch (error) {
@@ -128,18 +130,19 @@ export function registerChatApiWebSocket(wss: WebSocket.Server) {
           return;
         }
 
-        const sendPartial = (response: string) => ws.send(JSON.stringify({ 'type': 'partial', response }));
+        const sendFrame = (frame: StreamFrame) => ws.send(JSON.stringify(frame));
         if (payload.save === false) {
-          const completionText = await chatNoSave(payload.content, payload.aiProvider, payload.context, sendPartial);
+          const completionText = await chatNoSave(payload.content, payload.aiProvider, payload.context, sendFrame);
           ws.send(JSON.stringify({ 'type': 'final', completionText }));
           return;
         }
 
-        const chatResponse = await chat(payload, session, true, sendPartial);
+        const chatResponse = await chat(payload, session, true, sendFrame);
 
         ws.send(JSON.stringify({
           'type': 'final',
           'completionText': chatResponse.completionText,
+          'citations': chatResponse.citations,
           'couchDBResponse': chatResponse.couchSaveResponse
         }));
       } catch (error) {

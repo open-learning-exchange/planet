@@ -7,13 +7,14 @@ import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { ActivatedRoute } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { CouchService } from '@shared/database/couchdb.service';
 import { UserService } from '@shared/auth/user.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { DialogsFormService } from '@shared/dialogs/dialogs-form.service';
+import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { StateService } from '@shared/state.service';
 import { PlanetMarkdownTextboxComponent } from '@shared/markdown/planet-markdown-textbox.component';
 import { PlanetStepListComponent } from '@shared/forms/planet-step-list.component';
@@ -29,6 +30,7 @@ describe('UsersAchievementsUpdateComponent', () => {
   let dialogRefMock: any;
   let couchServiceMock: any;
   let userServiceMock: any;
+  let dialogsLoadingServiceMock: any;
 
   beforeEach(async () => {
     dialogRefMock = { close: vi.fn() };
@@ -38,6 +40,7 @@ describe('UsersAchievementsUpdateComponent', () => {
       post: vi.fn().mockReturnValue(of({})),
       putDocumentWithFiles: vi.fn().mockReturnValue(of({}))
     };
+    dialogsLoadingServiceMock = { start: vi.fn(), stop: vi.fn() };
     userServiceMock = {
       minBirthDate: new Date(1900, 0, 1),
       get: vi.fn().mockReturnValue({ _id: 'user1', name: 'testuser' }),
@@ -84,6 +87,7 @@ describe('UsersAchievementsUpdateComponent', () => {
         },
         { provide: PlanetMessageService, useValue: { showMessage: vi.fn(), showAlert: vi.fn() } },
         { provide: DialogsFormService, useValue: { openDialogsForm: vi.fn() } },
+        { provide: DialogsLoadingService, useValue: dialogsLoadingServiceMock },
         { provide: StateService, useValue: { configuration: {} } },
         { provide: ValidatorService, useValue: { notDateInFuture$: vi.fn().mockReturnValue(of(null)) } }
       ]
@@ -171,31 +175,47 @@ describe('UsersAchievementsUpdateComponent', () => {
 
   const resume = new File([ '%PDF' ], 'my cv.pdf', { type: 'application/pdf' });
 
-  it('saves a new resume with its achievements doc in one write, then updates the user', () => {
-    const save = new Subject<any>();
-    couchServiceMock.putDocumentWithFiles.mockReturnValue(save);
+  it('saves the names first, then uploads the resume with its achievements doc in one write', () => {
     component.resumeFile = resume;
     vi.spyOn(component, 'goBack').mockImplementation(() => undefined);
 
     component.updateAchievements(component.docInfo, component.editForm.value, {});
 
+    expect(userServiceMock.updateUser).toHaveBeenCalledTimes(1);
     expect(couchServiceMock.putDocumentWithFiles).toHaveBeenCalledWith(
-      'achievements', expect.objectContaining({ _id: 'user1@undefined', resumeFileName: 'my cv.pdf' }), { 'resume.pdf': resume }
+      'achievements', expect.objectContaining({ _id: 'user1@undefined', resumeFileName: 'my cv.pdf' }), { 'resume.pdf': resume },
+      expect.any(Function)
     );
     expect(couchServiceMock.post).not.toHaveBeenCalled();
-    expect(userServiceMock.updateUser).not.toHaveBeenCalled();
-
-    save.next({});
-
-    expect(userServiceMock.updateUser).toHaveBeenCalledTimes(1);
   });
 
-  it('leaves the profile unsaved when the achievements write fails', () => {
-    couchServiceMock.putDocumentWithFiles.mockReturnValue(throwError(() => ({ status: 500 })));
+  it('uploads nothing and releases the page when the names fail to save', () => {
+    userServiceMock.updateUser.mockReturnValue(throwError(() => ({ status: 500 })));
     component.resumeFile = resume;
 
     component.updateAchievements(component.docInfo, component.editForm.value, {});
 
+    expect(couchServiceMock.putDocumentWithFiles).not.toHaveBeenCalled();
+    expect(dialogsLoadingServiceMock.stop).toHaveBeenCalled();
+    expect(component.hasUnsavedChanges).toBe(true);
+  });
+
+  it('leaves the profile unsaved and releases the page when the achievements write fails', () => {
+    couchServiceMock.post.mockReturnValue(throwError(() => ({ status: 500 })));
+
+    component.updateAchievements(component.docInfo, component.editForm.value, {});
+
     expect(userServiceMock.updateUser).not.toHaveBeenCalled();
+    expect(dialogsLoadingServiceMock.stop).toHaveBeenCalled();
+    expect(component.hasUnsavedChanges).toBe(true);
+  });
+
+  it('retries with the new revision when the user write fails after the achievements write', () => {
+    couchServiceMock.post.mockReturnValue(of({ ok: true, rev: '2-def' }));
+    userServiceMock.updateUser.mockReturnValue(throwError(() => ({ status: 500 })));
+
+    component.updateAchievements(component.docInfo, component.editForm.value, {});
+
+    expect(component.docInfo._rev).toBe('2-def');
   });
 });

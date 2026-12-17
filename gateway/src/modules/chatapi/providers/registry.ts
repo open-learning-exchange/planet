@@ -2,6 +2,7 @@ interface ProviderDefinition {
   label: string;
   api: 'responses' | 'chat-completions' | 'messages';
   baseURL?: string;
+  silentThinking?: boolean;
   capabilities: { structuredOutput: boolean };
 }
 
@@ -17,7 +18,7 @@ const providerRegistry = {
   },
   'gemini': {
     'label': 'Gemini', 'api': 'chat-completions', 'baseURL': 'https://generativelanguage.googleapis.com/v1beta/openai/',
-    'capabilities': { 'structuredOutput': false }
+    'silentThinking': true, 'capabilities': { 'structuredOutput': false }
   },
   'anthropic': { 'label': 'Claude', 'api': 'messages', 'capabilities': { 'structuredOutput': false } }
 } as const;

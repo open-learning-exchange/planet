@@ -28,6 +28,9 @@ import { PlanetBetaDirective } from '@shared/auth/planet-beta.directive';
 import { AuthorizedRolesDirective } from '@shared/auth/authorized-roles.directive';
 import { ChangePasswordDirective } from '@shared/auth/change-password.directive';
 import { ANDROID_APPS } from '@shared/android/android-apps';
+import { UploadIndicatorComponent } from '@shared/uploads/upload-indicator.component';
+import { UploadService } from '@shared/uploads/upload.service';
+import { PlanetMessageService } from '@shared/ui/planet-message.service';
 
 import { NotificationsService, notificationUserFilter } from '../notifications/notifications.service';
 import { LoginDialogComponent, loginDialogConfig, loginDialogId } from '../login/login-dialog.component';
@@ -54,7 +57,7 @@ import { PulsateIconDirective } from './pulsate-icon.directive';
     RouterLinkActive, PlanetBetaDirective, AuthorizedRolesDirective, FeedbackDirective, SyncDirective,
     PlanetLanguageComponent, MatMenuTrigger, MatBadge, MatMenu, MatMenuItem, ChangePasswordDirective,
     NgClass, MatDivider, MatSidenavContainer, MatSidenav, NgTemplateOutlet, MatSidenavContent,
-    RouterOutlet, PulsateIconDirective, DatePipe, AvatarComponent
+    RouterOutlet, PulsateIconDirective, DatePipe, AvatarComponent, UploadIndicatorComponent
   ]
 })
 export class HomeComponent implements OnInit, DoCheck, AfterViewChecked, OnDestroy {
@@ -108,7 +111,9 @@ export class HomeComponent implements OnInit, DoCheck, AfterViewChecked, OnDestr
     private deviceInfoService: DeviceInfoService,
     private notificationsService: NotificationsService,
     private challengesService: ChallengesService,
-    private injector: Injector
+    private injector: Injector,
+    private uploadService: UploadService,
+    private planetMessageService: PlanetMessageService
   ) {
     this.userService.userChange$.pipe(takeUntil(this.onDestroy$))
       .subscribe(() => {
@@ -209,10 +214,18 @@ export class HomeComponent implements OnInit, DoCheck, AfterViewChecked, OnDestr
   }
 
   subscribeToLogoutClick() {
-    this.userService.userLogout$.pipe(takeUntil(this.onDestroy$)).subscribe(() => this.logoutClick());
+    this.userService.userLogout$.pipe(takeUntil(this.onDestroy$)).subscribe(() => this.logout());
   }
 
   logoutClick() {
+    if (this.uploadService.busy()) {
+      this.planetMessageService.showAlert($localize`Wait for your uploads to finish before logging out`);
+      return;
+    }
+    this.logout();
+  }
+
+  logout() {
     const configuration = this.stateService.configuration;
     const errorCatch = error => {
       console.log(error);
@@ -231,6 +244,7 @@ export class HomeComponent implements OnInit, DoCheck, AfterViewChecked, OnDestr
           .subscribe({ error: error => console.error('Unable to end parent session', error) });
       }
       this.userService.unset();
+      this.uploadService.clear();
       this.router.navigate([ this.stateService.configuration.planetType === 'center' ? '/login' : '/' ], {});
     });
   }

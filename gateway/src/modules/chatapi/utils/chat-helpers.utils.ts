@@ -1,9 +1,13 @@
+import Anthropic from '@anthropic-ai/sdk';
+
 import { HttpError } from '../../../middleware/errors';
-import { ChatMessage } from '../models/chat.model';
+import { ChatMessage, ProviderChatRequest, ProviderChatResult, ProviderDocument, StreamFrame } from '../models/chat.model';
 import { runProviderChat } from '../providers';
 import { isModelGone, ProviderClient } from '../providers/clients';
 import { PROVIDER_REGISTRY } from '../providers/registry';
+import { claudePdf, MAX_DOCUMENT_PAGES, MAX_DOCUMENT_TOKENS } from './claude-documents.utils';
 import { fetchResourceAttachments, isPlainDocId, streamResourceAttachment } from './db.utils';
+import { cachedPromise } from './promise-cache.utils';
 import { extractPdfText } from './text-extraction.utils';
 
 // Characters, about 15k tokens: one long PDF must not overflow the model or bill the whole book every turn
@@ -11,8 +15,9 @@ const REFERENCE_MAX_LENGTH = 60000;
 const EXTRACTED_TEXT_CACHE_SIZE = 32;
 // Every cache miss writes the file to the Pi's SD card; PDFs this big are mostly scans with little or no text
 const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
-// Under nginx's proxy_read_timeout, which also restarts with each piece of text, so the gateway answers first
+// Under nginx's proxy_read_timeout, which also restarts with each frame, so the gateway answers first
 const PROVIDER_DEADLINE_MS = 120000;
+const LONGEST_TURN_MS = 10 * 60 * 1000;
 
 const extractedTexts = new Map<string, Promise<string>>();
 
@@ -22,31 +27,33 @@ export const truncateText = (text: string, maxLength: number): string => {
   return characters.length > maxLength ? `${characters.slice(0, maxLength - 1).join('')}…` : text;
 };
 
-function attachmentText(resourceId: string, attachmentName: string, digest: string): Promise<string> {
-  const key = JSON.stringify([ resourceId, attachmentName, digest ]);
-  const cached = extractedTexts.get(key);
-  if (cached) {
-    extractedTexts.delete(key);
-    extractedTexts.set(key, cached);
-    return cached;
-  }
-
-  // Copies the slice, so the cache doesn't pin the whole extracted text
-  const text = extractPdfText((signal) => streamResourceAttachment(resourceId, attachmentName, signal))
-    .then((extracted) => Buffer.from(extracted.slice(0, REFERENCE_MAX_LENGTH + 1)).toString());
-  text.catch(() => {
-    if (extractedTexts.get(key) === text) {
-      extractedTexts.delete(key);
-    }
-  });
-  extractedTexts.set(key, text);
-  if (extractedTexts.size > EXTRACTED_TEXT_CACHE_SIZE) {
-    extractedTexts.delete(extractedTexts.keys().next().value as string);
-  }
-  return text;
+interface Reference {
+  parts: string[];
+  documents: ProviderDocument[];
 }
 
-async function addResourceTexts(parts: string[], resourceId: unknown): Promise<void> {
+function attachmentText(resourceId: string, attachmentName: string, digest: string): Promise<string> {
+  const key = JSON.stringify([ resourceId, attachmentName, digest ]);
+  // Copies the slice, so the cache doesn't pin the whole extracted text
+  return cachedPromise(extractedTexts, EXTRACTED_TEXT_CACHE_SIZE, key, () =>
+    extractPdfText((signal) => streamResourceAttachment(resourceId, attachmentName, signal))
+      .then((extracted) => Buffer.from(extracted.slice(0, REFERENCE_MAX_LENGTH + 1)).toString()));
+}
+
+async function claudeDocument(claude: Anthropic | undefined, resourceId: string, attachmentName: string, digest: string) {
+  if (!claude) {
+    return undefined;
+  }
+  try {
+    return await claudePdf(claude, resourceId, attachmentName, digest);
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.error(`Sending attachment ${attachmentName} of resource ${resourceId} as text: ${error}`);
+    return undefined;
+  }
+}
+
+async function addResourceMaterial(reference: Reference, resourceId: unknown, claude?: Anthropic): Promise<void> {
   if (!isPlainDocId(resourceId)) {
     return;
   }
@@ -60,10 +67,9 @@ async function addResourceTexts(parts: string[], resourceId: unknown): Promise<v
     return;
   }
 
+  let pagesLeft = MAX_DOCUMENT_PAGES;
+  let tokensLeft = MAX_DOCUMENT_TOKENS;
   for (const [ attachmentName, attachment ] of Object.entries(attachments)) {
-    if (parts.join('\n\n').length > REFERENCE_MAX_LENGTH) {
-      return;
-    }
     if (attachment.content_type !== 'application/pdf') {
       continue;
     }
@@ -73,9 +79,16 @@ async function addResourceTexts(parts: string[], resourceId: unknown): Promise<v
       continue;
     }
     try {
-      const text = await attachmentText(resourceId, attachmentName, attachment.digest);
-      if (text) {
-        parts.push(text);
+      const pdf = await claudeDocument(claude, resourceId, attachmentName, attachment.digest);
+      if (pdf?.fileId && pdf.pages <= pagesLeft && pdf.tokens <= tokensLeft) {
+        reference.documents.push({ 'fileId': pdf.fileId, 'title': attachmentName });
+        pagesLeft -= pdf.pages;
+        tokensLeft -= pdf.tokens;
+      } else if (reference.parts.join('\n\n').length <= REFERENCE_MAX_LENGTH) {
+        const text = await attachmentText(resourceId, attachmentName, attachment.digest);
+        if (text) {
+          reference.parts.push(text);
+        }
       }
     } catch (error) {
       // eslint-disable-next-line no-console
@@ -84,20 +97,24 @@ async function addResourceTexts(parts: string[], resourceId: unknown): Promise<v
   }
 }
 
-/** Course context plus the text of the resource's PDF attachments, capped, empty when there is none */
-async function referenceText(context: any): Promise<string> {
-  const parts: string[] = typeof context?.data === 'string' && context.data.trim() ? [ context.data ] : [];
-  await addResourceTexts(parts, context?.resource?.id);
+async function buildReference(context: any, claude?: Anthropic): Promise<{ text: string; documents: ProviderDocument[] }> {
+  const reference: Reference = {
+    'parts': typeof context?.data === 'string' && context.data.trim() ? [ context.data ] : [],
+    'documents': []
+  };
+  await addResourceMaterial(reference, context?.resource?.id, claude);
 
-  const text = parts.join('\n\n');
-  return text.length > REFERENCE_MAX_LENGTH
-    ? `${text.slice(0, REFERENCE_MAX_LENGTH)}\n[The rest of this material was cut to fit.]`
-    : text;
+  const text = reference.parts.join('\n\n');
+  return {
+    'text': text.length > REFERENCE_MAX_LENGTH
+      ? `${text.slice(0, REFERENCE_MAX_LENGTH)}\n[The rest of this material was cut to fit.]`
+      : text,
+    'documents': reference.documents
+  };
 }
 
 /** On the first message, so it stays in the providers' cached prefix and client text stays out of the instructions */
-async function withReference(messages: ChatMessage[], context: any): Promise<ChatMessage[]> {
-  const reference = await referenceText(context);
+function withReference(messages: ChatMessage[], reference: string): ChatMessage[] {
   if (!reference) {
     return messages;
   }
@@ -127,35 +144,47 @@ async function providerFailure(provider: ProviderClient, error: any): Promise<Ht
 }
 
 // Races the call, because the SDK sleeps through a Retry-After without watching the signal, and ends a stream quietly when it aborts
-async function withDeadline(
+async function withDeadline<T>(
   provider: ProviderClient,
-  call: (signal: AbortSignal, send: (text: string) => void) => Promise<string>,
-  callback?: (text: string) => void,
-  firstTextMs = PROVIDER_DEADLINE_MS
-): Promise<string> {
+  call: (signal: AbortSignal, stream?: Pick<ProviderChatRequest, 'onDelta' | 'onThinking'>) => Promise<T>,
+  sendFrame?: (frame: StreamFrame) => void
+): Promise<T> {
   const deadline = new AbortController();
-  let waitMs = firstTextMs;
-  let timer = setTimeout(() => deadline.abort(), waitMs);
+  let waitMs = sendFrame && PROVIDER_REGISTRY[provider.name].silentThinking ? LONGEST_TURN_MS : PROVIDER_DEADLINE_MS;
+  let timer = setTimeout(() => deadline.abort(`sent nothing for ${waitMs} ms`), waitMs);
+  const cap = setTimeout(() => deadline.abort(`ran past ${LONGEST_TURN_MS} ms`), LONGEST_TURN_MS);
   const expired = new Promise<never>((resolve, reject) => deadline.signal.addEventListener('abort', reject));
-  const send = (text: string) => {
-    if (text) {
-      clearTimeout(timer);
-      waitMs = PROVIDER_DEADLINE_MS;
-      timer = setTimeout(() => deadline.abort(), waitMs);
+  const alive = () => {
+    clearTimeout(timer);
+    waitMs = PROVIDER_DEADLINE_MS;
+    timer = setTimeout(() => deadline.abort(`sent nothing for ${waitMs} ms`), waitMs);
+  };
+  const stream = sendFrame && {
+    'onDelta': (response: string) => {
+      if (response) {
+        alive();
+      }
+      sendFrame({ 'type': 'partial', response });
+    },
+    'onThinking': (text: string) => {
+      alive();
+      if (text) {
+        sendFrame({ 'type': 'thinking', text });
+      }
     }
-    callback?.(text);
   };
   try {
-    return await Promise.race([ call(deadline.signal, send), expired ]);
+    return await Promise.race([ call(deadline.signal, stream), expired ]);
   } catch (error) {
     if (!deadline.signal.aborted) {
       console.error(`AI provider ${provider.name} failed: ${error}`); // eslint-disable-line no-console
       throw await providerFailure(provider, error);
     }
-    console.error(`AI provider ${provider.name} sent no text for ${waitMs} ms`); // eslint-disable-line no-console
+    console.error(`AI provider ${provider.name} ${deadline.signal.reason}`); // eslint-disable-line no-console
     throw new HttpError(504, 'The AI provider took too long to answer');
   } finally {
     clearTimeout(timer);
+    clearTimeout(cap);
   }
 }
 
@@ -164,17 +193,20 @@ export async function aiChat(
   provider: ProviderClient,
   instructions: string,
   context: any = '',
-  callback?: (response: string) => void,
-  firstTextMs?: number
-): Promise<string> {
-  return withDeadline(provider, async (signal, send) => {
-    const result = await runProviderChat(provider, {
+  sendFrame?: (frame: StreamFrame) => void,
+  oneShot = false
+): Promise<ProviderChatResult> {
+  return withDeadline(provider, async (signal, stream) => {
+    const claude = PROVIDER_REGISTRY[provider.name].api === 'messages' ? provider.client as Anthropic : undefined;
+    const reference = await buildReference(context, claude);
+    return runProviderChat(provider, {
       'model': provider.model,
-      'messages': await withReference(messages, context),
+      'messages': withReference(messages, reference.text),
+      'documents': reference.documents,
       'instructions': instructions || undefined,
-      'onDelta': callback && send,
+      ...stream,
+      oneShot,
       signal
     });
-    return result.text;
-  }, callback, firstTextMs);
+  }, sendFrame);
 }

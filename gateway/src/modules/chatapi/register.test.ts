@@ -8,6 +8,7 @@ vi.mock('./services/chat.service', () => mocks);
 vi.mock('./services/history.service', () => ({}));
 vi.mock('./providers/clients', () => ({}));
 
+import { StreamFrame } from './models/chat.model';
 import { registerChatApiWebSocket } from './register';
 
 const amara = { 'name': 'amara', 'roles': [ 'manager' ] };
@@ -33,9 +34,12 @@ describe('chat socket', () => {
   });
 
   it('streams a turn sent with save: false without saving it, pinging the socket while the model thinks', async () => {
-    mocks.chatNoSave.mockImplementation(async (content: string, aiProvider: unknown, context: unknown, send: (text: string) => void) => {
+    mocks.chatNoSave.mockImplementation(async (
+      content: string, aiProvider: unknown, context: unknown, send: (frame: StreamFrame) => void
+    ) => {
       await new Promise((resolve) => setTimeout(resolve, 70000));
-      send('Analy');
+      send({ 'type': 'thinking', 'text': 'Reading' });
+      send({ 'type': 'partial', 'response': 'Analy' });
       return 'Analysis';
     });
     const ws = openSocket();
@@ -45,14 +49,19 @@ describe('chat socket', () => {
 
     expect(mocks.chat).not.toHaveBeenCalled();
     expect(mocks.chatNoSave).toHaveBeenCalledWith('Analyse this survey', undefined, undefined, expect.any(Function));
-    expect(sent(ws)).toEqual([ { 'type': 'partial', 'response': 'Analy' }, { 'type': 'final', 'completionText': 'Analysis' } ]);
+    expect(sent(ws)).toEqual([
+      { 'type': 'thinking', 'text': 'Reading' },
+      { 'type': 'partial', 'response': 'Analy' },
+      { 'type': 'final', 'completionText': 'Analysis' }
+    ]);
     expect(ws.ping).toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(60000);
     expect(ws.ping).toHaveBeenCalledTimes(2);
   });
 
-  it('saves a turn sent without the flag, as before', async () => {
-    mocks.chat.mockResolvedValue({ 'completionText': 'Hello', 'couchSaveResponse': { 'id': 'chat-1', 'rev': '1-a' } });
+  it('saves a turn sent without the flag, as before, and sends its citations with the final frame', async () => {
+    const citations = [ { 'title': 'guide.pdf', 'startPage': 2, 'endPage': 2, 'quote': 'Hello' } ];
+    mocks.chat.mockResolvedValue({ 'completionText': 'Hello', citations, 'couchSaveResponse': { 'id': 'chat-1', 'rev': '1-a' } });
     const ws = openSocket();
 
     ws.emit('message', Buffer.from(JSON.stringify({ 'content': 'Hi' })));
@@ -60,6 +69,8 @@ describe('chat socket', () => {
 
     expect(mocks.chatNoSave).not.toHaveBeenCalled();
     expect(mocks.chat).toHaveBeenCalledWith({ 'content': 'Hi' }, amara, true, expect.any(Function));
-    expect(sent(ws)).toEqual([ { 'type': 'final', 'completionText': 'Hello', 'couchDBResponse': { 'id': 'chat-1', 'rev': '1-a' } } ]);
+    expect(sent(ws)).toEqual([
+      { 'type': 'final', 'completionText': 'Hello', citations, 'couchDBResponse': { 'id': 'chat-1', 'rev': '1-a' } }
+    ]);
   });
 });

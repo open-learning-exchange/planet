@@ -27,7 +27,6 @@ export interface DbDoc {
   context?: any;
   shares?: ChatShare[];
   forkedFrom?: ForkSource;
-  assistant?: boolean;
 }
 
 export interface Attachment {
