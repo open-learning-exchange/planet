@@ -36,6 +36,7 @@ export class MyPlanetTableComponent implements OnInit, OnChanges, AfterViewInit 
     this.myPlanets.sortingDataAccessor = (item: any, property) => {
       switch (property) {
         case 'versionName': return (item.versionName || item.version || '');
+        case 'last_synced': return item.time || item.last_synced;
         case 'name': return (item.customDeviceName || item.deviceName || '').toLowerCase();
         default: return typeof item[property] === undefined ? '' :
           typeof item[property] === 'string' ? item[property].toLowerCase() : item[property];

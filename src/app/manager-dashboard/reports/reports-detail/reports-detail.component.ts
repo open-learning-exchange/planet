@@ -472,7 +472,6 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
     }
     this.activityService.getChatHistory().pipe(finalize(() => this.chatLoading = false)).subscribe((data) => {
       this.chatActivities.data = data;
-      this.chatActivities.filter(this.filter);
       this.setChatUsage();
     });
   }
@@ -488,7 +487,6 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
         ...item,
         user: item.user?.name || '',
       }));
-      this.voicesActivities.filter(this.filter);
       this.setVoicesUsage();
     });
   }
@@ -517,7 +515,9 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
       return;
     }
     this.getTeamMembers(filterValue).subscribe((members: any) => {
-      filterMembers(members);
+      if (this.selectedTeam === filterValue) {
+        filterMembers(members);
+      }
     });
   }
 
@@ -987,9 +987,6 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
       return;
     }
     this.resetDateFilter({ startDate, endDate });
-    this.filter.startDate = startDate;
-    this.filter.endDate = endDate;
-    this.filterData();
   }
 
   clearFilters() {

@@ -1,6 +1,6 @@
 import { Component, OnInit, isDevMode, OnDestroy } from '@angular/core';
-import { map, switchMap, takeUntil, finalize } from 'rxjs/operators';
-import { forkJoin, Subject } from 'rxjs';
+import { map, switchMap, takeUntil, finalize, toArray } from 'rxjs/operators';
+import { concat, forkJoin, Observable, of, Subject } from 'rxjs';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Router, RouterLink } from '@angular/router';
 import { MatToolbar } from '@angular/material/toolbar';
@@ -209,7 +209,6 @@ export class ManagerDashboardComponent implements OnInit, OnDestroy {
         displayName: this.planetConfiguration.name
       }
     });
-    // Reset the message when the dialog closes
     this.deleteCommunityDialog.afterClosed().subscribe();
   }
 
@@ -248,41 +247,54 @@ export class ManagerDashboardComponent implements OnInit, OnDestroy {
     ).pipe(takeUntil(this.onDestroy$)).subscribe(ref => this.dialogRef = ref);
   }
 
-  sendOnAcceptOkClick(db: string, previousList: any) {
-    return (selected: any) => {
-      const removedItems = previousList.filter(item => selected.findIndex(i => i._id === item.id) < 0)
-        .map(item => ({ ...item, sendOnAccept: false }));
-      const dataUpdate = selected.map(item => ({ ...item, sendOnAccept: true })).concat(removedItems);
-      switch (db) {
-        case 'courses':
-          this.handleCourseAttachments(selected, previousList);
-          break;
-        case 'resources':
-          this.handleResourceAttachments(selected);
-          break;
-      }
-      this.couchService.post(db + '/_bulk_docs', { docs: dataUpdate }).subscribe(res => {
+  sendOnAcceptOkClick(db: string, previousList: any[]) {
+    return (selected: any[]) => {
+      this.dialogsLoadingService.start();
+      this.saveSendOnAccept(db, this.docIds(selected), this.docIds(previousList)).pipe(
+        finalize(() => this.dialogsLoadingService.stop())
+      ).subscribe(() => {
+        this.dialogRef.close();
         this.planetMessageService.showMessage($localize`Send on accept list updated`);
-      });
-      this.dialogRef.close();
+      }, () => this.planetMessageService.showAlert($localize`There was a problem updating the send on accept list`));
     };
   }
 
-  handleCourseAttachments(courses, removedCourses) {
-    const { resources, exams } = this.coursesService.attachedItemsOfCourses(courses);
-    // Not automatically removing attached resources because they can be selected independently
-    const previousExams = this.coursesService.attachedItemsOfCourses(removedCourses).exams;
-    this.sendOnAcceptOkClick('resources', [])(resources);
-    this.sendOnAcceptOkClick('exams', previousExams)(exams);
+  saveSendOnAccept(db: string, selectedIds: string[], previousIds: string[] = []): Observable<any> {
+    const ids = [ ...selectedIds, ...previousIds ];
+    if (ids.length === 0) {
+      return of([]);
+    }
+    return this.couchService.findAll(db, findDocuments({ _id: { $in: ids } })).pipe(
+      switchMap((savedDocs: any[]) => {
+        const docs = savedDocs.map(doc => ({ ...doc, sendOnAccept: selectedIds.includes(doc._id) }));
+        return concat(
+          ...this.saveSendOnAcceptAttachments(db, docs),
+          this.couchService.post(db + '/_bulk_docs', { docs })
+        ).pipe(toArray());
+      })
+    );
   }
 
-  handleResourceAttachments(resources) {
-    const tagIds = [].concat.apply([], resources.map((resource: any) => resource.tags || []));
-    if (tagIds.length > 0) {
-      this.couchService.findAll('tags', findDocuments({ _id: { $in: tagIds } })).subscribe((tags) => {
-        this.sendOnAcceptOkClick('tags', [])(tags);
-      });
+  saveSendOnAcceptAttachments(db: string, docs: any[]): Observable<any>[] {
+    const selected = docs.filter(doc => doc.sendOnAccept);
+    switch (db) {
+      case 'courses': {
+        const { resources, exams } = this.coursesService.attachedItemsOfCourses(selected);
+        const allExams = this.coursesService.attachedItemsOfCourses(docs).exams;
+        return [
+          this.saveSendOnAccept('resources', this.docIds(resources)),
+          this.saveSendOnAccept('exams', this.docIds(exams), this.docIds(allExams))
+        ];
+      }
+      case 'resources':
+        return [ this.saveSendOnAccept('tags', selected.flatMap(resource => resource.tags || [])) ];
+      default:
+        return [];
     }
+  }
+
+  private docIds(docs: any[]): string[] {
+    return docs.map(({ _id }) => _id);
   }
 
   confirmResetPin() {
