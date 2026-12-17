@@ -1,6 +1,6 @@
 import { Component, OnInit, isDevMode, OnDestroy } from '@angular/core';
 import { map, switchMap, takeUntil, finalize, toArray } from 'rxjs/operators';
-import { concat, forkJoin, Observable, Subject } from 'rxjs';
+import { concat, forkJoin, Observable, of, Subject } from 'rxjs';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Router, RouterLink } from '@angular/router';
 import { MatToolbar } from '@angular/material/toolbar';
@@ -248,39 +248,57 @@ export class ManagerDashboardComponent implements OnInit, OnDestroy {
     ).pipe(takeUntil(this.onDestroy$)).subscribe(ref => this.dialogRef = ref);
   }
 
-  sendOnAcceptOkClick(db: string, previousList: any) {
-    return (selected: any) => {
-      this.saveSendOnAccept(db, selected, previousList).subscribe(() => {
+  sendOnAcceptOkClick(db: string, previousList: any[]) {
+    return (selected: any[]) => {
+      this.dialogsLoadingService.start();
+      this.saveSendOnAccept(db, this.docIds(selected), this.docIds(previousList)).pipe(
+        finalize(() => this.dialogsLoadingService.stop())
+      ).subscribe(() => {
+        this.dialogRef.close();
         this.planetMessageService.showMessage($localize`Send on accept list updated`);
-      });
-      this.dialogRef.close();
+      }, () => this.planetMessageService.showAlert($localize`There was a problem updating the send on accept list`));
     };
   }
 
-  saveSendOnAccept(db: string, selected: any[], previousList: any[] = []): Observable<any> {
-    const removedItems = previousList.filter(item => !selected.some(({ _id }) => _id === item._id))
-      .map(item => ({ ...item, sendOnAccept: false }));
-    const docs = selected.map(item => ({ ...item, sendOnAccept: true })).concat(removedItems);
-    // A removed course saves last, so that its exams are still found on a retry if saving them fails
-    return concat(
-      ...this.saveSendOnAcceptAttachments(db, selected, previousList),
-      this.couchService.post(db + '/_bulk_docs', { docs })
-    ).pipe(toArray());
+  // Loads the saved docs, because the copies of exams and resources inside a course can have an old _rev
+  saveSendOnAccept(db: string, selectedIds: string[], previousIds: string[] = []): Observable<any> {
+    const ids = [ ...selectedIds, ...previousIds ];
+    if (ids.length === 0) {
+      return of([]);
+    }
+    return this.couchService.findAll(db, findDocuments({ _id: { $in: ids } })).pipe(
+      switchMap((savedDocs: any[]) => {
+        const docs = savedDocs.map(doc => ({ ...doc, sendOnAccept: selectedIds.includes(doc._id) }));
+        // A removed course saves last, so that its exams are still found on a retry if saving them fails
+        return concat(
+          ...this.saveSendOnAcceptAttachments(db, docs),
+          this.couchService.post(db + '/_bulk_docs', { docs })
+        ).pipe(toArray());
+      })
+    );
   }
 
-  saveSendOnAcceptAttachments(db: string, selected: any[], previousList: any[]): Observable<any>[] {
-    if (db === 'courses') {
-      const { resources, exams } = this.coursesService.attachedItemsOfCourses(selected);
-      // Not automatically removing attached resources because they can be selected independently
-      const previousExams = this.coursesService.attachedItemsOfCourses(previousList).exams;
-      return [ this.saveSendOnAccept('resources', resources), this.saveSendOnAccept('exams', exams, previousExams) ];
+  saveSendOnAcceptAttachments(db: string, docs: any[]): Observable<any>[] {
+    const selected = docs.filter(doc => doc.sendOnAccept);
+    switch (db) {
+      case 'courses': {
+        const { resources, exams } = this.coursesService.attachedItemsOfCourses(selected);
+        const allExams = this.coursesService.attachedItemsOfCourses(docs).exams;
+        // Not automatically removing attached resources because they can be selected independently
+        return [
+          this.saveSendOnAccept('resources', this.docIds(resources)),
+          this.saveSendOnAccept('exams', this.docIds(exams), this.docIds(allExams))
+        ];
+      }
+      case 'resources':
+        return [ this.saveSendOnAccept('tags', selected.flatMap(resource => resource.tags || [])) ];
+      default:
+        return [];
     }
-    const tagIds = db === 'resources' ? selected.flatMap(resource => resource.tags || []) : [];
-    return tagIds.length === 0 ? [] : [
-      this.couchService.findAll('tags', findDocuments({ _id: { $in: tagIds } })).pipe(
-        switchMap((tags: any[]) => this.saveSendOnAccept('tags', tags))
-      )
-    ];
+  }
+
+  private docIds(docs: any[]): string[] {
+    return docs.map(({ _id }) => _id);
   }
 
   confirmResetPin() {

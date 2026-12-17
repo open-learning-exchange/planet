@@ -12,6 +12,7 @@ import { CouchService } from '@shared/database/couchdb.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { StateService } from '@shared/state.service';
 import { DialogGuardService } from '@shared/dialogs/dialog-guard.service';
+import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { SyncService } from '@shared/database/sync.service';
 import { DialogsFormService } from '@shared/dialogs/dialogs-form.service';
 
@@ -80,6 +81,7 @@ describe('ManagerDashboardComponent', () => {
           }
         },
         DialogGuardService,
+        { provide: DialogsLoadingService, useValue: { start: vi.fn(), stop: vi.fn() } },
         { provide: MatDialog, useValue: { open: vi.fn() } }
       ]
     }).compileComponents();
@@ -95,33 +97,82 @@ describe('ManagerDashboardComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('saves each course and its test once, then reports and closes once', () => {
-    const course = (name: string) => ({ _id: name, sendOnAccept: true, steps: [ { exam: { _id: `${name}-test` } } ] });
-    const showMessage = vi.spyOn(TestBed.inject(PlanetMessageService), 'showMessage').mockImplementation(() => {});
-    component.dialogRef = { close: vi.fn() } as any;
-    couchServiceMock.post.mockClear();
+  describe('send on accept', () => {
+    const course = (name: string) => ({
+      _id: name, _rev: '1', steps: [ { exam: { _id: `${name}-test`, _rev: '1' }, resources: [ { _id: 'shared' } ] } ]
+    });
+    let saved: Record<string, any[]>;
+    let sent: string[];
+    let failing: string;
+    let showMessage: any;
+    let showAlert: any;
 
-    component.sendOnAcceptOkClick('courses', [ course('kept'), course('removed') ])([ course('kept') ]);
+    beforeEach(() => {
+      saved = {
+        courses: [ { ...course('kept'), sendOnAccept: true }, { ...course('removed'), sendOnAccept: true } ],
+        exams: [ 'kept-test', 'removed-test' ].map(_id => ({ _id, _rev: '2', name: _id, sendOnAccept: true })),
+        resources: [ { _id: 'shared', _rev: '3', tags: [ 'tag' ] } ],
+        tags: [ { _id: 'tag', _rev: '1' } ]
+      };
+      sent = [];
+      failing = '';
+      couchServiceMock.findAll.mockImplementation((db: string, { selector }: any) =>
+        of(saved[db].filter(({ _id }) => selector._id.$in.includes(_id))));
+      couchServiceMock.post.mockImplementation((url: string, { docs }: any) => defer(() => {
+        const db = url.split('/')[0];
+        sent.push(db);
+        if (db === failing) {
+          return throwError(() => 'offline');
+        }
+        docs.forEach(doc => {
+          const index = saved[db].findIndex(({ _id, _rev }) => _id === doc._id && _rev === doc._rev);
+          if (index > -1) {
+            saved[db][index] = doc;
+          }
+        });
+        return of([]);
+      }));
+      const planetMessageService = TestBed.inject(PlanetMessageService);
+      showMessage = vi.spyOn(planetMessageService, 'showMessage').mockImplementation(() => {});
+      showAlert = vi.spyOn(planetMessageService, 'showAlert').mockImplementation(() => {});
+      component.dialogRef = { close: vi.fn() } as any;
+    });
 
-    const saved = (db: string) => couchServiceMock.post.mock.calls.filter(([ url ]) => url === `${db}/_bulk_docs`)
-      .flatMap(([ , { docs } ]) => docs.map(({ _id, sendOnAccept }) => [ _id, sendOnAccept ]));
-    expect(saved('courses')).toEqual([ [ 'kept', true ], [ 'removed', false ] ]);
-    expect(saved('exams')).toEqual([ [ 'kept-test', true ], [ 'removed-test', false ] ]);
-    expect(showMessage).toHaveBeenCalledTimes(1);
-    expect(component.dialogRef.close).toHaveBeenCalledTimes(1);
-  });
+    afterEach(() => {
+      couchServiceMock.findAll.mockImplementation(() => of([]));
+      couchServiceMock.post.mockImplementation(() => of({ docs: [] }));
+    });
 
-  it('keeps a removed course on the list when its test can not be saved', () => {
-    const course = { _id: 'removed', sendOnAccept: true, steps: [ { exam: { _id: 'removed-test' } } ] };
-    const sent: string[] = [];
-    couchServiceMock.post.mockImplementation((url: string) => defer(() => {
-      sent.push(url);
-      return url === 'exams/_bulk_docs' ? throwError(() => 'offline') : of({});
-    }));
+    const save = () => component.sendOnAcceptOkClick('courses', saved.courses)([ saved.courses[0] ]);
+    const flags = (db: string) => saved[db].map(({ _id, sendOnAccept }) => [ _id, sendOnAccept ]);
 
-    component.saveSendOnAccept('courses', [], [ course ]).subscribe({ error: () => {} });
-    couchServiceMock.post.mockImplementation(() => of({ docs: [] }));
+    it('updates the saved tests and resources rather than the copies inside the course', () => {
+      save();
 
-    expect(sent).toEqual([ 'resources/_bulk_docs', 'exams/_bulk_docs' ]);
+      expect(flags('courses')).toEqual([ [ 'kept', true ], [ 'removed', false ] ]);
+      expect(flags('exams')).toEqual([ [ 'kept-test', true ], [ 'removed-test', false ] ]);
+      expect(flags('resources')).toEqual([ [ 'shared', true ] ]);
+      expect(flags('tags')).toEqual([ [ 'tag', true ] ]);
+      expect(saved.exams[0].name).toBe('kept-test');
+    });
+
+    it('saves each database once, the courses last, then reports and closes once', () => {
+      save();
+
+      expect(sent).toEqual([ 'tags', 'resources', 'exams', 'courses' ]);
+      expect(showMessage).toHaveBeenCalledTimes(1);
+      expect(component.dialogRef.close).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the dialog and the removed course when its test can not be saved', () => {
+      failing = 'exams';
+
+      save();
+
+      expect(sent).not.toContain('courses');
+      expect(showAlert).toHaveBeenCalledTimes(1);
+      expect(showMessage).not.toHaveBeenCalled();
+      expect(component.dialogRef.close).not.toHaveBeenCalled();
+    });
   });
 });
