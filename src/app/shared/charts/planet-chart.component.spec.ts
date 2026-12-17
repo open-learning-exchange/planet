@@ -24,7 +24,7 @@ const { FakeChart } = vi.hoisted(() => {
 
 // Angular's test builder only lets vi.mock replace packages, so Chart.js itself is faked
 vi.mock('chart.js', () => ({
-  Chart: FakeChart, Legend: {}, Tooltip: {}, BarController: {}, BarElement: {}, CategoryScale: {}, LinearScale: {},
+  Chart: FakeChart, Legend: {}, Tooltip: {}, Title: {}, SubTitle: {}, BarController: {}, BarElement: {}, CategoryScale: {}, LinearScale: {},
   LineController: {}, LineElement: {}, PointElement: {}
 }));
 

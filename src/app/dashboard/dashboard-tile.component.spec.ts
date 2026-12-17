@@ -84,7 +84,7 @@ describe('DashboardTileComponent', () => {
 
       expect(component.tileLines).toBe(3);
       expect(component.courseTileLines).toBe(1);
-      expect(component.dashboardTextLines({ coverFileName: 'cover.png' })).toBe(1);
+      expect(component.dashboardTextLines({ coverFileName: 'cover.png', _attachments: { 'cover.png': {} } })).toBe(1);
       expect(component.dashboardTextLines({})).toBe(3);
       expect(detectChanges).toHaveBeenCalledOnce();
     });
@@ -106,15 +106,20 @@ describe('DashboardTileComponent', () => {
     it('does not clamp titles in accordion mode', () => {
       deviceType.set(DeviceType.MOBILE);
 
-      expect(component.dashboardTextLines({ coverFileName: 'cover.png' })).toBe('none');
+      expect(component.dashboardTextLines({ coverFileName: 'cover.png', _attachments: { 'cover.png': {} } })).toBe('none');
     });
 
-    it('builds coverImageUrl for myTeams and myCourses with respective dbs', () => {
+    it('builds coverImageUrl for myTeams, myCourses and myLibrary with respective dbs', () => {
       fixture.componentRef.setInput('cardType', 'myTeams');
       expect(component.coverImageUrl({ _id: 't1', coverFileName: 'cover.png' })).toContain('/teams/t1/cover.png');
 
       fixture.componentRef.setInput('cardType', 'myCourses');
       expect(component.coverImageUrl({ _id: 'c1', coverFileName: 'cover.png' })).toContain('/courses/c1/cover.png');
+
+      fixture.componentRef.setInput('cardType', 'myLibrary');
+      expect(component.hasCover({ _id: 'r1', coverFileName: 'cover/cover.png', _attachments: { 'cover/cover.png': {} } })).toBe(true);
+      expect(component.hasCover({ _id: 'r1', coverFileName: 'cover/cover.png', _attachments: { 'lesson.pdf': {} } })).toBe(false);
+      expect(component.coverImageUrl({ _id: 'r1', coverFileName: 'cover/cover.png' })).toContain('/resources/r1/cover/cover.png');
     });
   });
 

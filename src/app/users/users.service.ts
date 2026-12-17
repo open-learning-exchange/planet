@@ -74,7 +74,6 @@ export class UsersService {
   }
 
   usersListener(includeSelf = false) {
-    // Option to remove current user from list. Users should not be able to change their own roles so this protects from that.
     return this.usersUpdated.pipe(map(users => users.filter(user => includeSelf || this.userService.get().name !== user.doc.name)));
   }
 
@@ -88,7 +87,6 @@ export class UsersService {
     );
   }
 
-  // Triggers state service for 'child_users' DB.  After that completes fetches '_users' and 'login_activities' data (see constructor).
   requestUserData() {
     this.stateService.requestData('child_users', 'local');
     this.stateService.requestData('parent_users', 'local');
@@ -158,8 +156,7 @@ export class UsersService {
     const taskIdentities = assigneeIdentityCandidates(user, this.stateService.configuration.code);
     const taskPlanetCodes = taskIdentities.map(({ userPlanetCode }) => userPlanetCode)
       .filter((code): code is string => !!code);
-    return this.deleteCommunityRegistration(user).pipe(
-      switchMap(() => this.couchService.get('shelf/' + userId)),
+    return this.couchService.get('shelf/' + userId).pipe(
       switchMap(shelfUser => forkJoin([
         this.couchService.delete('_users/' + userId + '?rev=' + user._rev),
         this.couchService.delete('shelf/' + userId + '?rev=' + shelfUser._rev),
@@ -173,22 +170,8 @@ export class UsersService {
     );
   }
 
-  // Promoted admins share the community's requestId, so only deleting its registered admin disconnects it
-  private deleteCommunityRegistration(user) {
-    if (!user.requestId) {
-      return of({});
-    }
-    const registrationId = 'communityregistrationrequests/' + user.requestId;
-    return this.couchService.get(registrationId).pipe(
-      catchError(error => error.status === 404 ? of({}) : throwError(error)),
-      switchMap((registration: any) => registration.adminName === user.name ?
-        this.couchService.delete(registrationId + '?rev=' + registration._rev) :
-        of({}))
-    );
-  }
-
-  deleteUserFromTeams(user) {
-    return this.couchService.findAll('teams', { selector: { userId: user._id } }).pipe(
+  private deleteUserFromTeams(user) {
+    return this.couchService.findAll('teams', { selector: { userId: user._id, userPlanetCode: user.planetCode } }).pipe(
       switchMap(teams => {
         const docsWithUser = teams.map((doc: any) => ({ ...doc, _deleted: true }));
         return this.couchService.bulkDocs('teams', docsWithUser);
@@ -199,7 +182,6 @@ export class UsersService {
   setRolesForUsers(users: any[], roles: string[]) {
     const newRoles = [ 'learner', ...roles ];
     return forkJoin(users.reduce((observers, user) => {
-      // Do not allow an admin to be given another role
       if (user.isUserAdmin === false) {
         observers.push(this.setRoles(user, newRoles));
       }
