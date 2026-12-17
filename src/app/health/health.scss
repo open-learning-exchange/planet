@@ -77,6 +77,10 @@ mat-table {
 
 .table-column {
   min-width: $exam-table-col-width;
+  &.out-of-range {
+    color: v.$warn;
+    font-weight: bold;
+  }
   &.mat-column-label {
     min-width: 110px;
   }

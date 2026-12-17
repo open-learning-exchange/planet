@@ -134,7 +134,7 @@ export const xyChartData = (data, unique) => data.map((visit: any) => ({
 
 export const datasetObject = (label, data, backgroundColor) => ({ label, data, backgroundColor });
 
-export const titleOfChartName = (chartName: string) => {
+export const titleOfChartName = (chartName: string, isChildPlanet: boolean) => {
   const chartNames = {
     resourceViewChart: $localize`Resource Views by Month`,
     courseViewChart: $localize`Course Views by Month`,
@@ -142,10 +142,16 @@ export const titleOfChartName = (chartName: string) => {
     uniqueVisitChart: $localize`Unique Member Visits by Month`,
     stepCompletedChart: $localize`Steps Completed by Month`,
     chatUsageChart: $localize`Chats Created by Month`,
-    voicesCreatedChart: $localize`Voices Created by Month`,
+    voicesCreatedChart: isChildPlanet ?
+      $localize`Voices Created by Month (without local teams)` :
+      $localize`Voices Created by Month`,
   };
   return chartNames[chartName];
 };
+
+export const voicesCreatedLabel = (isChildPlanet: boolean) => isChildPlanet ?
+  $localize`Voices Created (without local teams)` :
+  $localize`Voices Created`;
 
 export const generateWeeksArray = (dateRange: { startDate: Date, endDate: Date }, startWeekOffset = 1) => {
   const { startDate, endDate } = { startDate: new Date(dateRange.startDate), endDate: new Date(dateRange.endDate) };
