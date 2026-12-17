@@ -109,7 +109,7 @@ export class ReportsMyPlanetComponent extends MyPlanetFiltersBase implements OnI
   }
 
   getEarliestDate(myPlanets: any[]): Date {
-    const earliest = Math.min(...myPlanets.flatMap(planet => {
+    const earliest = myPlanets.flatMap(planet => {
       const dates = [];
       if (planet.time) {
         dates.push(Number(planet.time));
@@ -121,7 +121,7 @@ export class ReportsMyPlanetComponent extends MyPlanetFiltersBase implements OnI
         dates.push(...planet.usages.map(usage => Number(usage.time || usage.last_synced)));
       }
       return dates;
-    }));
+    }).reduce((min, date) => Math.min(min, date), Date.now());
     return new Date(earliest);
   }
 

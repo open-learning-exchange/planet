@@ -1,7 +1,8 @@
 import { HttpError } from '../../../middleware/errors';
-import { ChatMessage } from '../models/chat.model';
+import { ChatMessage, ProviderChatRequest, StreamFrame } from '../models/chat.model';
 import { runProviderChat } from '../providers';
-import { ProviderClient } from '../providers/clients';
+import { isModelGone, ProviderClient } from '../providers/clients';
+import { PROVIDER_REGISTRY } from '../providers/registry';
 import { fetchResourceAttachments, isPlainDocId, streamResourceAttachment } from './db.utils';
 import { extractPdfText } from './text-extraction.utils';
 
@@ -10,12 +11,17 @@ const REFERENCE_MAX_LENGTH = 60000;
 const EXTRACTED_TEXT_CACHE_SIZE = 32;
 // Every cache miss writes the file to the Pi's SD card; PDFs this big are mostly scans with little or no text
 const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
-// Under nginx's proxy_read_timeout, which also restarts with each piece of text, so the gateway answers first
+// Under nginx's proxy_read_timeout, which also restarts with each frame, so the gateway answers first
 const PROVIDER_DEADLINE_MS = 120000;
-// A reasoning model can think for minutes on a large prompt before its first word
-const ONE_SHOT_FIRST_TEXT_MS = 10 * 60 * 1000;
+const LONGEST_TURN_MS = 10 * 60 * 1000;
 
 const extractedTexts = new Map<string, Promise<string>>();
+
+// By code point: CouchDB refuses a string ending in half an emoji
+export const truncateText = (text: string, maxLength: number): string => {
+  const characters = Array.from(text);
+  return characters.length > maxLength ? `${characters.slice(0, maxLength - 1).join('')}…` : text;
+};
 
 function attachmentText(resourceId: string, attachmentName: string, digest: string): Promise<string> {
   const key = JSON.stringify([ resourceId, attachmentName, digest ]);
@@ -106,36 +112,63 @@ async function withReference(messages: ChatMessage[], context: any): Promise<Cha
 const isTooLong = (error: any): boolean =>
   [ 400, 413 ].includes(error?.status) && /context|too long|input token/i.test(String(error?.message));
 
+const mayBeModelGone = (error: any): boolean =>
+  error?.status === 404 || (error?.status === 400 && /model/i.test(String(error?.message)));
+
+async function providerFailure(provider: ProviderClient, error: any): Promise<HttpError> {
+  if (isTooLong(error)) {
+    return new HttpError(502, 'The request is too long for this AI model');
+  }
+  if (mayBeModelGone(error) && await isModelGone(provider).catch(() => false)) {
+    console.error(`AI provider ${provider.name} no longer offers model ${provider.model}`); // eslint-disable-line no-console
+    const label = PROVIDER_REGISTRY[provider.name].label;
+    return new HttpError(503, `${label}'s saved model is no longer available; a manager needs to choose another`);
+  }
+  return new HttpError(502, 'The AI provider could not answer');
+}
+
 // Races the call, because the SDK sleeps through a Retry-After without watching the signal, and ends a stream quietly when it aborts
 async function withDeadline(
   provider: ProviderClient,
-  call: (signal: AbortSignal, send: (text: string) => void) => Promise<string>,
-  callback?: (text: string) => void,
-  firstTextMs = PROVIDER_DEADLINE_MS
+  call: (signal: AbortSignal, stream?: Pick<ProviderChatRequest, 'onDelta' | 'onThinking'>) => Promise<string>,
+  sendFrame?: (frame: StreamFrame) => void
 ): Promise<string> {
   const deadline = new AbortController();
-  let waitMs = firstTextMs;
-  let timer = setTimeout(() => deadline.abort(), waitMs);
+  let waitMs = sendFrame && PROVIDER_REGISTRY[provider.name].silentThinking ? LONGEST_TURN_MS : PROVIDER_DEADLINE_MS;
+  let timer = setTimeout(() => deadline.abort(`sent nothing for ${waitMs} ms`), waitMs);
+  const cap = setTimeout(() => deadline.abort(`ran past ${LONGEST_TURN_MS} ms`), LONGEST_TURN_MS);
   const expired = new Promise<never>((resolve, reject) => deadline.signal.addEventListener('abort', reject));
-  const send = (text: string) => {
-    if (text) {
-      clearTimeout(timer);
-      waitMs = PROVIDER_DEADLINE_MS;
-      timer = setTimeout(() => deadline.abort(), waitMs);
+  const alive = () => {
+    clearTimeout(timer);
+    waitMs = PROVIDER_DEADLINE_MS;
+    timer = setTimeout(() => deadline.abort(`sent nothing for ${waitMs} ms`), waitMs);
+  };
+  const stream = sendFrame && {
+    'onDelta': (response: string) => {
+      if (response) {
+        alive();
+      }
+      sendFrame({ 'type': 'partial', response });
+    },
+    'onThinking': (text: string) => {
+      alive();
+      if (text) {
+        sendFrame({ 'type': 'thinking', text });
+      }
     }
-    callback?.(text);
   };
   try {
-    return await Promise.race([ call(deadline.signal, send), expired ]);
+    return await Promise.race([ call(deadline.signal, stream), expired ]);
   } catch (error) {
     if (!deadline.signal.aborted) {
       console.error(`AI provider ${provider.name} failed: ${error}`); // eslint-disable-line no-console
-      throw new HttpError(502, isTooLong(error) ? 'The request is too long for this AI model' : 'The AI provider could not answer');
+      throw await providerFailure(provider, error);
     }
-    console.error(`AI provider ${provider.name} sent no text for ${waitMs} ms`); // eslint-disable-line no-console
+    console.error(`AI provider ${provider.name} ${deadline.signal.reason}`); // eslint-disable-line no-console
     throw new HttpError(504, 'The AI provider took too long to answer');
   } finally {
     clearTimeout(timer);
+    clearTimeout(cap);
   }
 }
 
@@ -144,18 +177,18 @@ export async function aiChat(
   provider: ProviderClient,
   instructions: string,
   context: any = '',
-  callback?: (response: string) => void,
+  sendFrame?: (frame: StreamFrame) => void,
   oneShot = false
 ): Promise<string> {
-  return withDeadline(provider, async (signal, send) => {
+  return withDeadline(provider, async (signal, stream) => {
     const result = await runProviderChat(provider, {
       'model': provider.model,
       'messages': await withReference(messages, context),
       'instructions': instructions || undefined,
-      'onDelta': callback && send,
+      ...stream,
       oneShot,
       signal
     });
     return result.text;
-  }, callback, oneShot && callback ? ONE_SHOT_FIRST_TEXT_MS : undefined);
+  }, sendFrame);
 }

@@ -18,6 +18,7 @@ export interface ChoiceAggregate extends QuestionAggregateBase {
 export interface RatingAggregate extends QuestionAggregateBase {
   type: 'ratingScale';
   mean: number | null;
+  scaleLabels: string[];
 }
 
 export interface TextAggregate extends QuestionAggregateBase {
@@ -45,9 +46,9 @@ export const isChartable = (aggregate: QuestionAggregate): aggregate is ChoiceAg
 export const chartableQuestionIndexes = (questions: any[] = []): number[] =>
   questions.flatMap((question, index) => chartableTypes.includes(question.type) ? [ index ] : []);
 
-const oneDecimal = (value: number) => parseFloat(value.toFixed(1));
+const rounded = (total: number, divisor: number, places: number) => Math.round(total * 10 ** places / divisor) / 10 ** places;
 
-export const percent = (count: number, total: number) => total > 0 ? oneDecimal((count / total) * 100) : 0;
+export const percent = (count: number, total: number) => total > 0 ? rounded(count * 100, total, 1) : 0;
 
 const scaleMaxOf = question => question.scaleMax ?? 9;
 
@@ -124,8 +125,20 @@ const ratingAggregate = (question, index: number, submissions: any[]): RatingAgg
       sum += Number(point.label);
     }
   });
-  return { index, type: 'ratingScale', answered, mean: answered ? oneDecimal(sum / answered) : null, counts };
+  const mean = answered ? rounded(sum, answered, 2) : null;
+  return { index, type: 'ratingScale', answered, mean, counts, scaleLabels: question.scaleLabels ?? [] };
 };
+
+const wrapWords = (text: string, width = 12) => text.split(/\s+/).reduce((lines: string[], word) => {
+  const last = lines.at(-1);
+  return last && `${last} ${word}`.length <= width ? [ ...lines.slice(0, -1), `${last} ${word}` ] : [ ...lines, word ];
+}, []);
+
+export const chartLabels = (aggregate: ChoiceAggregate | RatingAggregate): (string | string[])[] =>
+  aggregate.counts.map(({ label }, point) => {
+    const pointLabel = aggregate.type === 'ratingScale' ? aggregate.scaleLabels[point] : '';
+    return pointLabel ? [ label, ...wrapWords(pointLabel) ] : label;
+  });
 
 const textAggregate = (question, index: number, submissions: any[]): TextAggregate => {
   const counts = groupedTexts(submissions.map(submission => submission.answers[index]?.value));

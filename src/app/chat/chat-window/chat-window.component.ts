@@ -1,7 +1,7 @@
-import { Component, OnInit, OnDestroy, ViewChild, ElementRef, ChangeDetectorRef, Input, AfterViewInit } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewChild, ElementRef, ChangeDetectorRef, Input, afterNextRender } from '@angular/core';
 import { NonNullableFormBuilder, FormGroup, FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Subject, Subscription } from 'rxjs';
-import { filter, map, takeUntil } from 'rxjs/operators';
+import { filter, finalize, map, takeUntil } from 'rxjs/operators';
 import { NgClass } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatFormField, MatLabel, MatSuffix } from '@angular/material/form-field';
@@ -22,6 +22,23 @@ import { ConversationForm, AIProvider } from '../chat.model';
 
 type PromptFormGroup = FormGroup<{ prompt: FormControl<string> }>;
 
+const THINKING_TAIL_LENGTH = 600;
+
+const thinkingStep = (reasoning: string) => {
+  const headings = [ ...reasoning.matchAll(/^\*\*([^*\n]+)\*\*$/gm) ];
+  if (headings.length) {
+    return headings[headings.length - 1][1];
+  }
+  const line = reasoning.replace(/\*\*/g, '').trim().split('\n').pop();
+  const sentences = line.match(/[^.!?]+[.!?]/g);
+  return sentences ? sentences[sentences.length - 1].trim() : line;
+};
+
+const elapsedTime = (since: number) => {
+  const seconds = Math.round((Date.now() - since) / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+};
+
 @Component({
   selector: 'planet-chat-window',
   templateUrl: './chat-window.component.html',
@@ -41,7 +58,7 @@ type PromptFormGroup = FormGroup<{ prompt: FormControl<string> }>;
     MatIcon
   ]
 })
-export class ChatWindowComponent implements OnInit, OnDestroy, AfterViewInit {
+export class ChatWindowComponent implements OnInit, OnDestroy {
   @Input() context: any;
   @Input() isEditing: boolean;
   @Input() conversations: any[] | null = null;
@@ -73,7 +90,10 @@ export class ChatWindowComponent implements OnInit, OnDestroy, AfterViewInit {
     private fb: NonNullableFormBuilder,
     private planetMessageService: PlanetMessageService,
     private stateService: StateService
-  ) {}
+  ) {
+    // Focusing during ngAfterViewInit left the label unfloated over the placeholder until something else ran change detection
+    afterNextRender(() => this.focusInput());
+  }
 
   ngOnInit() {
     if (this.conversations === null) {
@@ -87,10 +107,6 @@ export class ChatWindowComponent implements OnInit, OnDestroy, AfterViewInit {
     this.chatService.listAIProviders().pipe(takeUntil(this.onDestroy$)).subscribe((providers) => {
       this.providers = providers;
     });
-  }
-
-  ngAfterViewInit() {
-    this.focusInput();
   }
 
   ngOnDestroy() {
@@ -197,15 +213,34 @@ export class ChatWindowComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   streamTurn(content: string) {
-    const turn = { id: Date.now().toString(), role: 'user', query: content, response: '', error: false };
+    const sentAt = Date.now();
+    const turn = {
+      id: sentAt.toString(), role: 'user', query: content, response: '', error: false,
+      thinking: '', thinkingStep: '', thinkingTime: '', thinkingLive: false
+    };
+    let reasoning = '';
     this.conversations.push(turn);
-    this.streamSubscription = this.chatService.streamPrompt(this.data).subscribe({
+    this.streamSubscription = this.chatService.streamPrompt(this.data).pipe(
+      finalize(() => turn.thinkingLive = false)
+    ).subscribe({
       next: (message) => {
         if (message.type === 'final') {
           this.selectedConversationId = message.couchDBResponse.id;
           this.postSubmit(content);
+        } else if (message.type === 'thinking') {
+          this.spinnerOn = false;
+          reasoning = (reasoning + message.text).slice(-THINKING_TAIL_LENGTH);
+          turn.thinking = reasoning.replace(/\*\*/g, '');
+          turn.thinkingStep = thinkingStep(reasoning);
+          turn.thinkingTime = elapsedTime(sentAt);
+          turn.thinkingLive = true;
+          this.scrollTo('bottom');
         } else {
           this.spinnerOn = false;
+          if (turn.thinkingLive) {
+            turn.thinkingTime = elapsedTime(sentAt);
+            turn.thinkingLive = false;
+          }
           turn.response += message.response;
           this.scrollTo('bottom');
         }

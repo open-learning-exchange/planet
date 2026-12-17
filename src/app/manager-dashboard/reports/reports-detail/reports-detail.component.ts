@@ -49,7 +49,7 @@ import {
   attachNamesToPlanets, filterByDate, setMonths, activityParams, codeToPlanetName, reportsDetailParams,
   xyChartData, datasetObject, fullLabel, titleOfChartName, monthDataLabels, filterByMember,
   sortingOptionsMap, weekDataLabels, lastThursday, thursdayWeekRangeFromEnd, startOfDay, formatDemographicsForCsv,
-  demographicsForCsv
+  demographicsForCsv, voicesCreatedLabel
 } from '../reports.utils';
 import { ResourcesViewerDialogComponent } from '../../../resources/view-resources/resources-viewer-dialog.component';
 import { ReportsDetailData, ReportDetailFilter } from './reports-detail-data';
@@ -271,7 +271,7 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
       this.getDocVisits('courseActivities');
       this.getPlanetCounts(local);
       this.getTeams();
-      this.getChatUsage();
+      this.getChatUsage(local);
       this.getVoicesUsage();
       this.dialogsLoadingService.stop();
     });
@@ -393,20 +393,15 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
   }
 
   getCourseProgress() {
-    combineLatest([
-      this.activityService.courseProgressReport(),
-      this.couchService.findAll('courses')
-    ]).pipe(finalize(() => this.progressLoading = false)).subscribe(([ { enrollments, completions, steps }, courses ]: [ any, any[] ]) => {
+    this.activityService.courseProgressReport().pipe(
+      finalize(() => this.progressLoading = false)
+    ).subscribe(({ courses, enrollments, completions, steps }) => {
       this.progress.enrollments.data = enrollments;
       this.progress.completions.data = completions;
       this.progress.steps.data = steps.map(({ userId, ...step }) => ({ ...step, user: userId.replace('org.couchdb.user:', '') }));
       this.courseActivities.total.data = this.courseActivities.total.data.map(courseActivity => {
-        const course: any = courses.find(c => c._id === courseActivity.courseId) || { steps: [] };
-        return {
-          ...courseActivity,
-          steps: course.steps?.length || 0,
-          exams: course.steps?.filter(step => step.exam)?.length || 0
-        };
+        const course = courses.find(c => c._id === courseActivity.courseId);
+        return { ...courseActivity, steps: course?.steps || 0, exams: course?.exams || 0 };
       });
       this.setStepCompletion();
       this.setDocVisits('courseActivities', false);
@@ -470,7 +465,11 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
     });
   }
 
-  getChatUsage() {
+  getChatUsage(local: boolean) {
+    if (!local) {
+      this.chatLoading = false;
+      return;
+    }
     this.activityService.getChatHistory().pipe(finalize(() => this.chatLoading = false)).subscribe((data) => {
       this.chatActivities.data = data;
       this.chatActivities.filter(this.filter);
@@ -484,7 +483,7 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
   }
 
   getVoicesUsage() {
-    this.activityService.getVoicesCreated().pipe(finalize(() => this.voicesLoading = false)).subscribe((data) => {
+    this.activityService.getVoicesCreated(this.planetCode).pipe(finalize(() => this.voicesLoading = false)).subscribe((data) => {
       this.voicesActivities.data = data.map(item => ({
         ...item,
         user: item.user?.name || '',
@@ -568,7 +567,7 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
       data: { ...data, labels },
       options: {
         plugins: {
-          title: { display: true, text: titleOfChartName(chartName), font: { size: 16 } },
+          title: { display: true, text: titleOfChartName(chartName, !!this.codeParam), font: { size: 16 } },
           legend: { position: 'bottom' }
         },
         maintainAspectRatio: false,
@@ -643,10 +642,10 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
     };
     this.dialogsFormService.openDialogsForm($localize`Select Date Range for Data Export`, fields, formGroup, {
       onSubmit: (formValue: any, _form, dialogRef) => {
-        this.getTeamMembers(formValue.team).subscribe(members => {
+        this.getTeamMembers(formValue.team).pipe(finalize(() => this.dialogsLoadingService.stop())).subscribe(members => {
           this.exportCSV(reportType, { startDate: formValue.startDate, endDate: formValue.endDate }, members, formValue.sortBy);
           dialogRef.close();
-        });
+        }, () => this.planetMessageService.showAlert($localize`There was a problem exporting the data.`));
       }
     });
   }
@@ -820,7 +819,6 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
         this.exportChatData(dateRange, members, sortBy);
         break;
     }
-    this.dialogsLoadingService.stop();
   }
 
   exportChatData(dateRange: any, members: any[], sortBy: string) {
@@ -880,7 +878,8 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
       voicesData,
       this.planetName,
       dateRange.startDate,
-      dateRange.endDate
+      dateRange.endDate,
+      !!this.codeParam
     );
   }
 
@@ -1086,8 +1085,8 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
       { key: 'totalResourceViews', label: $localize`Resource Views` },
       { key: 'totalCourseViews', label: $localize`Course Views` },
       { key: 'totalStepCompleted', label: $localize`Steps Completed` },
-      { key: 'totalChatUsage', label: $localize`Chat Usage` },
-      { key: 'totalVoicesCreated', label: $localize`Voices Created` }
+      ...(this.codeParam ? [] : [ { key: 'totalChatUsage', label: $localize`Chat Usage` } ]),
+      { key: 'totalVoicesCreated', label: voicesCreatedLabel(!!this.codeParam) }
     ];
 
     this.comparisonTableData = metrics.map(metric => {
