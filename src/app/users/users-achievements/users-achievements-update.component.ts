@@ -543,7 +543,6 @@ export class UsersAchievementsUpdateComponent implements OnInit, OnDestroy, CanC
     this.dialogsLoadingService.start();
     saveAchievements.pipe(
       switchMap((res: any) => {
-        // A retry after updateUser fails must not send the old revision
         docInfo._rev = res.rev;
         return this.userService.updateUser(userInfo);
       }),
