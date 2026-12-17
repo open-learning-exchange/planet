@@ -50,7 +50,6 @@ describe('ResourcesAddComponent cover saving', () => {
   });
 
   it('saves a new cover in the cover folder', async () => {
-    // jsdom never loads an image, so make it fail at once and normalizeImage keeps the small original
     vi.spyOn(window, 'Image').mockImplementation(function(this: any) {
       Object.defineProperty(this, 'src', { set: () => setTimeout(() => this.onerror()) });
     } as any);
