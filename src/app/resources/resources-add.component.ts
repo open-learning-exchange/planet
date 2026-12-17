@@ -373,7 +373,6 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
       { ...resource, coverFileName: Object.keys(cover)[0], _attachments: { ...resource._attachments, ...cover } },
       'coverFileName',
       this.coverState,
-      // The folder keeps myPlanet from taking the cover as the resource's file
       (file, usedNames) => normalizeImage(file, { usedNames }).then(image => image && { ...image, fileName: `cover/${image.fileName}` })
     );
     const fileNames = [ ...resourceFileNames(doc), ...newFileNames ];
@@ -382,7 +381,6 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
   }
 
   createFileObs() {
-    // If file doesn't exist, mediaType will be undefined or null
     const mediaType = this.file && this.resourcesService.simpleMediaType(normalizedContentType(this.file));
     if (!mediaType) {
       return of({ resource: {}, files: {} });
