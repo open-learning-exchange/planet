@@ -32,7 +32,7 @@
       <mat-header-row *matHeaderRowDef="displayedColumns"></mat-header-row>
       <mat-row class="cursor-pointer" *matRowDef="let row; columns: displayedColumns;" [routerLink]="[ 'view/' + row._id ]"></mat-row>
       <tr class="mat-row" *matNoDataRow>
-        <td><div i18n class="view-container" i18n>No Certifications Found</div></td>
+        <td><div class="view-container" i18n>No Certifications Found</div></td>
       </tr>
     </mat-table>
     <mat-paginator #paginator

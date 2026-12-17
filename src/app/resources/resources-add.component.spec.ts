@@ -1,11 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
+import { of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { CouchService } from '@shared/database/couchdb.service';
 import { UserService } from '@shared/auth/user.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { StateService } from '@shared/state.service';
+import { UploadService } from '@shared/uploads/upload.service';
 
 import { ResourcesAddComponent } from './resources-add.component';
 import { ResourcesService } from './resources.service';
@@ -14,6 +16,7 @@ import { ValidatorService } from '../validators/validator.service';
 describe('ResourcesAddComponent cover saving', () => {
   const cover = { 'cover/photo.jpg': { stub: true, content_type: 'image/jpeg', length: 4000 } };
   let component: ResourcesAddComponent;
+  const uploadService = { start: vi.fn(), isPending: () => false };
 
   const withCover = (resource: any, newFileNames: string[]) => (component as any).withCover(resource, newFileNames);
   const setCover = (state: any) => (component as any).coverState = state;
@@ -26,9 +29,10 @@ describe('ResourcesAddComponent cover saving', () => {
         { provide: CouchService, useValue: { randomId: () => 'new-id' } },
         { provide: ValidatorService, useValue: {} },
         { provide: UserService, useValue: {} },
-        { provide: PlanetMessageService, useValue: {} },
+        { provide: PlanetMessageService, useValue: { showMessage: vi.fn() } },
         { provide: StateService, useValue: {} },
-        { provide: ResourcesService, useValue: {} }
+        { provide: ResourcesService, useValue: {} },
+        { provide: UploadService, useValue: uploadService }
       ]
     });
     component = TestBed.createComponent(ResourcesAddComponent).componentInstance;
@@ -81,6 +85,27 @@ describe('ResourcesAddComponent cover saving', () => {
     expect(doc.coverFileName).toBeUndefined();
     expect(doc._attachments).toBeUndefined();
     expect(doc.openWhichFile).toBe('new.pdf');
+  });
+
+  it('uploads the cover with the file but hands the dialog a doc without it', async () => {
+    const file = new File([ 'pdf' ], 'new.pdf');
+    const updateResource = vi.spyOn(component, 'updateResource').mockReturnValue(of({}));
+    const handedBack = vi.fn();
+    vi.spyOn(component, 'createFileObs').mockReturnValue(of({ resource: { _attachments: {} }, files: { 'new.pdf': file } }));
+    vi.spyOn(component as any, 'captureInitialState').mockImplementation(() => undefined);
+    component.resourceForm = { valid: true, value: { title: 'Lesson' } } as any;
+    component.tags = { value: [] } as any;
+    component.isDialog = true;
+    component.afterSubmit.subscribe(handedBack);
+
+    component.onSubmit();
+    await vi.waitFor(() => expect(uploadService.start).toHaveBeenCalledTimes(1));
+    uploadService.start.mock.calls[0][0].save(() => undefined).subscribe();
+
+    expect(updateResource).toHaveBeenCalledWith(
+      expect.objectContaining({ _attachments: cover }), { 'new.pdf': file }, expect.any(Function)
+    );
+    expect(handedBack.mock.calls[0][0].doc._attachments).toEqual({});
   });
 
 });

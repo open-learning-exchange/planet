@@ -1,4 +1,4 @@
-import { Component, ElementRef, Input, NgZone, OnChanges, OnDestroy, ViewChild } from '@angular/core';
+import { Component, ElementRef, EventEmitter, Input, NgZone, OnChanges, OnDestroy, Output, ViewChild } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -28,6 +28,8 @@ export class PlanetChartComponent implements OnChanges, OnDestroy {
   @Input() datasets: ChartDataset[] = [];
   @Input() options: ChartOptions = {};
   @Input() exportTitle: string;
+  @Input() clickable = false;
+  @Output() elementClick = new EventEmitter<{ index: number, x: number, y: number }>();
   @ViewChild('canvas') set canvas(canvas: ElementRef<HTMLCanvasElement> | undefined) {
     this.canvasElement = canvas?.nativeElement;
     this.renderChart();
@@ -121,7 +123,22 @@ export class PlanetChartComponent implements OnChanges, OnDestroy {
       animation: false,
       devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
       ...options,
+      ...(this.clickable ? this.clickOptions() : {}),
       plugins: { legend: { position: 'bottom' }, ...plugins }
+    };
+  }
+
+  private clickOptions(): ChartOptions {
+    return {
+      onHover: ({ native }, elements) => {
+        (native.target as HTMLElement).style.cursor = elements.length ? 'pointer' : '';
+      },
+      onClick: ({ native }, [ element ]) => {
+        if (element) {
+          const { clientX, clientY } = native as MouseEvent;
+          this.ngZone.run(() => this.elementClick.emit({ index: element.index, x: clientX, y: clientY }));
+        }
+      }
     };
   }
 

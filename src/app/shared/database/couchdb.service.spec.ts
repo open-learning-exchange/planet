@@ -108,39 +108,58 @@ describe('CouchService', () => {
     expect(url).toBe(`${environment.couchAddress}/resources/${sentDoc._id}`);
   });
 
-  it('reports the percentage sent while uploading and returns only the response body', () => {
+  it('reports the bytes sent while uploading and returns only the response body', () => {
     const results = [];
     const progress = [];
-    couchService.putDocumentWithFiles('resources', { _id: 'res-1' }, { 'a.pdf': file }).subscribe(res => results.push(res));
+    couchService.putDocumentWithFiles('resources', { _id: 'res-1' }, { 'a.pdf': file }, (loaded, total) => progress.push([ loaded, total ]))
+      .subscribe(res => results.push(res));
     httpMock.expectOne(request => request.url.endsWith('/time')).flush(1000);
     const put = httpMock.expectOne(request => request.method === 'PUT');
     expect(put.request.reportProgress).toBe(true);
 
     put.event({ type: HttpEventType.UploadProgress, loaded: 0, total: 300 });
-    progress.push(couchService.uploadProgress());
-    put.event({ type: HttpEventType.UploadProgress, loaded: 299, total: 300 });
-    progress.push(couchService.uploadProgress());
     put.event({ type: HttpEventType.UploadProgress, loaded: 300, total: 300 });
-    progress.push(couchService.uploadProgress());
     put.flush({ ok: true, id: 'res-1', rev: '1-a' });
 
-    expect(progress).toEqual([ 0, 99, 100 ]);
+    expect(progress).toEqual([ [ 0, 300 ], [ 300, 300 ] ]);
     expect(results).toEqual([ { ok: true, id: 'res-1', rev: '1-a' } ]);
-    expect(couchService.uploadProgress()).toBeNull();
   });
 
-  it('clears the progress when the upload fails', () => {
-    let failed = false;
-    couchService.putDocumentWithFiles('resources', { _id: 'res-1' }, { 'a.pdf': file }).subscribe({ error: () => failed = true });
+  const conflict = (landed) => {
+    const results = [];
+    const errors = [];
+    couchService.putDocumentWithFiles('resources', { _id: 'res-1', _rev: '2-a' }, { 'a.pdf': file })
+      .subscribe({ next: res => results.push(res), error: error => errors.push(error.status) });
     httpMock.expectOne(request => request.url.endsWith('/time')).flush(1000);
-    const put = httpMock.expectOne(request => request.method === 'PUT');
+    httpMock.expectOne(request => request.method === 'PUT').flush({ error: 'conflict' }, { status: 409, statusText: 'Conflict' });
+    httpMock.expectOne(request => request.method === 'GET' && request.url.endsWith('/resources/res-1')).flush(landed);
+    return { results, errors };
+  };
 
-    put.event({ type: HttpEventType.UploadProgress, loaded: 120, total: 300 });
-    expect(couchService.uploadProgress()).toBe(40);
-    put.error(new ProgressEvent('error'));
+  it('takes an edit\'s conflict as its own landed write when the next revision holds its files from that revision', () => {
+    const landed = { _id: 'res-1', _rev: '3-b', _attachments: { 'a.pdf': { stub: true, length: 4, revpos: 3 } } };
+    const { results, errors } = conflict(landed);
 
-    expect(failed).toBe(true);
-    expect(couchService.uploadProgress()).toBeNull();
+    expect(results).toEqual([ { ok: true, id: 'res-1', rev: '3-b' } ]);
+    expect(errors).toEqual([]);
+  });
+
+  it('keeps the conflict when the next revision is another member\'s edit', () => {
+    const edited = { _id: 'res-1', _rev: '3-b', _attachments: { 'a.pdf': { stub: true, length: 4, revpos: 2 } } };
+    const { results, errors } = conflict(edited);
+
+    expect(results).toEqual([]);
+    expect(errors).toEqual([ 409 ]);
+  });
+
+  it('hands a create\'s conflict to the caller without reading the doc', () => {
+    const errors = [];
+    couchService.putDocumentWithFiles('resources', { _id: 'res-1' }, { 'a.pdf': file })
+      .subscribe({ error: error => errors.push(error.status) });
+    httpMock.expectOne(request => request.url.endsWith('/time')).flush(1000);
+    httpMock.expectOne(request => request.method === 'PUT').flush({ error: 'conflict' }, { status: 409, statusText: 'Conflict' });
+
+    expect(errors).toEqual([ 409 ]);
   });
 
   it('returns the bulk docs response without failing', () => {

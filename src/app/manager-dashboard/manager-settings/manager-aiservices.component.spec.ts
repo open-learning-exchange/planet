@@ -5,7 +5,7 @@ import { BehaviorSubject, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AiChatService } from '@shared/ai/ai-chat.service';
-import { baseContextPrompt } from '@shared/ai/ai-prompts.constants';
+import { baseContextPrompt, courseHelpPrompt } from '@shared/ai/ai-prompts.constants';
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { StateService } from '@shared/state.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
@@ -106,6 +106,18 @@ describe('ManagerAIServicesComponent', () => {
     component.configForm.controls.generalChatPrompt.setValue('   ');
     component.saveConfig();
     expect(savedPrompt()).toEqual(baseContextPrompt.trim());
+  });
+
+  it('writes the default course assistant prompt on a planet set up before it, keeping the general one', () => {
+    const component = createComponent({ _id: 'configuration', promptProfiles: { general_chat: 'Old prompt' } });
+
+    expect(component.configForm.controls.courseChatPrompt.value).toEqual('');
+    component.saveConfig();
+
+    expect(configurationService.patchLocalConfiguration.mock.lastCall[0].promptProfiles).toEqual({
+      general_chat: 'Old prompt',
+      course_help: courseHelpPrompt.trim()
+    });
   });
 
   it('shows a failed list, and Try again reloads the providers and the failed keys', () => {

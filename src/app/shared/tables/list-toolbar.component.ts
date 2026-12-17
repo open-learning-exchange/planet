@@ -1,12 +1,13 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
-  Component, ContentChild, DestroyRef, ElementRef, TemplateRef, ViewChild, ViewEncapsulation, afterRenderEffect, effect, input, output,
-  signal, viewChild
+  Component, ContentChild, DestroyRef, ElementRef, TemplateRef, ViewChild, ViewEncapsulation, afterRenderEffect, computed, effect, input,
+  output, signal, viewChild
 } from '@angular/core';
 import { MatBadge } from '@angular/material/badge';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatChip, MatChipRemove, MatChipSet } from '@angular/material/chips';
-import { MatBottomSheet, MatBottomSheetRef } from '@angular/material/bottom-sheet';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import { MatDialog } from '@angular/material/dialog';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { MatToolbar, MatToolbarRow } from '@angular/material/toolbar';
@@ -51,6 +52,7 @@ export class ListToolbarComponent {
 
   readonly activeFilters = input<ActiveFilter[]>([]);
   readonly searchValue = input('');
+  readonly foldFilters = input(false);
   readonly clearFilters = output<void>();
   readonly searchOpen = signal(false);
   readonly searchRowId = `list-toolbar-search-${ListToolbarComponent.nextId++}`;
@@ -58,12 +60,14 @@ export class ListToolbarComponent {
   @ContentChild('listSearch') searchTemplate: TemplateRef<unknown>;
   @ContentChild('listFilters') filtersTemplate: TemplateRef<unknown>;
   @ViewChild('filtersSheet') filtersSheet: TemplateRef<unknown>;
-  readonly compact = this.deviceInfoService.isTabletOrSmaller;
-  private sheetRef: MatBottomSheetRef | null = null;
+  readonly narrow = this.deviceInfoService.isTabletOrSmaller;
+  readonly compact = computed(() => this.foldFilters() || this.narrow());
+  private closeOpenFilters: (() => void) | null = null;
 
   constructor(
     private deviceInfoService: DeviceInfoService,
     private bottomSheet: MatBottomSheet,
+    private dialog: MatDialog,
     destroyRef: DestroyRef
   ) {
     effect(() => {
@@ -76,15 +80,25 @@ export class ListToolbarComponent {
   }
 
   openFilters() {
-    if (this.sheetRef) {
+    if (this.closeOpenFilters) {
       return;
     }
-    this.sheetRef = this.bottomSheet.open(this.filtersSheet, { panelClass: 'list-filters-sheet', autoFocus: 'dialog' });
-    this.sheetRef.afterDismissed().subscribe(() => this.sheetRef = null);
+    if (this.narrow()) {
+      const sheetRef = this.bottomSheet.open(this.filtersSheet, { panelClass: 'list-filters-sheet', autoFocus: 'dialog' });
+      this.closeOpenFilters = () => sheetRef.dismiss();
+      sheetRef.afterDismissed().subscribe(() => this.closeOpenFilters = null);
+    } else {
+      const panelRef = this.dialog.open(this.filtersSheet, {
+        panelClass: 'list-filters-panel', position: { top: '0', right: '0' }, width: '24rem', height: '100vh',
+        backdropClass: 'cdk-overlay-transparent-backdrop', autoFocus: 'dialog', ariaLabel: $localize`Filters`
+      });
+      this.closeOpenFilters = () => panelRef.close();
+      panelRef.afterClosed().subscribe(() => this.closeOpenFilters = null);
+    }
   }
 
   closeFilters() {
-    this.sheetRef?.dismiss();
+    this.closeOpenFilters?.();
   }
 
 

@@ -27,6 +27,13 @@ describe('survey aggregates', () => {
       .toMatchObject({ counts: [ { label: 'Red', count: 1 } ], selections: 1, answered: 1 });
   });
 
+  it('counts an answer saved before its question became multiple choice', () => {
+    const questions = [ { type: 'selectMultiple', choices: [ { id: 'a', text: 'Red' }, { id: 'b', text: 'Blue' } ] } ];
+
+    expect(aggregateSurvey(questions, [ answers({ id: 'b', text: 'Blue' }) ]).questions[0])
+      .toMatchObject({ counts: [ { label: 'Red', count: 0 }, { label: 'Blue', count: 1 } ], answered: 1 });
+  });
+
   it('counts multiple choice responses that answered, and their selections', () => {
     const questions = [ { type: 'input' }, { type: 'selectMultiple', choices: [ { id: 'a', text: 'Red' }, { id: 'b', text: 'Blue' } ] } ];
     const submissions = [

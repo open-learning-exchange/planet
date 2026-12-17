@@ -103,7 +103,6 @@
 
 textarea {
   resize: none;
-  height: 100px;
 }
 
 .send-button-wrapper {
@@ -112,4 +111,14 @@ textarea {
   right: 8px;
   transform: translateY(-50%);
   display: inline-block;
+}
+
+.conversation-sources {
+  margin: 0 16px 8px;
+  font-size: 0.85em;
+  color: v.$grey-text;
+}
+
+.conversation-source:not(:last-child)::after {
+  content: ';';
 }

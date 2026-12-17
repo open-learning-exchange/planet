@@ -6,7 +6,7 @@ export interface Configuration {
   code: string;
   parentCode: string;
   models: Record<string, string>;
-  promptProfiles: { general_chat: string };
+  promptProfiles: { general_chat: string; course_help: string };
 }
 
 let snapshot: Configuration | undefined;
@@ -29,7 +29,10 @@ const toConfiguration = (doc: any): Configuration => ({
   'code': stringOrEmpty(doc.code),
   'parentCode': stringOrEmpty(doc.parentCode),
   'models': stringsOnly(doc.models),
-  'promptProfiles': { 'general_chat': stringOrEmpty(doc.promptProfiles?.general_chat) }
+  'promptProfiles': {
+    'general_chat': stringOrEmpty(doc.promptProfiles?.general_chat),
+    'course_help': stringOrEmpty(doc.promptProfiles?.course_help)
+  }
 });
 
 const read = async (): Promise<Configuration> => {

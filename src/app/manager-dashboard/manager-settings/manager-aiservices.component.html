@@ -39,7 +39,7 @@
 
       <mat-card class="card">
         <mat-card-header>
-          <mat-card-title i18n>Chat Prompt</mat-card-title>
+          <mat-card-title i18n>Chat Prompts</mat-card-title>
         </mat-card-header>
           <mat-card-content>
             <div class="instructions">
@@ -53,6 +53,19 @@
                   <mat-panel-title i18n>Default prompt</mat-panel-title>
                 </mat-expansion-panel-header>
                 <p class="default-prompt">{{ defaultPrompt }}</p>
+              </mat-expansion-panel>
+            </div>
+            <div class="instructions">
+              <mat-form-field class="full-width">
+                <mat-label i18n>Course assistant prompt</mat-label>
+                <textarea matInput formControlName="courseChatPrompt"></textarea>
+                <mat-hint i18n>Leave blank to use the default prompt</mat-hint>
+              </mat-form-field>
+              <mat-expansion-panel class="mat-elevation-z0">
+                <mat-expansion-panel-header>
+                  <mat-panel-title i18n>Default prompt</mat-panel-title>
+                </mat-expansion-panel-header>
+                <p class="default-prompt">{{ defaultCourseHelpPrompt }}</p>
               </mat-expansion-panel>
             </div>
           </mat-card-content>

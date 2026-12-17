@@ -51,6 +51,8 @@ describe('SubmissionsResultsComponent', () => {
     expect(labelledScale).toMatchObject({
       labels: [ [ '1', 'Poor' ], '2', [ '3', 'Good' ] ], options: { scales: { x: { ticks: { autoSkip: false } } } }
     });
+    expect(select.picks.map(pick => [ pick.choiceId, pick.count ])).toEqual([ [ 'a', 2 ], [ 'b', 1 ] ]);
+    expect(ratingScale.picks).toEqual([]);
   });
 
 });

@@ -4,7 +4,8 @@ const mocks = vi.hoisted(() => ({
   'get': vi.fn(),
   'insert': vi.fn(),
   'aiChat': vi.fn(),
-  'providerClient': vi.fn()
+  'providerClient': vi.fn(),
+  'promptProfiles': { 'general_chat': '', 'course_help': '' }
 }));
 
 vi.mock('../../../config/couch.config', () => ({
@@ -16,7 +17,7 @@ vi.mock('../utils/chat-helpers.utils', async (importOriginal) => ({
   ...await importOriginal<typeof import('../utils/chat-helpers.utils')>(), 'aiChat': mocks.aiChat
 }));
 vi.mock('../../../services/config.service', () => ({
-  'getConfiguration': async () => ({ 'promptProfiles': { 'general_chat': '' } })
+  'getConfiguration': async () => ({ 'promptProfiles': mocks.promptProfiles })
 }));
 vi.mock('../providers/clients', () => ({ 'providerClient': mocks.providerClient }));
 
@@ -39,7 +40,7 @@ describe('chat ownership', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.insert.mockResolvedValue({ 'id': 'chat-1', 'rev': '2-b' });
-    mocks.aiChat.mockResolvedValue('An answer');
+    mocks.aiChat.mockResolvedValue({ 'text': 'An answer', 'citations': [] });
     mocks.providerClient.mockResolvedValue({ 'name': 'openai', 'client': {}, 'model': 'model-test' });
   });
 
@@ -69,12 +70,12 @@ describe('chat ownership', () => {
     expect(mocks.providerClient).not.toHaveBeenCalled();
   });
 
-  it('streams a turn it does not save without the Planet prompt', async () => {
+  it('streams a turn it does not save as one-shot, without the Planet prompt', async () => {
     const send = vi.fn();
     await chatNoSave('Analyse this survey', { 'name': 'openai' }, undefined, send);
 
     const turn = [ { 'role': 'user', 'content': 'Analyse this survey' } ];
-    expect(mocks.aiChat).toHaveBeenCalledWith(turn, expect.anything(), '', undefined, send);
+    expect(mocks.aiChat).toHaveBeenCalledWith(turn, expect.anything(), '', undefined, send, true);
   });
 
   it('answers a conversation that no longer exists with 404', async () => {
@@ -129,7 +130,7 @@ describe('chat saving', () => {
     vi.clearAllMocks();
     mocks.get.mockResolvedValue(amaraConversation);
     mocks.insert.mockResolvedValue({ 'id': 'chat-1', 'rev': '2-b' });
-    mocks.aiChat.mockResolvedValue('One of three equal parts.');
+    mocks.aiChat.mockResolvedValue({ 'text': 'One of three equal parts.', 'citations': [] });
     mocks.providerClient.mockResolvedValue({ 'name': 'openai', 'client': {}, 'model': 'model-test' });
   });
 
@@ -181,6 +182,19 @@ describe('chat saving', () => {
     expect(mocks.insert).not.toHaveBeenCalled();
   });
 
+  it('keeps a reply\'s citations on its turn and returns them, and adds no field to a turn without any', async () => {
+    const citations = [ { 'title': 'fractions.pdf', 'startPage': 4, 'endPage': 4, 'quote': 'A third is one of three equal parts.' } ];
+    mocks.aiChat.mockResolvedValueOnce({ 'text': 'One of three equal parts.', citations });
+
+    const reply = await chat({ 'content': 'And a third?', '_id': 'chat-1' }, amara, false);
+    await chat({ 'content': 'And a quarter?', '_id': 'chat-1' }, amara, false);
+
+    const [ cited, uncited ] = mocks.insert.mock.calls.map(([ doc ]) => doc.conversations.at(-1));
+    expect(reply.citations).toEqual(citations);
+    expect(cited.citations).toEqual(citations);
+    expect(uncited).not.toHaveProperty('citations');
+  });
+
   it('records the provider that answered', async () => {
     mocks.providerClient.mockResolvedValue({ 'name': 'deepseek', 'client': {}, 'model': 'model-test' });
 
@@ -193,5 +207,42 @@ describe('chat saving', () => {
     await chat({ 'content': `${'a'.repeat(58)}😀 and what comes after` }, amara, false);
 
     expect(mocks.insert.mock.lastCall?.[0].title).toEqual(`${'a'.repeat(58)}😀…`);
+  });
+});
+
+describe('chat prompts', () => {
+  const instructions = () => mocks.aiChat.mock.lastCall?.[2];
+  const step = { 'type': 'coursestep', 'data': 'Fractions: halves and thirds' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.promptProfiles = { 'general_chat': 'GENERAL PROMPT', 'course_help': 'COURSE PROMPT' };
+    mocks.insert.mockResolvedValue({ 'id': 'chat-1', 'rev': '1-a' });
+    mocks.aiChat.mockResolvedValue({ 'text': 'What have you tried so far?', 'citations': [] });
+    mocks.providerClient.mockResolvedValue({ 'name': 'openai', 'client': {}, 'model': 'model-test' });
+  });
+
+  it('coaches a course step chat and answers a general one', async () => {
+    await chat({ 'content': 'Which of these is a third?', 'context': step }, amara, false);
+    expect(instructions()).toEqual('COURSE PROMPT');
+
+    await chat({ 'content': 'Hello', 'context': '' }, amara, false);
+    expect(instructions()).toEqual('GENERAL PROMPT');
+  });
+
+  it('keeps coaching when the step chat continues without resending its context', async () => {
+    mocks.get.mockResolvedValue({ ...brianConversation, 'user': 'amara', 'context': step });
+
+    await chat({ 'content': 'Is it the second one?', '_id': 'chat-1' }, amara, false);
+
+    expect(instructions()).toEqual('COURSE PROMPT');
+  });
+
+  it('gives a step chat the general prompt until a manager saves a course prompt', async () => {
+    mocks.promptProfiles = { 'general_chat': 'GENERAL PROMPT', 'course_help': '' };
+
+    await chat({ 'content': 'Which of these is a third?', 'context': step }, amara, false);
+
+    expect(instructions()).toEqual('GENERAL PROMPT');
   });
 });

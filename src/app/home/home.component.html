@@ -56,6 +56,7 @@
         <button mat-icon-button *planetAuthorizedRoles="'only,health'" i18n-title title="Health" routerLink="/health"><mat-icon>local_hospital</mat-icon></button>
       }
     }
+    <planet-upload-indicator></planet-upload-indicator>
     @if (layout === 'classic' && !forceModern) {
       <button mat-icon-button routerLink="/chat" i18n-title title="AI Chat"><mat-icon>question_answer</mat-icon></button>
       <button mat-icon-button planetFeedback i18n-title title="Submit Feedback"><mat-icon svgIcon="feedback"></mat-icon></button>
