@@ -346,7 +346,6 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
               tap(() => this.planetMessageService.showMessage(message))
             )
           });
-          // Course steps store this doc, so it goes back without the cover's inlined image data
           this.afterResourceUpdate($localize`Uploading: ${newResource.title}`, newResource);
         }, (err) => this.saveFailed(err));
       } else if (JSON.stringify(existingData) !== JSON.stringify(newResource) || !deepEqual(currentTags, this.tags.value) || coverChanged) {
