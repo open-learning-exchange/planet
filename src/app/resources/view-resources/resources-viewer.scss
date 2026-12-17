@@ -53,33 +53,12 @@ $full-height: 100cqh;
     gap: 0.5rem;
     max-height: $full-height;
     min-width: 0;
-
-    .csv-table-wrapper {
-      flex: 1 1 auto;
-      min-height: 0;
-      min-width: 0;
-      overflow: auto;
-
-      table {
-        max-width: none;
-        min-width: max-content;
-        width: 100%;
-      }
-
-      th,
-      td {
-        max-width: 20rem;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-    }
   }
 
   .pdf-toolbar {
     position: absolute;
     bottom: 10px;
-    right: 10px;
+    left: 10px;
     background-color: rgba(0, 0, 0, 0.5);
 
     .fullscreen-button {
