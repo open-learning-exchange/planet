@@ -21,10 +21,6 @@ import { CustomValidators } from '../validators/custom-validators';
 import { ValidatorService } from '../validators/validator.service';
 import { memberCompare } from './teams.utils';
 
-/**
- * Interface for transaction documents in CouchDB
- * Add to gateway API endpoint also if adding field here
- */
 export interface TransactionDoc {
   _id?: string;
   _rev?: string;
