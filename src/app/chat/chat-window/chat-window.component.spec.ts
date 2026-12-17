@@ -1,4 +1,6 @@
+import { ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { FormGroupDirective } from '@angular/forms';
 import { BehaviorSubject, NEVER, Observable, of, Subject, throwError } from 'rxjs';
 
 import { AiChatService } from '@shared/ai/ai-chat.service';
@@ -14,6 +16,7 @@ describe('ChatWindowComponent streaming', () => {
   let showAlert: ReturnType<typeof vi.fn>;
   let conversation$: Observable<Partial<Conversation>>;
   let sent: any;
+  let completion: Subject<any>;
 
   const select = (_id: string) => selectedConversation.next({ _id, title: `Chat ${_id}` });
 
@@ -23,6 +26,7 @@ describe('ChatWindowComponent streaming', () => {
 
   const sendTurn = (openConversation?: string, pickedProvider?: string) => {
     stream = new Subject<ChatStreamMessage>();
+    completion = new Subject<any>();
     selectedConversation = new BehaviorSubject<SelectedConversation | null>(null);
     sendConversationSaved = vi.fn();
     showAlert = vi.fn();
@@ -35,6 +39,7 @@ describe('ChatWindowComponent streaming', () => {
               sent = data;
               return stream;
             },
+            getPrompt: () => completion,
             selectedConversationId$: selectedConversation,
             newChatSelected$: NEVER,
             toggleAIService$: pickedProvider ? of(pickedProvider) : NEVER,
@@ -51,7 +56,8 @@ describe('ChatWindowComponent streaming', () => {
     TestBed.overrideComponent(ChatWindowComponent, { set: { template: '', imports: [] } });
     const component = TestBed.createComponent(ChatWindowComponent).componentInstance;
     component.ngOnInit();
-    vi.spyOn(component, 'scrollTo').mockImplementation(() => {});
+    component.promptFormDirective = new FormGroupDirective([], []);
+    component.promptFormDirective.form = component.promptForm;
     if (openConversation) {
       select(openConversation);
     }
@@ -107,14 +113,28 @@ describe('ChatWindowComponent streaming', () => {
     expect(component.spinnerOn).toBe(true);
   });
 
-  it('keeps a draft typed during the reply and tells the sidebar which conversation was saved', () => {
+  it('clears the prompt on send, keeps a draft typed during the reply and tells the sidebar which conversation was saved', () => {
     const component = sendTurn();
+    expect(component.promptForm.controls.prompt.value).toBe('');
 
     component.promptForm.controls.prompt.setValue('Next question');
     stream.next({ type: 'final', completionText: 'Hello', couchDBResponse: { id: 'c', rev: '1-a' } });
 
     expect(component.promptForm.controls.prompt.value).toBe('Next question');
     expect(sendConversationSaved).toHaveBeenCalledWith('c');
+  });
+
+  it('shows the question at once without streaming, and fills the reply in under it', () => {
+    const component = sendTurn();
+    stream.next({ type: 'final', completionText: 'Hello', couchDBResponse: { id: 'c', rev: '1-a' } });
+    component.streaming = false;
+
+    component.promptForm.controls.prompt.setValue('Again');
+    component.submitPrompt();
+    expect(component.conversations[1]).toEqual(expect.objectContaining({ query: 'Again', response: '' }));
+
+    completion.next({ chat: 'Answer', couchDBResponse: { id: 'c', rev: '2-b' } });
+    expect(component.conversations[1]).toEqual(expect.objectContaining({ query: 'Again', response: 'Answer', error: false }));
   });
 
   it('clears the window when a conversation fails to load, so selecting it again retries', () => {
@@ -141,5 +161,70 @@ describe('ChatWindowComponent streaming', () => {
     expect(component.conversations).toEqual([ { id: 'b1', query: 'B question', response: 'B answer' } ]);
     expect(component.selectedConversationId).toBe('b');
     expect(showAlert).not.toHaveBeenCalled();
+  });
+
+  const scroller = (component: ChatWindowComponent) => {
+    let top = 0;
+    const container = {
+      clientHeight: 300,
+      scrollHeight: 1000,
+      get scrollTop() {
+        return top;
+      },
+      set scrollTop(value: number) {
+        top = Math.min(value, this.scrollHeight - this.clientHeight);
+      }
+    };
+    component.chatContainer = new ElementRef(container as unknown as HTMLElement);
+    const grow = (height: number) => {
+      container.scrollHeight = height;
+      component.followMessages();
+    };
+    return { container, grow };
+  };
+
+  it('follows a growing reply only while the reader is at the bottom', () => {
+    const component = sendTurn();
+    const { container, grow } = scroller(component);
+
+    grow(1000);
+    grow(1060);
+    expect(container.scrollTop).toBe(760);
+
+    container.scrollTop = 600;
+    grow(1120);
+    expect(container.scrollTop).toBe(600);
+
+    container.scrollTop = 820;
+    grow(1180);
+    expect(container.scrollTop).toBe(880);
+  });
+
+  it('keeps the latest message in view when the prompt box grows under it', () => {
+    const component = sendTurn();
+    const { container, grow } = scroller(component);
+    grow(1000);
+
+    container.clientHeight = 200;
+    component.followMessages();
+
+    expect(container.scrollTop).toBe(800);
+  });
+
+  it('jumps to the latest message when a conversation opens or a question is sent, wherever the reader was', () => {
+    const component = sendTurn();
+    const { container, grow } = scroller(component);
+    grow(1000);
+
+    container.scrollTop = 0;
+    select('b');
+    grow(2000);
+    expect(container.scrollTop).toBe(1700);
+
+    container.scrollTop = 0;
+    component.promptForm.controls.prompt.setValue('Again');
+    component.submitPrompt();
+    grow(2100);
+    expect(container.scrollTop).toBe(1800);
   });
 });
