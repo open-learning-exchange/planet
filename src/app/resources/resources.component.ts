@@ -61,7 +61,8 @@ import { SearchFieldComponent } from '@shared/search/search-field.component';
 import { ResourcesService } from './resources.service';
 import { environment } from '../../environments/environment';
 import {
-  formatResourceAttachmentSize, hasResourceFile, resourceAttachmentFilename, resourceCoverUrl, resourceFileType, resourceFileTypeValue
+  formatResourceAttachmentSize, hasResourceFile, resourceAttachmentFilename, resourceCoverUrl, resourceDownloadFilename, resourceFileType,
+  resourceFileTypeValue
 } from './resources.utils';
 import { ResourcesSearchComponent, resourcesSearchCategories } from './search-resources/resources-search.component';
 import { levelList } from './resources.constants';
@@ -271,6 +272,7 @@ export class ResourcesComponent implements OnInit, AfterViewInit, OnDestroy {
         ...resource,
         libraryInfo: myLibraryIndex > -1,
         downloadUrl: downloadFilename ? this.urlPrefix + couchAttachmentPath(resource._id, downloadFilename) : '',
+        downloadName: resourceDownloadFilename(resource.doc.title, downloadFilename),
         downloadFileSize: formatResourceAttachmentSize(resource.doc, downloadFilename),
         fileTypeLabel: resourceFileType(resource.doc)?.label,
         coverUrl: resourceCoverUrl(resource.doc, this.parent ? this.planetConfiguration.parentDomain : undefined)
