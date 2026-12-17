@@ -124,7 +124,7 @@ export class CustomValidators {
   }
 
   private static formDateToString(ac: AbstractControl<Date | string | null>): string {
-    return (ac.value ?? '').toString();
+    return ac.value ? new Date(ac.value).toDateString() : '';
   }
 
   // Start time becomes required if end time exists

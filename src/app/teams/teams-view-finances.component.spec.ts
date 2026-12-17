@@ -153,6 +153,19 @@ describe('TeamsViewFinancesComponent', () => {
     expect(component.balanceChart.datasets[0].data).toEqual([ 750, 1250, 1150 ]);
   });
 
+  it('should show a zero amount in the column of its type', () => {
+    component.finances = [
+      ...mockFinances,
+      { _id: 'tx-4', date: new Date('2026-07-12T10:00:00Z').getTime(), description: 'Zero', type: 'credit', amount: 0, status: 'active' }
+    ];
+    component.ngOnChanges();
+    fixture.detectChanges();
+    const cellText = (column: string) => fixture.nativeElement.querySelector(`mat-cell.mat-column-${column}`).textContent.trim();
+
+    expect(cellText('credit')).toBe('+$0.00');
+    expect(cellText('debit')).toBe('');
+  });
+
   it('should bind MatSort to the table data source', () => {
     expect(component.table.sort).toBeTruthy();
   });
