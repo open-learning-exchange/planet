@@ -1,7 +1,7 @@
 <form (ngSubmit)="onSubmit()" class="login-form" [formGroup]="userForm">
   <mat-form-field class="full-width">
     <mat-label i18n>Username</mat-label>
-    <input matInput name="name" formControlName = "name" planetLowercase planetRestrictDiacritics autofocus required/>
+    <input matInput name="name" formControlName = "name" maxlength="25" planetLowercase planetRestrictDiacritics autofocus required/>
     <mat-error>
       <planet-form-error-messages [control]="userForm.controls.name"></planet-form-error-messages>
     </mat-error>
