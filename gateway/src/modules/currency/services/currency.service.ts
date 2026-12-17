@@ -5,9 +5,6 @@ import { getKeys } from '../../../services/keys.service';
 
 export const CURRENCY_PROVIDER = 'openexchangerates';
 
-/**
- * Interface for transaction documents in CouchDB
- */
 export interface TransactionDoc {
   _id?: string;
   _rev?: string;
@@ -95,7 +92,6 @@ export const getCurrencyRate = async (req: Request<CurrencyParams>, res: Respons
 
   const response = await fetchCurrencyRate(dateString);
   if (response.error) {
-    // See https://docs.openexchangerates.org/reference/errors for error format from API
     return res.status(response.status || 400).json({
       'error': response.message || response.error,
       'message': response.description || response.message || 'Request to currency exchange API failed.'
@@ -108,9 +104,6 @@ export const getCurrencyRate = async (req: Request<CurrencyParams>, res: Respons
 
 };
 
-/**
- * Validates transaction data
- */
 const validateTransaction = (data: any): void => {
   const requiredFields = [ 'teamId', 'teamType', 'teamPlanetCode', 'type', 'amount', 'date', 'description' ];
 
@@ -133,11 +126,6 @@ const validateTransaction = (data: any): void => {
   }
 };
 
-/**
- * Create or update a transaction document in CouchDB
- * @param req - Express request with transaction data
- * @param res - Express response
- */
 export const submitTransaction = async (req: Request, res: Response): Promise<void> => {
   try {
     const {
@@ -181,10 +169,8 @@ export const submitTransaction = async (req: Request, res: Response): Promise<vo
       _rev,
       ...(exchangeRate ? { exchangeRate } : {}),
       ...(status ? { status } : {}),
-      // _attachments will be set by the caller if needed
     };
 
-    // Save document to CouchDB
     const response = await teamsDB.insert(transactionDoc);
 
     res.status(201).json({
