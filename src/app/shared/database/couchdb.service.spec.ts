@@ -162,6 +162,23 @@ describe('CouchService', () => {
     expect(errors).toEqual([ 409 ]);
   });
 
+  it('returns the bulk docs response without failing', () => {
+    let result: any;
+    couchService.bulkDocs('tags', []).subscribe(res => result = res);
+    httpMock.expectOne(request => request.url.endsWith('/time')).flush(1000);
+    httpMock.expectOne(request => request.url.endsWith('/tags/_bulk_docs')).flush([]);
+
+    expect(result.res).toEqual([]);
+  });
+
+  it('reads the id and rev of a gateway update from its CouchDB response', () => {
+    let result: any;
+    couchService.updateDocumentGateway('/currency', { name: 'a' }).subscribe(res => result = res);
+    httpMock.expectOne(request => request.url.endsWith('/time')).flush(1000);
+    httpMock.expectOne(environment.gatewayAddress + '/currency').flush({ couchDBResponse: { id: 'doc-1', rev: '1-a' } });
+
+    expect(result.doc).toEqual(expect.objectContaining({ _id: 'doc-1', _rev: '1-a' }));
+  });
 });
 
 describe('CouchService findAll', () => {
