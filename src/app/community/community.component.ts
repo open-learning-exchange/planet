@@ -192,9 +192,11 @@ export class CommunityComponent implements OnInit, OnDestroy {
     });
     const newsSortValue = (item: any) => item.sharedDate || item.doc.time;
     this.newsService.newsUpdated$.pipe(takeUntil(this.onDestroy$)).subscribe(news => {
-      this.news = news.sort((a, b) => newsSortValue(b) - newsSortValue(a));
+      if (news) {
+        this.news = news.sort((a, b) => newsSortValue(b) - newsSortValue(a));
+      }
       this.newsLoading = false;
-    }, () => this.newsLoading = false);
+    });
     this.usersService.usersListener(true).pipe(takeUntil(this.onDestroy$)).subscribe(users => {
       if (!this.isRemoteExchange) {
         this.setCouncillors(users);
