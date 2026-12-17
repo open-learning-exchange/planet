@@ -79,7 +79,6 @@ const fetchCurrencyRate = async (date: string) => {
       date
     };
   } catch (error: any) {
-    // Do not throw error here so transactions can be updated even if currency service unavailable/errors
     return error.error ? error : { 'status': 502, 'error': error.cause?.code || 'fetch failed', 'description': error.message };
   }
 };
