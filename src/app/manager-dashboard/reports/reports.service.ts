@@ -329,9 +329,9 @@ export class ReportsService {
     });
   }
 
-  getVoicesCreated() {
-    return this.couchService.get('news/_all_docs', { params: { include_docs: 'true' } })
-      .pipe(map((data: any) => data.rows.map((row: any) => row.doc).filter((doc: any) => !doc.deletedDate)));
+  getVoicesCreated(planetCode: string) {
+    return this.couchService.findAll('news', this.selector(planetCode))
+      .pipe(map((voices: any[]) => voices.filter((voice: any) => !voice.deletedDate)));
   }
 
   groupVoicesCreated(voices: any[]) {

@@ -104,7 +104,9 @@
         <ng-container *ngTemplateOutlet="chartWithActions; context: { chartId: 'resourceViewChart' }"></ng-container>
         <ng-container *ngTemplateOutlet="chartWithActions; context: { chartId: 'courseViewChart' }"></ng-container>
         <ng-container *ngTemplateOutlet="chartWithActions; context: { chartId: 'stepCompletedChart' }"></ng-container>
-        <ng-container *ngTemplateOutlet="chartWithActions; context: { chartId: 'chatUsageChart' }"></ng-container>
+        <div [hidden]="codeParam">
+          <ng-container *ngTemplateOutlet="chartWithActions; context: { chartId: 'chatUsageChart' }"></ng-container>
+        </div>
         <ng-container *ngTemplateOutlet="chartWithActions; context: { chartId: 'voicesCreatedChart' }"></ng-container>
         <div class="reports-summary">
           <section>
@@ -367,10 +369,11 @@
         </div>
       </mat-tab>
       <mat-tab i18n-label label="Chat">
-        @if (chatLoading) {
+        @if (codeParam) {
+          <div class="view-container loading-message" i18n>Chats stay on the planet they were created on, so they aren't counted here.</div>
+        } @else if (chatLoading) {
           <planet-loading-spinner text="Loading reports..." i18n-text></planet-loading-spinner>
-        }
-        @if (!chatLoading && (!chatActivities?.filteredData || chatActivities.filteredData.length === 0)) {
+        } @else if (!chatActivities?.filteredData || chatActivities.filteredData.length === 0) {
           <div class="view-container loading-message" i18n>
           No data found
         </div>
