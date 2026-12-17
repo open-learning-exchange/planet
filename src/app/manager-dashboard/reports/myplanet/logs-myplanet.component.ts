@@ -132,7 +132,6 @@ export class LogsMyPlanetComponent extends MyPlanetFiltersBase implements OnInit
   }
 
   getApkLogs() {
-    // myPlanet saves time as text
     const time = { $gte: `${this.startDate.getTime()}`, $lte: `${endOfDay(this.endDate).getTime()}` };
     return this.couchService.findAll('apk_logs', findDocuments({ time })).pipe(
       catchError(() => {
