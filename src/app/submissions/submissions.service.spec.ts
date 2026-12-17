@@ -9,7 +9,7 @@ import { attemptPasses } from '../courses/courses.utils';
 
 describe('SubmissionsService survey exports', () => {
   let service: SubmissionsService;
-  let dialogsLoadingService: { stop: ReturnType<typeof vi.fn> };
+  let dialogsLoadingService: { stop: ReturnType<typeof vi.fn>, status: { set: ReturnType<typeof vi.fn> } };
   let planetMessageService: { showAlert: ReturnType<typeof vi.fn>, showMessage: ReturnType<typeof vi.fn> };
   let pdfService: { download: ReturnType<typeof vi.fn> };
   let couchService: {
@@ -35,7 +35,7 @@ describe('SubmissionsService survey exports', () => {
   };
 
   beforeEach(() => {
-    dialogsLoadingService = { stop: vi.fn() };
+    dialogsLoadingService = { stop: vi.fn(), status: { set: vi.fn() } };
     planetMessageService = { showAlert: vi.fn(), showMessage: vi.fn() };
     pdfService = { download: vi.fn().mockResolvedValue(undefined) };
     couchService = { post: vi.fn(), findAll: vi.fn(), get: vi.fn(), updateDocument: vi.fn(), datePlaceholder: 'NOW' };
@@ -326,8 +326,10 @@ describe('SubmissionsService survey exports', () => {
 
   });
 
-  it('streams the AI analysis as an unsaved turn, without the collector\'s age and gender', async () => {
-    const streamPrompt = vi.fn().mockReturnValue(of({ type: 'partial', response: 'Analy' }, { type: 'final', completionText: 'Analysis' }));
+  it('streams the AI analysis as an unsaved turn, without the collector\'s age and gender, saying while it thinks', async () => {
+    const streamPrompt = vi.fn().mockReturnValue(of(
+      { type: 'thinking', text: 'Reading' }, { type: 'partial', response: 'Analy' }, { type: 'final', completionText: 'Analysis' }
+    ));
     (service as any).chatService = { streamPrompt };
 
     const analysis = await service.analyseResponses(
@@ -339,6 +341,8 @@ describe('SubmissionsService survey exports', () => {
     expect(save).toBe(false);
     expect(content).not.toMatch(/"age"|"gender"|userInfo/);
     expect(analysis).toEqual({ chat: 'Analysis' });
+    expect(dialogsLoadingService.status.set.mock.calls.map(([ status ]) => status))
+      .toEqual([ 'AI is thinking...', 'AI is writing...', 'AI is writing...', null ]);
   });
 
   it('loads survey results with one trimmed query per survey copy', () => {
