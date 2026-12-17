@@ -2,7 +2,7 @@ import { Component, OnInit, OnDestroy, ViewChild } from '@angular/core';
 import { FormControl, FormGroup, NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
 import { Subject, forkJoin, of, combineLatest, race, interval, from } from 'rxjs';
-import { takeWhile, debounce, catchError, switchMap } from 'rxjs/operators';
+import { takeWhile, debounce, catchError, finalize, switchMap } from 'rxjs/operators';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconButton, MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -23,7 +23,7 @@ import { TagsService } from '@shared/forms/tags/tags.service';
 import { FormErrorMessagesComponent } from '@shared/forms/form-error-messages.component';
 import { PlanetMarkdownTextboxComponent } from '@shared/markdown/planet-markdown-textbox.component';
 import { PlanetTagInputComponent } from '@shared/forms/tags/planet-tag-input.component';
-import { SubmitDirective } from '@shared/dialogs/submit.directive';
+import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { FileUploadComponent, AttachmentInputState, ExistingAttachment, PendingAttachment } from '@shared/forms/file-upload.component';
 import {
   normalizeImage, NormalizedImage, UNPROCESSABLE_IMAGE_ERROR, withImageAttachment
@@ -60,7 +60,7 @@ type DateValue = number | string | CouchService['datePlaceholder'];
     MatToolbar, MatIconButton, MatIcon, ReactiveFormsModule, MatFormField,
     MatLabel, MatInput, MatError, FormErrorMessagesComponent, PlanetMarkdownTextboxComponent,
     MatAutocompleteTrigger, MatAutocomplete, MatOption, MatSelect, PlanetTagInputComponent,
-    CoursesStepComponent, MatButton, FileUploadComponent, SubmitDirective,
+    CoursesStepComponent, MatButton, FileUploadComponent,
     MatAccordion, MatExpansionPanel, MatExpansionPanelHeader, MatExpansionPanelTitle, TruncateTextPipe
   ]
 })
@@ -120,7 +120,8 @@ export class CoursesAddComponent implements OnInit, OnDestroy {
     private stateService: StateService,
     private planetStepListService: PlanetStepListService,
     private tagsService: TagsService,
-    private dialog: MatDialog
+    private dialog: MatDialog,
+    private dialogsLoadingService: DialogsLoadingService
   ) {
     this.createForm();
     this.onFormChanges();
@@ -325,8 +326,10 @@ export class CoursesAddComponent implements OnInit, OnDestroy {
       _attachments: this.savedCourse?._attachments
     };
     const addedCover = this.coverState?.added[0];
+    this.dialogsLoadingService.start();
     from(withImageAttachment(newCourse, 'coverFileName', this.coverState, (file, usedNames) => this.normalizedCover(file, usedNames))).pipe(
-      switchMap(course => this.saveCourseDocument(course))
+      switchMap(course => this.saveCourseDocument(course)),
+      finalize(() => this.dialogsLoadingService.stop())
     ).subscribe(() => {
       const message = (this.pageType === 'Edit' ? $localize`Edited course: ` : $localize`Added course: `) + courseInfo.courseTitle;
       this.courseChangeComplete(message);
@@ -354,6 +357,10 @@ export class CoursesAddComponent implements OnInit, OnDestroy {
   }
 
   onSubmit() {
+    // Leaving waits for a session check, so the form stays clickable after a create lands
+    if (this.isSaved) {
+      return;
+    }
     if (!this.courseForm.valid) {
       this.submitAttempted = true;
       this.isFormExpanded = true;

@@ -107,6 +107,38 @@ describe('ChatWindowComponent streaming', () => {
     expect(component.spinnerOn).toBe(true);
   });
 
+  it('keeps the model\'s thinking apart from the reply, headed by its latest step', () => {
+    const component = sendTurn();
+
+    stream.next({ type: 'thinking', text: '**Weigh' });
+    stream.next({ type: 'thinking', text: 'ing**\n\nThe options are' });
+
+    expect(component.conversations).toEqual([
+      expect.objectContaining({ response: 'Hel', thinking: 'Weighing\n\nThe options are', thinkingStep: 'Weighing' })
+    ]);
+  });
+
+  it('keeps the thinking once the reply starts, and stops it being live when the stream ends', () => {
+    const component = sendTurn();
+
+    stream.next({ type: 'thinking', text: 'Weighing.' });
+    expect(component.conversations[0].thinkingLive).toBe(true);
+    stream.next({ type: 'partial', response: 'lo' });
+    expect(component.conversations).toEqual([ expect.objectContaining({ thinking: 'Weighing.', thinkingLive: false }) ]);
+
+    stream.next({ type: 'thinking', text: ' Again.' });
+    component.ngOnDestroy();
+    expect(component.conversations[0].thinkingLive).toBe(false);
+  });
+
+  it('heads thinking without step titles by its last finished sentence, inline bold included', () => {
+    const component = sendTurn();
+
+    stream.next({ type: 'thinking', text: 'Try b = 1.\nThen **b** = 2. Check a' });
+
+    expect(component.conversations).toEqual([ expect.objectContaining({ thinkingStep: 'Then b = 2.' }) ]);
+  });
+
   it('keeps a draft typed during the reply and tells the sidebar which conversation was saved', () => {
     const component = sendTurn();
 

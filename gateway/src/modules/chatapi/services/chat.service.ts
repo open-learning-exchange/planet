@@ -6,14 +6,12 @@ import { HttpError } from '../../../middleware/errors';
 import { getConfiguration } from '../../../services/config.service';
 import { isPlainDocId, isUserConversationOwner } from '../utils/db.utils';
 import { aiChat, truncateText } from '../utils/chat-helpers.utils';
-import { AIProvider, ChatItem, ChatMessage } from '../models/chat.model';
+import { AIProvider, ChatItem, ChatMessage, StreamFrame } from '../models/chat.model';
 import { DbDoc } from '../models/db-doc.model';
 import { ProviderClient, providerClient } from '../providers/clients';
 
 const MAX_TURNS = 40;
 const TITLE_MAX_LENGTH = 60;
-// A reasoning model can think for minutes on a large prompt before its first word
-const ONE_SHOT_FIRST_TEXT_MS = 10 * 60 * 1000;
 
 const notOwner = () => new HttpError(403, 'Only the owner can continue this conversation');
 const missing = (error: any): never => {
@@ -64,10 +62,10 @@ async function addTurn(stored: DbDoc, session: SessionInfo, change: Partial<DbDo
  * @param data - Chat data including content and additional information
  * @param session - The member chatting, from the gateway's session check
  * @param stream - Boolean to set streaming on or off
- * @param callback - Callback function used when streaming is enabled
+ * @param sendFrame - Sends each reply and thinking frame when streaming is enabled
  * @returns Object with completion text and CouchDB save response
  */
-export async function chat(data: any, session: SessionInfo, stream?: boolean, callback?: (response: string) => void): Promise<{
+export async function chat(data: any, session: SessionInfo, stream?: boolean, sendFrame?: (frame: StreamFrame) => void): Promise<{
   completionText: string;
   couchSaveResponse: DocumentInsertResponse;
 }> {
@@ -84,7 +82,7 @@ export async function chat(data: any, session: SessionInfo, stream?: boolean, ca
 
   const instructions = (context && promptProfiles.course_help) || promptProfiles.general_chat;
 
-  const completionText = await aiChat(messages, provider, instructions, context, stream ? callback : undefined);
+  const completionText = await aiChat(messages, provider, instructions, context, stream ? sendFrame : undefined);
 
   const turn: ChatItem = { 'id': Date.now().toString(), 'query': content, 'response': completionText };
   const change = { 'aiProvider': provider.name, 'context': data.context };
@@ -101,7 +99,7 @@ export async function chatNoSave(
   content: any,
   aiProvider?: AIProvider,
   context?: any,
-  callback?: (response: string) => void
+  sendFrame?: (frame: StreamFrame) => void
 ): Promise<string> {
   const provider = await checkTurn(content, aiProvider);
   const messages: ChatMessage[] = [];
@@ -109,5 +107,5 @@ export async function chatNoSave(
   messages.push({ 'role': 'user', content });
 
   // One-off prompts such as survey analysis carry their own instructions, so they skip the Planet prompt
-  return await aiChat(messages, provider, '', context, callback, callback ? ONE_SHOT_FIRST_TEXT_MS : undefined);
+  return await aiChat(messages, provider, '', context, sendFrame);
 }
