@@ -80,7 +80,10 @@ export class TasksService {
     return {
       fields: [
         { placeholder: $localize`Task`, type: 'textbox', name: 'title', required: true },
-        { placeholder: $localize`Deadline`, type: 'date', name: 'deadline', required: true },
+        {
+          placeholder: $localize`Deadline`, type: 'date', name: 'deadline', required: true,
+          min: task.title ? undefined : new Date(new Date().setHours(0, 0, 0, 0))
+        },
         { placeholder: $localize`Deadline Time`, type: 'time', name: 'deadlineTime', required: true },
         { placeholder: $localize`Description`, type: 'markdown', name: 'description', required: false }
       ],

@@ -114,6 +114,8 @@ export class MeetupsAddComponent implements OnInit, CanComponentDeactivate {
   localizedDays = this.days.map((day, index) => ({ value: day, labelDate: new Date(2023, 0, 1 + index) }));
   meetupFrequency: string[] = [];
   initialFormValues = '';
+  private initialStartDate: string | Date | null = null;
+  private initialEndDate: string | Date | null = null;
   hasUnsavedChanges = false;
   private saved = false;
   private meetupBeingEdited: any;
@@ -196,6 +198,8 @@ export class MeetupsAddComponent implements OnInit, CanComponentDeactivate {
 
   private captureInitialState() {
     this.initialFormValues = this.serializeFormValue(this.meetupForm.getRawValue());
+    this.initialStartDate = this.meetupForm.controls.startDate.value;
+    this.initialEndDate = this.meetupForm.controls.endDate.value;
   }
 
   private serializeFormValue(formValue: any): string {
@@ -242,6 +246,20 @@ export class MeetupsAddComponent implements OnInit, CanComponentDeactivate {
       })
     }, {
       validators: CustomValidators.meetupTimeValidator()
+    });
+    this.endDateFollowsStart();
+  }
+
+  // An end the member hasn't changed moves with the start if it opened on the start's day, and otherwise is the later of its
+  // opening value and the start. It depends only on the current start because Material emits a value per keystroke, so an edit
+  // can pass through dates later than the one the member settles on.
+  private endDateFollowsStart() {
+    const { startDate, endDate } = this.meetupForm.controls;
+    startDate.valueChanges.subscribe(start => {
+      if (start && this.initialEndDate && endDate.pristine) {
+        const oneDay = new Date(this.initialStartDate).toDateString() === new Date(this.initialEndDate).toDateString();
+        endDate.setValue(oneDay || new Date(start) > new Date(this.initialEndDate) ? start : this.initialEndDate);
+      }
     });
   }
 
