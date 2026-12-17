@@ -1,5 +1,6 @@
 import {
-  formatResourceAttachmentSize, formatResourceAttachmentsSize, resourceAttachmentFilename, resourceFileType
+  formatResourceAttachmentSize, formatResourceAttachmentsSize, hasResourceFile, resourceAttachmentFilename, resourceCoverUrl,
+  resourceDownloadFilename, resourceFileNames, resourceFileType
 } from './resources.utils';
 
 describe('resource attachment utilities', () => {
@@ -51,6 +52,29 @@ describe('resource attachment utilities', () => {
     expect(formatResourceAttachmentSize({ openWhichFile: '', _attachments: attachments })).toBe('48.8 KB');
   });
 
+  it('leaves the cover out of the resource file', () => {
+    const coveredDoc = {
+      coverFileName: 'cover/photo.jpg',
+      _attachments: {
+        'cover/photo.jpg': { length: 40000, content_type: 'image/jpeg' },
+        'lesson.pdf': { length: 10240, content_type: 'application/pdf' }
+      }
+    };
+    expect(resourceFileNames(coveredDoc)).toEqual([ 'lesson.pdf' ]);
+    expect(resourceAttachmentFilename(coveredDoc)).toBe('lesson.pdf');
+    expect(resourceFileType(coveredDoc)?.value).toBe('pdf');
+    expect(formatResourceAttachmentsSize(coveredDoc)).toBe('10 KB');
+    expect(hasResourceFile(coveredDoc)).toBe(true);
+    expect(hasResourceFile({ ...coveredDoc, _attachments: { 'cover/photo.jpg': { length: 40000 } } })).toBe(false);
+  });
+
+  it('builds a cover URL only when the cover is attached', () => {
+    const doc = { _id: 'r1', coverFileName: 'cover/photo.jpg', _attachments: { 'cover/photo.jpg': {}, 'lesson.pdf': {} } };
+    expect(resourceCoverUrl(doc)).toMatch(/\/resources\/r1\/cover\/photo\.jpg$/);
+    expect(resourceCoverUrl(doc, 'nation.example')).toMatch(/^\w+:\/\/nation\.example\/resources\/r1\/cover\/photo\.jpg$/);
+    expect(resourceCoverUrl({ ...doc, _attachments: { 'lesson.pdf': {} } })).toBe('');
+  });
+
   it.each([
     [ 'no attachment', {}, undefined ],
     [ 'the stored content type', { _attachments: { lesson: { content_type: 'application/pdf' } } }, 'pdf' ],
@@ -74,6 +98,16 @@ describe('resource attachment utilities', () => {
     [ 'the start file of a bundle', { openWhichFile: 'week1.pdf', _attachments: { 'week1.pdf': {}, 'week2.pdf': {} } }, 'pdf' ]
   ])('classifies the file type from %s', (_, doc, fileType) => {
     expect(resourceFileType(doc)?.value).toBe(fileType);
+  });
+
+  it.each([
+    [ 'the title and the stored extension', { title: 'image', _attachments: { 'review-image-1024x587.jpg': {} } }, 'image.jpg' ],
+    [ 'a title that already ends with the extension', { title: 'Notes.PDF', _attachments: { 'notes.pdf': {} } }, 'Notes.PDF' ],
+    [ 'a web bundle', { title: 'Game', openWhichFile: 'g/index.html', _attachments: { 'g/index.html': {}, 'a.js': {} } }, 'Game.html' ],
+    [ 'a stored file without an extension', { title: 'Lesson', _attachments: { 'v1.2/lesson': {} } }, 'Lesson' ],
+    [ 'no name when there is no title, so the browser keeps the stored one', { title: ' ', _attachments: { 'g/index.html': {} } }, '' ]
+  ])('names the download from %s', (_, doc, filename) => {
+    expect(resourceDownloadFilename(doc.title, resourceAttachmentFilename(doc))).toBe(filename);
   });
 
 });

@@ -129,7 +129,7 @@ describe('AiChatService', () => {
 
       socket.onclose();
 
-      expect(turn.error.message).toBe('WebSocket connection error');
+      expect(turn.error.message).toBe('The AI service cannot be reached');
     });
 
     it('closes the socket when the turn is cancelled', () => {

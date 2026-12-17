@@ -12,7 +12,8 @@ import { NgClass, DatePipe, KeyValuePipe } from '@angular/common';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconButton, MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
+import { MatMenu, MatMenuContent, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
+import { MatTooltip } from '@angular/material/tooltip';
 import { MatFormField, MatLabel, MatSuffix } from '@angular/material/form-field';
 import { MatSelect } from '@angular/material/select';
 import { MatOption } from '@angular/material/autocomplete';
@@ -35,7 +36,9 @@ import { CsvService } from '@shared/export/csv.service';
 import { StateService } from '@shared/state.service';
 import { ListToolbarComponent, ActiveFilter } from '@shared/tables/list-toolbar.component';
 import { ListActionsComponent } from '@shared/tables/list-actions.component';
+import { ViewSwitchComponent, ViewSwitchOption } from '@shared/tables/view-switch.component';
 import { PlanetFilteredAmountComponent } from '@shared/tables/planet-filtered-amount.component';
+import { DeviceInfoService } from '@shared/ui/device-info.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { SearchFieldComponent } from '@shared/search/search-field.component';
 import { formatDate, parseDate } from '@shared/utils';
@@ -83,14 +86,17 @@ export const surveyResultFields = [
   imports: [
     ListToolbarComponent,
     ListActionsComponent,
+    ViewSwitchComponent,
     PlanetFilteredAmountComponent,
     MatToolbar,
     MatIconButton,
     MatButton,
     MatIcon,
     MatMenu,
+    MatMenuContent,
     MatMenuItem,
     MatMenuTrigger,
+    MatTooltip,
     MatFormField,
     MatLabel,
     MatSuffix,
@@ -160,6 +166,12 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   defaultType = 'exam';
   surveyId: string | null = null;
   surveyView: 'responses' | 'charts' | 'data' = 'responses';
+  readonly surveyViews: ViewSwitchOption<SubmissionsComponent['surveyView']>[] = [
+    { value: 'responses', label: $localize`Responses`, icon: 'view_list' },
+    { value: 'charts', label: $localize`Charts`, icon: 'insert_chart' },
+    { value: 'data', label: $localize`Data`, icon: 'grid_on' }
+  ];
+  readonly isMobile = this.deviceInfoService.isMobile;
   surveyFilter: { from: Date | null, to: Date | null, teamId: string } = { from: null, to: null, teamId: '' };
   surveyAnswers: AnswerFilter[] = [];
   answerQuestions: AnswerQuestion[] = [];
@@ -186,7 +198,8 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
     private dialogsFormService: DialogsFormService,
     private chatService: AiChatService,
     private fb: NonNullableFormBuilder,
-    private csvService: CsvService
+    private csvService: CsvService,
+    private deviceInfoService: DeviceInfoService
   ) {
     this.dialogsLoadingService.start();
     this.surveyId = this.route.snapshot.paramMap.get('surveyId');

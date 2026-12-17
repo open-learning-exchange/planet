@@ -131,7 +131,8 @@ export class FeedbackDirective {
       this.updateFeedback(feedback, date, user, feedbackUrl, dialogRef);
     } else if (lastPart) {
       const fallbackPath = urlParts.slice(1);
-      this.couchService.getDocumentByID(firstPart, lastPart).subscribe(
+      const db = firstPart === 'enterprises' ? 'teams' : firstPart;
+      this.couchService.get(`${db}/${lastPart}`, { suppressMessage: true }).subscribe(
         (document: any) => {
           const resourceName = document?.type === 'enterprise'
             ? document?.name

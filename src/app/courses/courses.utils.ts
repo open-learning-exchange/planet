@@ -1,3 +1,5 @@
+import { hasResourceFile } from '../resources/resources.utils';
+
 export const stepHasExam = (step: any) => !!step?.exam?.questions?.length;
 
 const requiresPass = (step: any) => stepHasExam(step) && !!step.passingRequired;
@@ -34,7 +36,7 @@ export const stepProgress = (progress: any[], stepNum: number) =>
   (progress || []).find((p: any) => p.stepNum === stepNum && p.passed) || (progress || []).find((p: any) => p.stepNum === stepNum);
 
 export const openableResources = (step: any, library: Map<string, any>) => {
-  const resources = step.resources.map((resource: any) => library.get(resource._id)).filter((resource: any) => resource?._attachments);
+  const resources = step.resources.map((resource: any) => library.get(resource._id)).filter((resource: any) => hasResourceFile(resource));
   return { resources, unavailableResources: step.resources.length - resources.length };
 };
 

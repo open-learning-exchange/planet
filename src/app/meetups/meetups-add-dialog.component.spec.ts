@@ -5,7 +5,6 @@ import { EMPTY, Subject, of } from 'rxjs';
 import { vi } from 'vitest';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 
-import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 
 import { MeetupsAddDialogComponent } from './meetups-add-dialog.component';
 
@@ -47,7 +46,6 @@ describe('MeetupsAddDialogComponent', () => {
   let fixture: ComponentFixture<MeetupsAddDialogComponent>;
   let data: any;
   let dialogRef: any;
-  let dialogsLoadingService: any;
   let keydown: Subject<KeyboardEvent>;
   let dialog: { open: ReturnType<typeof vi.fn> };
 
@@ -64,17 +62,13 @@ describe('MeetupsAddDialogComponent', () => {
       keydownEvents: () => keydown,
       close: vi.fn()
     };
-    dialogsLoadingService = {
-      stop: vi.fn()
-    };
 
     TestBed.configureTestingModule({
       imports: [MeetupsAddDialogComponent],
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: data },
         { provide: MatDialogRef, useValue: dialogRef },
-        { provide: MatDialog, useValue: dialog },
-        { provide: DialogsLoadingService, useValue: dialogsLoadingService }
+        { provide: MatDialog, useValue: dialog }
       ]
     });
     TestBed.overrideComponent(MeetupsAddDialogComponent, {
@@ -117,7 +111,6 @@ describe('MeetupsAddDialogComponent', () => {
     fixture.detectChanges();
 
     expect(data.onMeetupsChange).toHaveBeenCalled();
-    expect(dialogsLoadingService.stop).toHaveBeenCalled();
     expect(dialogRef.close).toHaveBeenCalled();
   });
 
@@ -133,7 +126,6 @@ describe('MeetupsAddDialogComponent', () => {
     component.switchView('close');
 
     expect(data.onMeetupsChange).toHaveBeenCalled();
-    expect(dialogsLoadingService.stop).toHaveBeenCalled();
     expect(dialogRef.close).toHaveBeenCalled();
   });
 
@@ -141,7 +133,6 @@ describe('MeetupsAddDialogComponent', () => {
     delete data.onMeetupsChange;
 
     expect(() => component.meetupsChange()).not.toThrow();
-    expect(dialogsLoadingService.stop).toHaveBeenCalled();
     expect(dialogRef.close).toHaveBeenCalled();
   });
 

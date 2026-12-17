@@ -1,6 +1,15 @@
 import { ProviderName } from '../providers/registry';
 import { ChatItem } from './chat.model';
 
+export type ShareAudience = { type: 'community' } | { type: 'team'; teamId: string };
+
+export interface ChatShare {
+  id: string;
+  audience: ShareAudience;
+  turns?: number;
+  sharedDate: number;
+}
+
 export interface DbDoc {
   _id: string;
   _rev: string;
@@ -11,8 +20,7 @@ export interface DbDoc {
   aiProvider?: ProviderName;
   conversations: ChatItem[];
   context?: any;
-  shared?: boolean;
-  assistant?: boolean;
+  shares?: ChatShare[];
 }
 
 export interface Attachment {

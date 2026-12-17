@@ -1,14 +1,15 @@
 import { Component, ElementRef, EventEmitter, Input, OnChanges, Output, ViewChild } from '@angular/core';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
-import type { ChartDataset, ChartOptions } from 'chart.js';
 
-import { chartColors } from '@shared/charts/chart.utils';
-import { PlanetChartComponent, PlanetChartType } from '@shared/charts/planet-chart.component';
+import { PlanetChartComponent } from '@shared/charts/planet-chart.component';
+import { MarkdownRenderService } from '@shared/markdown/markdown-render.service';
 import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.component';
 import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
 
+import { questionLabel } from '../exams/exams.utils';
 import { AnswerFilter } from './survey-answer-filters.component';
-import { ChoiceAggregate, RatingAggregate, aggregateSurvey, choiceOptions, isChartable, percent } from './survey-aggregates';
+import { ChoiceAggregate, RatingAggregate, aggregateSurvey, choiceOptions, isChartable } from './survey-aggregates';
+import { SurveyChart, questionChart } from './survey-charts';
 
 export interface AnswerPick {
   question: number;
@@ -17,14 +18,10 @@ export interface AnswerPick {
   count: number;
 }
 
-interface QuestionChart {
+interface QuestionChart extends SurveyChart {
   index: number;
+  title: string;
   body: string;
-  type: PlanetChartType;
-  labels: string[];
-  datasets: ChartDataset[];
-  options: ChartOptions;
-  answered: number;
   isMultiSelect: boolean;
   picks: AnswerPick[];
 }
@@ -46,13 +43,21 @@ export class SubmissionsResultsComponent implements OnChanges {
   questionCharts: QuestionChart[] = [];
   menuPick: AnswerPick | null = null;
 
-  constructor(private elementRef: ElementRef<HTMLElement>) {}
+  constructor(
+    private elementRef: ElementRef<HTMLElement>,
+    private markdownRenderService: MarkdownRenderService
+  ) {}
 
   ngOnChanges() {
     const questions = this.survey?.questions || [];
-    this.questionCharts = aggregateSurvey(questions, this.submissions).questions
-      .filter(isChartable)
-      .map(aggregate => this.questionChart(aggregate, questions[aggregate.index]));
+    this.questionCharts = aggregateSurvey(questions, this.submissions).questions.filter(isChartable).map(aggregate => ({
+      ...questionChart(aggregate, this.submissions.length),
+      index: aggregate.index,
+      title: `${aggregate.index + 1}: ${questionLabel(this.markdownRenderService, questions[aggregate.index].body)}`,
+      body: questions[aggregate.index].body,
+      isMultiSelect: aggregate.type === 'selectMultiple',
+      picks: this.answerPicks(aggregate, questions[aggregate.index])
+    }));
   }
 
   isFiltered(index: number) {
@@ -63,51 +68,20 @@ export class SubmissionsResultsComponent implements OnChanges {
     this.elementRef.nativeElement.querySelector(`#survey-question-card-${index + 1}`).scrollIntoView();
   }
 
-  openPickMenu(questionChart: QuestionChart, { index, x, y }: { index: number, x: number, y: number }) {
-    this.menuPick = questionChart.picks[index];
+  openPickMenu({ picks }: QuestionChart, { index, x, y }: { index: number, x: number, y: number }) {
+    this.menuPick = picks[index];
     this.pickMenuAnchor.nativeElement.style.left = `${x}px`;
     this.pickMenuAnchor.nativeElement.style.top = `${y}px`;
     this.pickMenuTrigger.openMenu();
   }
 
-  private questionChart(aggregate: ChoiceAggregate | RatingAggregate, question): QuestionChart {
-    const isMultiSelect = aggregate.type === 'selectMultiple';
-    const isBar = aggregate.type !== 'select';
-    const labels = aggregate.counts.map(({ label }) => label);
-    return {
-      index: aggregate.index,
-      body: question.body,
-      type: isBar ? 'bar' : 'doughnut',
-      labels,
-      datasets: [ {
-        data: aggregate.counts.map(({ count }) => isMultiSelect ? percent(count, aggregate.answered) : count),
-        backgroundColor: chartColors(labels.length)
-      } ],
-      options: isBar ? this.barOptions(aggregate.type === 'ratingScale', isMultiSelect) : {},
-      answered: aggregate.answered,
-      isMultiSelect,
-      picks: aggregate.type === 'ratingScale' ? [] : aggregate.counts.map(({ label, count }) => ({
-        question: aggregate.index,
-        choiceId: choiceOptions(question).find(choice => choice.text === label)?.id,
-        label,
-        count
-      }))
-    };
-  }
-
-  private barOptions(isRatingScale: boolean, isPercent: boolean): ChartOptions {
-    return {
-      plugins: { legend: { display: false } },
-      scales: {
-        x: { title: { display: true, text: isRatingScale ? $localize`Rating` : $localize`Choice` } },
-        y: {
-          beginAtZero: true,
-          max: isPercent ? 100 : undefined,
-          ticks: { precision: 0 },
-          title: { display: true, text: isRatingScale ? $localize`Number of responses` : $localize`% of responses` }
-        }
-      }
-    };
+  private answerPicks(aggregate: ChoiceAggregate | RatingAggregate, question): AnswerPick[] {
+    return aggregate.type === 'ratingScale' ? [] : aggregate.counts.map(({ label, count }) => ({
+      question: aggregate.index,
+      choiceId: choiceOptions(question).find(choice => choice.text === label)?.id,
+      label,
+      count
+    }));
   }
 
 }
