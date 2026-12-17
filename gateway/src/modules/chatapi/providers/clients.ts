@@ -13,6 +13,10 @@ export interface ProviderClient {
   model: string;
 }
 
+const MODEL_CHECK_MS = 60 * 60 * 1000;
+const MODEL_CHECK_TIMEOUT_MS = 10000;
+const modelChecks = new Map<string, { gone: boolean; checkedAt: number }>();
+
 async function providerSettings() {
   const [ keys, { models } ] = await Promise.all([ getKeys('ai'), getConfiguration() ]);
   return { keys, models, 'configured': (name: ProviderName) => !!keys[name] && !!models[name] };
@@ -41,4 +45,21 @@ export async function providerClient(aiProvider?: AIProvider): Promise<ProviderC
     'client': api === 'messages' ? new Anthropic({ 'apiKey': keys[name] }) : new OpenAI({ 'apiKey': keys[name], baseURL }),
     'model': models[name]
   };
+}
+
+export async function isModelGone(provider: ProviderClient): Promise<boolean> {
+  const key = `${provider.name}/${provider.model}`;
+  const known = modelChecks.get(key);
+  if (known && Date.now() - known.checkedAt < MODEL_CHECK_MS) {
+    return known.gone;
+  }
+  const client = provider.client.withOptions({ 'timeout': MODEL_CHECK_TIMEOUT_MS, 'maxRetries': 0 });
+  const gone = await client.models.retrieve(provider.model).then(() => false, (error) => {
+    if (error?.status !== 404) {
+      throw error;
+    }
+    return true;
+  });
+  modelChecks.set(key, { gone, 'checkedAt': Date.now() });
+  return gone;
 }

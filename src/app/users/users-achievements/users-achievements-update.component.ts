@@ -2,7 +2,7 @@ import { Component, OnInit, ViewEncapsulation, OnDestroy, HostListener, ViewChil
 import { FormArray, FormControl, FormGroup, NonNullableFormBuilder, Validators, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { combineLatest, Subject, interval, merge, of, race } from 'rxjs';
-import { catchError, takeUntil, debounce, filter, startWith, take, switchMap, tap } from 'rxjs/operators';
+import { catchError, takeUntil, debounce, filter, finalize, startWith, take, switchMap, tap } from 'rxjs/operators';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconButton, MatAnchor, MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -26,7 +26,7 @@ import { FileUploadComponent } from '@shared/forms/file-upload.component';
 import { DialogsPromptComponent } from '@shared/dialogs/dialogs-prompt.component';
 import { FormErrorMessagesComponent } from '@shared/forms/form-error-messages.component';
 import { PlanetMarkdownTextboxComponent } from '@shared/markdown/planet-markdown-textbox.component';
-import { SubmitDirective } from '@shared/dialogs/submit.directive';
+import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { TruncateTextPipe } from '@shared/text/truncate-text.pipe';
 import { FullNamePipe } from '@shared/text/full-name.pipe';
 import { UploadService } from '@shared/uploads/upload.service';
@@ -109,7 +109,6 @@ type LinkFormGroup = FormGroup<LinkFormControls>;
     MatButton,
     MatCheckbox,
     MatTooltip,
-    SubmitDirective,
     FileUploadComponent,
     TruncateTextPipe,
     FullNamePipe
@@ -137,7 +136,6 @@ export class UsersAchievementsUpdateComponent implements OnInit, OnDestroy, CanC
   existingResumeAttachment: any = null;
   private submitAfterPending = false;
   @ViewChild('resumeInput') resumeInput?: FileUploadComponent;
-  @ViewChild(SubmitDirective) submitDirective?: SubmitDirective;
   get achievements(): FormArray<AchievementFormGroup> {
     return this.editForm.controls.achievements;
   }
@@ -161,6 +159,7 @@ export class UsersAchievementsUpdateComponent implements OnInit, OnDestroy, CanC
     private stateService: StateService,
     private validatorService: ValidatorService,
     private dialog: MatDialog,
+    private dialogsLoadingService: DialogsLoadingService,
     private uploadService: UploadService
   ) {
     this.createForm();
@@ -465,7 +464,6 @@ export class UsersAchievementsUpdateComponent implements OnInit, OnDestroy, CanC
 
   onSubmit() {
     if (this.uploadService.isPending(this.docInfo._id)) {
-      this.submitDirective?.closeSpinner();
       this.planetMessageService.showAlert($localize`Your achievements are still uploading. Save your changes once they finish`);
       return;
     }
@@ -546,11 +544,11 @@ export class UsersAchievementsUpdateComponent implements OnInit, OnDestroy, CanC
     }
 
     const savedMessage = $localize`Achievements successfully updated`;
-    const errorMessage = $localize`There was an error updating your achievements`;
+    this.dialogsLoadingService.start();
     if (this.resumeFile) {
       const resumeFile = this.resumeFile;
       const label = $localize`Achievements: ${resumeFile.name}`;
-      this.userService.updateUser(userInfo).subscribe(() => {
+      this.userService.updateUser(userInfo).pipe(finalize(() => this.dialogsLoadingService.stop())).subscribe(() => {
         this.uploadService.start({
           docId: achievementsDoc._id,
           label,
@@ -562,18 +560,25 @@ export class UsersAchievementsUpdateComponent implements OnInit, OnDestroy, CanC
         });
         this.goBack();
         this.planetMessageService.showMessage($localize`Uploading: ${label}`);
-      }, () => this.planetMessageService.showAlert(errorMessage));
+      }, () => this.saveFailed());
       return;
     }
     this.couchService.post(this.dbName, achievementsDoc).pipe(
-      switchMap(() => this.userService.updateUser(userInfo))
+      switchMap((res: any) => {
+        docInfo._rev = res.rev;
+        return this.userService.updateUser(userInfo);
+      }),
+      finalize(() => this.dialogsLoadingService.stop())
     ).subscribe(() => {
       this.resumeMarkedForDeletion = false;
       this.planetMessageService.showMessage(savedMessage);
       this.goBack();
-    }, (err) => {
-      this.planetMessageService.showAlert(errorMessage);
-    });
+    }, () => this.saveFailed());
+  }
+
+  private saveFailed() {
+    this.hasUnsavedChanges = true;
+    this.planetMessageService.showAlert($localize`There was an error updating your achievements`);
   }
 
   goBack() {

@@ -1,7 +1,9 @@
 import { vi } from 'vitest';
 import { FormBuilder } from '@angular/forms';
+import { of } from 'rxjs';
 
 import { ReportsDetailComponent } from './reports-detail.component';
+import { ReportsDetailData } from './reports-detail-data';
 import { ReportsService } from '../reports.service';
 
 describe('ReportsDetailComponent exports', () => {
@@ -71,7 +73,7 @@ describe('ReportsDetailComponent exports', () => {
     } ];
 
     it('exports the gender and age of the member who created each chat', () => {
-      const activityService = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+      const activityService = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any);
       activityService.users = [ { name: 'ada', gender: 'female', birthDate: new Date(1998, 8, 4) } ];
       const { component, csvService } = createComponent(activityService);
       component.today = new Date(2026, 8, 4);
@@ -86,7 +88,7 @@ describe('ReportsDetailComponent exports', () => {
     });
 
     it('leaves the demographics blank for a member without a profile', () => {
-      const activityService = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+      const activityService = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any);
       activityService.users = [];
       const { component, csvService } = createComponent(activityService);
       component.today = new Date(2026, 8, 4);
@@ -101,6 +103,60 @@ describe('ReportsDetailComponent exports', () => {
 
   });
 
+});
+
+describe('ReportsDetailComponent chats by planet', () => {
+  const dateRange = { startDate: new Date(2026, 0, 1), endDate: new Date(2026, 0, 31) };
+  const chats = [ { _id: 'chat', user: 'ada', createdDate: new Date(2026, 0, 15).valueOf() } ];
+
+  const buildComponent = (codeParam: string | null) => {
+    const component: any = Object.create(ReportsDetailComponent.prototype);
+    component.codeParam = codeParam;
+    component.chatLoading = true;
+    component.filter = { app: '', members: [], ...dateRange };
+    component.chatActivities = new ReportsDetailData('createdDate');
+    component.loginActivities = component.voicesActivities = { data: [] };
+    component.resourceActivities = component.courseActivities = { total: { data: [] } };
+    component.progress = { steps: { data: [] } };
+    component.activityService = { getChatHistory: vi.fn(() => of(chats)) };
+    component.csvService = { exportSummaryCSV: vi.fn() };
+    component.setChatUsage = vi.fn();
+    component.comparisonData1 = {};
+    component.comparisonData2 = {};
+    return component;
+  };
+
+  const summaryIsForChild = (component: any) => {
+    component.exportSummary(dateRange, [], '');
+    return component.csvService.exportSummaryCSV.mock.calls[0].at(-1);
+  };
+
+  const comparisonMetrics = (component: any) => {
+    component.generateComparisonTable();
+    return component.comparisonTableData.map(({ metric }) => metric);
+  };
+
+  it('leaves chats out of a child planet report', () => {
+    const component = buildComponent('village');
+
+    component.getChatUsage(false);
+
+    expect(component.activityService.getChatHistory).not.toHaveBeenCalled();
+    expect(component.chatLoading).toBe(false);
+    expect(summaryIsForChild(component)).toBe(true);
+    expect(comparisonMetrics(component)).not.toContain('Chat Usage');
+    expect(comparisonMetrics(component)).toContain('Voices Created (without local teams)');
+  });
+
+  it('counts chats in the local report', () => {
+    const component = buildComponent(null);
+
+    component.getChatUsage(true);
+
+    expect(component.chatActivities.data).toEqual(chats);
+    expect(summaryIsForChild(component)).toBe(false);
+    expect(comparisonMetrics(component)).toEqual(expect.arrayContaining([ 'Chat Usage', 'Voices Created' ]));
+  });
 });
 
 describe('ReportsDetailComponent time frame defaults', () => {
@@ -157,7 +213,7 @@ describe('ReportsDetailComponent exports', () => {
   });
 
   it('exports a localized source and user demographics instead of the raw app value for logins', () => {
-    const activityService = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+    const activityService = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any);
     activityService.users = [ { name: 'learner', gender: 'female', birthDate: new Date(1998, 0, 15) } ];
     component.activityService = activityService;
     component.today = new Date(2026, 0, 15);
@@ -175,7 +231,7 @@ describe('ReportsDetailComponent exports', () => {
   });
 
   it('exports a localized source and user demographics for resource views', () => {
-    const activityService = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+    const activityService = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any);
     activityService.users = [ { name: 'learner', gender: 'female', birthDate: new Date(1998, 0, 15) } ];
     component.activityService = activityService;
     component.today = new Date(2026, 0, 15);

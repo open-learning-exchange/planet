@@ -2,8 +2,8 @@ import { Component, OnInit, OnDestroy, ViewChild, AfterViewChecked, ViewEncapsul
 import { Router, ActivatedRoute, ParamMap, RouterLink } from '@angular/router';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatTab, MatTabGroup, MatTabLabel } from '@angular/material/tabs';
-import { Subject, forkJoin, of, throwError } from 'rxjs';
-import { takeUntil, switchMap, finalize, map, tap, catchError, distinctUntilChanged, skip, defaultIfEmpty } from 'rxjs/operators';
+import { EMPTY, Subject, Subscription, forkJoin, of, throwError } from 'rxjs';
+import { takeUntil, switchMap, finalize, map, tap, catchError, distinctUntilChanged, skip } from 'rxjs/operators';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconAnchor, MatIconButton, MatButton, MatAnchor } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -49,6 +49,7 @@ import { TeamsViewFinancesComponent } from './teams-view-finances.component';
 import { TeamsReportsComponent } from './teams-reports/teams-reports.component';
 import { SurveysComponent } from '../surveys/surveys.component';
 import { ResourcesIconComponent } from '../resources/resources-icon.component';
+import { hasResourceFile } from '../resources/resources.utils';
 import { NewsLabelsDialogComponent } from '../news/news-labels-dialog.component';
 import { CustomVoiceLabel } from '../news/news.utils';
 import { assigneeMatches, isTaskAssignedTo } from '../tasks/tasks.utils';
@@ -102,17 +103,20 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
   teamId: string;
   members = [];
   requests = [];
+  private requestDocs = [];
   disableAddingMembers = false;
   displayedColumns = [ 'name' ];
   userStatus = 'unrelated';
   isUserLeader = false;
   onDestroy$ = new Subject<void>();
+  hasResourceFile = hasResourceFile;
   currentUserId = this.userService.get()._id;
   dialogRef: MatDialogRef<TablesAddDialogComponent>;
   user = this.userService.get();
   news: any[] = [];
   private readonly emptyVoiceLabels: CustomVoiceLabel[] = [];
   newsLoading = true;
+  private newsRequestSubscription?: Subscription;
   resources: any[] = [];
   visibleCourses: any[] = [];
   enrolledCourseIds = new Set<string>(this.userService.shelf.courseIds);
@@ -181,10 +185,10 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
 
   ngAfterViewChecked() {
     const activeTab: MatTab = this.getActiveTab(this.initTab);
-    if (activeTab && activeTab.position !== 0) {
+    if (activeTab) {
       setTimeout(() => {
         this.tabSelectedIndex = this.tabSelectedIndex + activeTab.position;
-        this.initTab = activeTab.position === 0 ? '' : this.initTab;
+        this.initTab = '';
       }, 0);
     }
   }
@@ -207,6 +211,7 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.newsRequestSubscription?.unsubscribe();
     this.onDestroy$.next();
     this.onDestroy$.complete();
   }
@@ -235,19 +240,21 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
         const existingIds = new Set(docs.map(course => course._id));
         return courses.filter(course => existingIds.has(course._id));
       }),
-      // A failed local lookup is not evidence that synced courses were deleted.
       catchError(() => of(courses))
     );
   }
 
   initTeam(teamId: string) {
+    this.newsRequestSubscription?.unsubscribe();
+    this.news = [];
+    this.newsLoading = true;
     this.newsService.newsUpdated$.pipe(takeUntil(this.onDestroy$))
       .subscribe(news => {
-        this.news = news.map(post => ({
-          ...post, public: ((post.doc.viewIn || []).find(view => view._id === teamId) || {}).public
-        }));
-        this.newsLoading = false;
-      }, () => {
+        if (news) {
+          this.news = news.map(post => ({
+            ...post, public: ((post.doc.viewIn || []).find(view => view._id === teamId) || {}).public
+          }));
+        }
         this.newsLoading = false;
       });
     if (this.mode === 'services') {
@@ -255,9 +262,9 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
       return;
     }
     this.getTeam(teamId).pipe(
-      catchError(err => {
+      catchError(() => {
         this.goBack(true);
-        return throwError(err);
+        return EMPTY;
       }),
       switchMap(() => {
         if (this.team.status === 'archived') {
@@ -265,14 +272,21 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
         }
         return this.getMembers();
       }),
-      switchMap(() => this.userStatus === 'member' ? this.teamsService.teamActivity(this.team, 'teamVisit') : of([])),
-      switchMap(() => this.couchService.findAll('team_activities', findDocuments({ teamId })))
+      switchMap(() => (this.userStatus === 'member' ? this.teamsService.teamActivity(this.team, 'teamVisit') : of([])).pipe(
+        switchMap(() => this.couchService.findAll('team_activities', findDocuments({ teamId }))),
+        catchError(() => of([]))
+      )),
+      takeUntil(this.onDestroy$)
     ).subscribe((activities) => {
       this.reportsService.groupBy(activities, [ 'user' ], { maxField: 'time' }).forEach((visit) => {
         this.visits[visit.user] = { count: visit.count, recentTime: visit.max && visit.max.time };
       });
       this.setStatus(teamId, this.leader, this.userService.get());
       this.requestTeamNews(teamId);
+    }, () => {
+      this.teamDataLoading = false;
+      this.newsLoading = false;
+      this.planetMessageService.showAlert($localize`There was a problem loading this team.`);
     });
   }
 
@@ -282,23 +296,25 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
       switchMap(team => {
         this.team = team;
         return this.getMembers();
-      })
+      }),
+      takeUntil(this.onDestroy$)
     ).subscribe({
       next: () => {
         this.leader = {};
         this.userStatus = 'member';
+        this.requestTeamNews(teamId);
       },
       error: () => {
         this.teamDataLoading = false;
+        this.newsLoading = false;
         this.planetMessageService.showAlert($localize`There was a problem loading the services page.`);
       }
     });
   }
 
   requestTeamNews(teamId) {
-    this.newsLoading = true;
     const showAll = this.userStatus === 'member' || this.team.public === true;
-    this.newsService.requestNews({
+    this.newsRequestSubscription = this.newsService.requestNews({
       selectors: {
         $or: [
           ...(showAll ? [ { viewableBy: 'teams', viewableId: teamId } ] : []),
@@ -323,7 +339,10 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
       const docsWithName = docs.map(mem => ({ ...mem, name: mem.userId && mem.userId.split(':')[1] }));
       this.leader = docsWithName.find(mem => mem.isLeader) || { userId: this.team.createdBy, userPlanetCode: this.team.teamPlanetCode };
       this.members = docsWithName.filter(mem => mem.docType === 'membership').sort((a, b) => memberSort(a, b, this.leader));
-      this.requests = docsWithName.filter(mem => mem.docType === 'request').sort(requestDateCompare);
+      this.requestDocs = docsWithName.filter(mem => mem.docType === 'request').sort(requestDateCompare);
+      this.requests = this.requestDocs.filter((request, index) =>
+        this.requestDocs.findIndex(other => memberCompare(other, request)) === index
+      );
       // Teams created on myPlanet are stored with a limit of 0, and the services directory has none
       this.disableAddingMembers = this.team.limit > 0 && this.members.length >= this.team.limit;
       this.finances = docs.filter(doc => doc.docType === 'transaction');
@@ -634,7 +653,7 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
   addMembers(selected: any[]) {
     let membershipWriteCompleted = false;
     this.dialogsLoadingService.start();
-    this.teamsService.addMembers(this.team, selected, this.requests).pipe(
+    this.teamsService.addMembers(this.team, selected, this.requestDocs).pipe(
       catchError(error => {
         this.dialogRef.close();
         return this.refreshMembersOnError(error);
@@ -683,13 +702,12 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
           this.teamsService.updateTeam({
             ...this.team,
             courses: [ ...(this.team.courses || []), ...newCourses ].sort((a, b) => a.courseTitle.localeCompare(b.courseTitle))
-          }).subscribe((updatedTeam) => {
+          }).pipe(finalize(() => this.dialogsLoadingService.stop())).subscribe((updatedTeam) => {
             this.team = updatedTeam;
             this.visibleCourses = [ ...this.visibleCourses, ...newCourses ]
               .sort((a, b) => a.courseTitle.localeCompare(b.courseTitle));
             dialogRef.close();
-            this.dialogsLoadingService.stop();
-          });
+          }, () => this.planetMessageService.showAlert($localize`There was a problem saving your changes.`));
         },
         mode: 'courses',
         excludeIds: initialCourses.map(c => c._id)
@@ -713,11 +731,10 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
       messagePlanetCode: this.team.teamPlanetCode,
       ...message
     }, $localize`Message has been posted successfully`).pipe(
-      switchMap(() => this.sendNotifications('message')),
-      finalize(() => this.dialogsLoadingService.stop())
-    ).subscribe(() => {
-      dialogRef.close();
-    });
+      tap(() => dialogRef.close()),
+      finalize(() => this.dialogsLoadingService.stop()),
+      switchMap(() => this.sendNotifications('message').pipe(catchError(() => of(undefined))))
+    ).subscribe({ error: () => this.planetMessageService.showAlert($localize`There was a problem saving your changes.`) });
   }
 
   openManageLabelsDialog() {
@@ -740,13 +757,23 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
       data: {
         okClick: (resources: any[]) => {
           const team = this.team;
-          dialogRef.close();
-          this.dialogsLoadingService.stop();
-          forkJoin(resources.map(picked => this.uploadService.whenSaved(picked.doc._id))).pipe(
-            defaultIfEmpty([]),
-            switchMap(() => this.teamsService.linkResourcesToTeam(resources, team)),
-            switchMap(() => this.getMembers())
-          ).subscribe();
+          if (resources.some(({ doc }) => this.uploadService.isPending(doc._id))) {
+            dialogRef.close();
+            this.dialogsLoadingService.stop();
+            forkJoin(resources.map(({ doc }) => this.uploadService.whenSaved(doc._id))).pipe(
+              switchMap(() => this.teamsService.linkResourcesToTeam(resources, team)),
+              switchMap(() => this.getMembers())
+            ).subscribe({ error: () => this.planetMessageService.showAlert($localize`There was a problem saving your changes.`) });
+            return;
+          }
+          this.teamsService.linkResourcesToTeam(resources, team).subscribe(() => {
+            dialogRef.close();
+            // The overlay holds until the refresh, so a reopened picker excludes the new links
+            this.getMembers().pipe(finalize(() => this.dialogsLoadingService.stop())).subscribe();
+          }, () => {
+            dialogRef.componentInstance.submitFailed();
+            this.planetMessageService.showAlert($localize`There was a problem saving your changes.`);
+          });
         },
         excludeIds: this.resources.filter(r => r.resource).map(r => r.resource._id),
         canAdd: true, db: this.dbName, linkId: this.teamId, resource

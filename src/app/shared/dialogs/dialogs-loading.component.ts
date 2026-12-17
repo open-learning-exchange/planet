@@ -1,5 +1,5 @@
-import { Component } from '@angular/core';
-import { MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
+import { Component, Inject, Signal } from '@angular/core';
+import { MAT_DIALOG_DATA, MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
 
 @Component({
   templateUrl: './dialogs-loading.component.html',
@@ -26,6 +26,8 @@ import { MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
 })
 
 export class DialogsLoadingComponent {
-  constructor(public dialogRef:
-    MatDialogRef<DialogsLoadingComponent>) { }
+  constructor(
+    public dialogRef: MatDialogRef<DialogsLoadingComponent>,
+    @Inject(MAT_DIALOG_DATA) public data: { status: Signal<string | null> } | null
+  ) { }
 }

@@ -89,7 +89,7 @@
               </mat-error>
             </mat-form-field>
             <mat-form-field>
-              <mat-label i18n>level</mat-label>
+              <mat-label i18n>Learning Level</mat-label>
               <mat-select formControlName="level" [required]="!submissionMode">
                 @for (level of educationLevel; track level) {
                   <mat-option [value]="level.value">{{level.label}}</mat-option>
@@ -137,7 +137,7 @@
       </button>
     }
     <div class="action-buttons">
-      <button type="submit" mat-raised-button [planetSubmit]="editForm.valid" color="primary" i18n>Update</button>
+      <button type="submit" mat-raised-button color="primary" i18n>Update</button>
       <button type="button" mat-raised-button color="warn" (click)="goBack()" i18n>Cancel</button>
     </div>
   </form>

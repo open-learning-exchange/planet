@@ -29,7 +29,7 @@ import { environment } from '../../../environments/environment';
 import { ResourcesService } from '../resources.service';
 import * as constants from '../resources.constants';
 import { ResourcesViewerComponent } from './resources-viewer.component';
-import { formatResourceAttachmentSize, formatResourceAttachmentsSize } from '../resources.utils';
+import { formatResourceAttachmentSize, formatResourceAttachmentsSize, resourceCoverUrl, resourceFileNames } from '../resources.utils';
 
 @Component({
   templateUrl: './resources-view.component.html',
@@ -65,6 +65,8 @@ export class ResourcesViewComponent implements OnInit, OnDestroy {
   resourceSrc = '';
   formattedFileSize = '';
   downloadFileSize = '';
+  coverImageUrl = '';
+  downloadFilename = '';
   pdfSrc: any;
   contentType = '';
   isUserEnrolled = false;
@@ -84,6 +86,7 @@ export class ResourcesViewComponent implements OnInit, OnDestroy {
   resourceId: string;
   constantsOptions = constants;
   languageOptions = languages;
+  hasFile = false;
   readonly isMobile = this.deviceInfoService.isMobile;
 
   constructor(
@@ -117,14 +120,16 @@ export class ResourcesViewComponent implements OnInit, OnDestroy {
             return;
           }
           this.planetMessageService.showAlert($localize`Resource does not exist in Library`);
-          this.router.navigate([ '/resources' ]);
+          this.router.navigate([ '../../' ], { relativeTo: this.route, replaceUrl: true });
           this.isLoading = false;
           return;
         }
         this.isLoading = false;
-        const attachmentCount = Object.keys(this.resource.doc?._attachments || {}).length;
+        const attachmentCount = resourceFileNames(this.resource.doc).length;
+        this.hasFile = attachmentCount > 0;
         this.formattedFileSize = attachmentCount > 1 ? formatResourceAttachmentsSize(this.resource.doc) : '';
         this.downloadFileSize = formatResourceAttachmentSize(this.resource.doc);
+        this.coverImageUrl = resourceCoverUrl(this.resource.doc, this.parent ? this.planetConfiguration.parentDomain : undefined);
         this.isUserEnrolled = this.userService.shelf.resourceIds.includes(this.resource._id);
         this.canManage = (this.currentUser.isUserAdmin && !this.parent) ||
           (this.currentUser.name === this.resource.doc.addedBy && this.resource.doc.sourcePlanet === this.planetConfiguration.code);
