@@ -67,6 +67,16 @@ describe('ReportsMyPlanetComponent', () => {
     expect(groups[0].sum).toBe(10);
   });
 
+  it('finds the earliest date among more records than Math.min takes as arguments', () => {
+    const activities = Array.from({ length: 150000 }, (_, index) => ({ time: fullAppTime + index }));
+
+    expect(component.getEarliestDate(activities)).toEqual(new Date(fullAppTime));
+  });
+
+  it('uses today as the earliest date when there are no records', () => {
+    expect(component.getEarliestDate([]).getTime()).not.toBeNaN();
+  });
+
   it('exports an empty device ID when neither identifier is available', () => {
     const csvRow = component.mapToCsvData([ { count: 1, source: 'myPlanet', totalUsedTime: 0 } ])[0];
 
