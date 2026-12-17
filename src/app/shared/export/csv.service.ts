@@ -53,7 +53,7 @@ export class CsvService {
       return;
     }
     const csvOptions = { ...this.default, ...options };
-    const columns = Object.keys(data[0]);
+    const columns = [ ...new Set<string>(data.flatMap(row => Object.keys(row))) ];
     const previewData: CsvPreviewDialogData = { title: csvOptions.title, columns, rows: data, sortable };
     this.dialog.open(CsvPreviewDialogComponent, { data: previewData, width: '90vw', maxWidth: '90vw' })
       .afterClosed().subscribe(rows => {
@@ -219,7 +219,7 @@ export class CsvService {
     return key === 'conditions' ?
       this.formatHealthConditions(value) :
       this.isDateKey(key) ?
-        dateString(value) :
+        typeof value === 'string' ? value : dateString(value) :
         markdown ? this.markdownRenderer.toPlainText(value) : value;
   }
 

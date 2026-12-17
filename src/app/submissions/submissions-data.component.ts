@@ -14,6 +14,10 @@ import { SubmissionsService } from './submissions.service';
       <planet-csv-table [columns]="columns" [rows]="rows"></planet-csv-table>
     }
   `,
+  styles: [ `
+    :host { display: flex; flex-direction: column; min-height: 0; }
+    planet-csv-table { flex: 1; }
+  ` ],
   imports: [ CsvTableComponent, PlanetLoadingSpinnerComponent ]
 })
 export class SubmissionsDataComponent implements OnChanges {

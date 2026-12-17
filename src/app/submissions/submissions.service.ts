@@ -153,11 +153,14 @@ export class SubmissionsService {
   }
 
   submitGrade(grade, index: number, comment) {
+    const regrading = this.submission.status === 'complete';
     const submission = { ...this.submission, answers: [ ...this.submission.answers ], gradeTime: this.couchService.datePlaceholder };
     // A copy, so a failed save doesn't count as saved
     submission.answers[index] = { ...submission.answers[index] };
     this.updateGrade(submission, grade, index, comment);
-    const nextQuestion = this.nextQuestion(submission, index, 'grade');
+    const nextQuestion = regrading && index + 1 < submission.parent.questions.length ?
+      index + 1 :
+      this.nextQuestion(submission, index, 'grade');
     return this.updateSubmission(submission, false, nextQuestion);
   }
 
