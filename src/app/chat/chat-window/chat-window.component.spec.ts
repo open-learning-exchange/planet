@@ -4,7 +4,7 @@ import { BehaviorSubject, NEVER, Observable, of, Subject, throwError } from 'rxj
 import { AiChatService } from '@shared/ai/ai-chat.service';
 import { StateService } from '@shared/state.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
-import { ChatStreamMessage, Conversation, SelectedConversation } from '../chat.model';
+import { ChatStreamMessage, Conversation, SelectedConversation, SharedChatCopy } from '../chat.model';
 import { ChatWindowComponent } from './chat-window.component';
 
 describe('ChatWindowComponent streaming', () => {
@@ -14,6 +14,7 @@ describe('ChatWindowComponent streaming', () => {
   let showAlert: ReturnType<typeof vi.fn>;
   let conversation$: Observable<Partial<Conversation>>;
   let sent: any;
+  let httpReply: Subject<any>;
 
   const select = (_id: string) => selectedConversation.next({ _id, title: `Chat ${_id}` });
 
@@ -21,7 +22,7 @@ describe('ChatWindowComponent streaming', () => {
     conversation$ = of({ conversations: [ { id: 'b1', query: 'Earlier question', response: 'Earlier answer' } ] });
   });
 
-  const sendTurn = (openConversation?: string, pickedProvider?: string) => {
+  const sendTurn = (openConversation?: string, pickedProvider?: string, copy?: SharedChatCopy) => {
     stream = new Subject<ChatStreamMessage>();
     selectedConversation = new BehaviorSubject<SelectedConversation | null>(null);
     sendConversationSaved = vi.fn();
@@ -31,6 +32,10 @@ describe('ChatWindowComponent streaming', () => {
         {
           provide: AiChatService,
           useValue: {
+            getPrompt: (data: object) => {
+              sent = data;
+              return httpReply;
+            },
             streamPrompt: (data: object) => {
               sent = data;
               return stream;
@@ -55,11 +60,65 @@ describe('ChatWindowComponent streaming', () => {
     if (openConversation) {
       select(openConversation);
     }
+    if (copy) {
+      component.continueShare(copy);
+    }
     component.promptForm.controls.prompt.setValue('Hi');
     component.submitPrompt();
     stream.next({ type: 'partial', response: 'Hel' });
     return component;
   };
+
+  it('sends the share id with a copy\'s first message, then continues the saved conversation', () => {
+    const turns = [ { query: 'Shared question', response: 'Shared answer' } ];
+    const component = sendTurn(undefined, undefined, { shareId: 'share-1', turns });
+
+    expect(sent).toEqual(expect.objectContaining({ shareId: 'share-1' }));
+    expect(sent._id).toBeUndefined();
+    expect(component.conversations[0]).toEqual(expect.objectContaining({ query: 'Shared question', response: 'Shared answer' }));
+
+    stream.next({ type: 'final', completionText: 'Hello', couchDBResponse: { id: 'c', rev: '1-a' } });
+    component.promptForm.controls.prompt.setValue('Next question');
+    component.submitPrompt();
+
+    expect(sent).toEqual(expect.objectContaining({ _id: 'c' }));
+    expect(sent.shareId).toBeUndefined();
+  });
+
+  it('shows the copy as saved, with any turns added to a live share since it was opened', () => {
+    const component = sendTurn(undefined, undefined, { shareId: 'share-1', turns: [] });
+
+    stream.next({ type: 'final', completionText: 'Hello', couchDBResponse: { id: 'c', rev: '1-a' } });
+
+    expect(component.conversations).toEqual([ { id: 'b1', query: 'Earlier question', response: 'Earlier answer' } ]);
+  });
+
+  it('drops a pending reply when a new chat starts, so it can\'t pull the window back', () => {
+    const component = sendTurn();
+    stream.next({ type: 'final', completionText: 'Hello', couchDBResponse: { id: 'c', rev: '1-a' } });
+    component.streaming = false;
+    httpReply = new Subject();
+    component.promptForm.controls.prompt.setValue('Slow question');
+    component.submitPrompt();
+
+    component.resetConversation();
+    httpReply.next({ chat: 'Late answer', couchDBResponse: { id: 'c', rev: '2-b' } });
+
+    expect(component.selectedConversationId).toBeNull();
+    expect(component.conversations).toEqual([]);
+  });
+
+  it('drops the copy when another conversation is selected before sending', () => {
+    const component = sendTurn(undefined, undefined, { shareId: 'share-1', turns: [] });
+    stream.error(new Error('AI provider failed'));
+
+    select('b');
+    component.promptForm.controls.prompt.setValue('Next question');
+    component.submitPrompt();
+
+    expect(sent).toEqual(expect.objectContaining({ _id: 'b' }));
+    expect(sent.shareId).toBeUndefined();
+  });
 
   it('stops the streaming turn when another conversation is selected', () => {
     const component = sendTurn();

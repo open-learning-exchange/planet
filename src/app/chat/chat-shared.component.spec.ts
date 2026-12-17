@@ -4,7 +4,7 @@ import { vi } from 'vitest';
 import { ChatSharedComponent } from './chat-shared.component';
 
 const open = (answer: any) => {
-  const chatService = { getSharedChat: vi.fn(() => answer) };
+  const chatService = { getSharedChat: vi.fn(() => answer), continueSharedChat: vi.fn() };
   const route = { snapshot: { paramMap: { get: () => 'share-1' } } };
   const component = new ChatSharedComponent(chatService as any, route as any);
   component.ngOnInit();
@@ -18,6 +18,15 @@ describe('ChatSharedComponent', () => {
 
     expect(chatService.getSharedChat).toHaveBeenCalledWith('share-1');
     expect(component.sharedChat).toBe(sharedChat);
+  });
+
+  it('hands the share\'s turns on to continue as the reader\'s own chat', () => {
+    const turns = [ { query: 'What is a half?', response: 'One of two equal parts.' } ];
+    const { component, chatService } = open(of({ title: 'Fractions', turns, totalTurns: 1, live: true, sharedDate: 1 }));
+
+    component.continueAsCopy();
+
+    expect(chatService.continueSharedChat).toHaveBeenCalledWith({ shareId: 'share-1', turns });
   });
 
   it('tells a share it can\'t read apart from a failed request', () => {

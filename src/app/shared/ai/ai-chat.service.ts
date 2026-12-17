@@ -6,7 +6,7 @@ import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import {
   AIServiceStatus, AIProvider, ChatShare, ChatStreamMessage, Conversation, ConversationChange, ProviderDiscovery, ProviderName,
-  SelectedConversation, SharedChat
+  SelectedConversation, SharedChat, SharedChatCopy
 } from '../../chat/chat.model';
 
 @Injectable({
@@ -17,6 +17,7 @@ import {
 
   private conversationSaved = new Subject<string>();
   private newChatSelected: Subject<void> = new Subject<void>();
+  private sharedChatContinued = new Subject<SharedChatCopy>();
   private toggleAIService = new ReplaySubject<ProviderName>(1);
   private selectedConversationIdSubject = new BehaviorSubject<SelectedConversation | null>(null);
   private providerDiscovery = new BehaviorSubject<ProviderDiscovery>({ state: 'loading' });
@@ -25,6 +26,7 @@ import {
 
   conversationSaved$ = this.conversationSaved.asObservable();
   newChatSelected$ = this.newChatSelected.asObservable();
+  sharedChatContinued$ = this.sharedChatContinued.asObservable();
   toggleAIService$: Observable<ProviderName> = this.toggleAIService.asObservable();
   providerDiscovery$ = this.providerDiscovery.asObservable();
   selectedConversationId$: Observable<SelectedConversation | null> = this.selectedConversationIdSubject.asObservable();
@@ -119,6 +121,10 @@ import {
 
   sendNewChatSelectedSignal() {
     this.newChatSelected.next();
+  }
+
+  continueSharedChat(copy: SharedChatCopy) {
+    this.sharedChatContinued.next(copy);
   }
 
   toggleAIServiceSignal(aiService: ProviderName) {

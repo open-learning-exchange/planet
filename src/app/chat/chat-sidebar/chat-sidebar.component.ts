@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewChild } from '@angular/core';
 import { NonNullableFormBuilder, FormGroup, FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from '@angular/router';
@@ -63,6 +63,7 @@ interface TitleForm {
   ]
 })
 export class ChatSidebarComponent implements OnInit, OnDestroy {
+  @ViewChild(ChatWindowComponent) chatWindow: ChatWindowComponent;
   readonly dbName = 'chat_history';
   private onDestroy$ = new Subject<void>();
   #titleSearch = '';
@@ -106,6 +107,10 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
     this.getChatHistory();
     this.subscribeToSavedConversations();
     this.subscribeToAIService();
+    this.chatService.sharedChatContinued$.pipe(takeUntil(this.onDestroy$)).subscribe((copy) => {
+      this.newChat();
+      this.chatWindow.continueShare(copy);
+    });
     this.router.events.pipe(filter(event => event instanceof NavigationEnd), startWith(null), takeUntil(this.onDestroy$))
       .subscribe(() => this.readingShare = !!this.route.firstChild);
   }

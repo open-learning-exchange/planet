@@ -18,7 +18,7 @@ import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.compon
 import { SubmitDirective } from '@shared/dialogs/submit.directive';
 
 import { CustomValidators } from '../../validators/custom-validators';
-import { ConversationForm, AIProvider } from '../chat.model';
+import { ConversationForm, AIProvider, SharedChatCopy } from '../chat.model';
 
 type PromptFormGroup = FormGroup<{ prompt: FormControl<string> }>;
 
@@ -49,7 +49,7 @@ export class ChatWindowComponent implements OnInit, OnDestroy {
   @ViewChild('chat') chatContainer: ElementRef;
   @ViewChild('submitButton', { read: ElementRef }) submitButton: ElementRef<HTMLButtonElement>;
   private onDestroy$ = new Subject<void>();
-  private streamSubscription?: Subscription;
+  private turnSubscription?: Subscription;
   private fetchSubscription?: Subscription;
   spinnerOn = true;
   isSubmitting = false;
@@ -59,6 +59,7 @@ export class ChatWindowComponent implements OnInit, OnDestroy {
   provider: AIProvider;
   fallbackConversation: any[] = [];
   selectedConversationId: string | null = null;
+  shareId?: string;
   promptForm: PromptFormGroup;
   data: ConversationForm = {
     content: '',
@@ -95,7 +96,7 @@ export class ChatWindowComponent implements OnInit, OnDestroy {
   ngOnDestroy() {
     this.onDestroy$.next();
     this.onDestroy$.complete();
-    this.streamSubscription?.unsubscribe();
+    this.turnSubscription?.unsubscribe();
   }
 
   subscribeToNewChatSelected() {
@@ -126,6 +127,7 @@ export class ChatWindowComponent implements OnInit, OnDestroy {
       .subscribe((id) => {
         this.stopStreaming();
         this.selectedConversationId = id;
+        this.shareId = undefined;
         this.fetchConversation(id);
         if (!this.isEditing) {
           this.focusInput();
@@ -148,11 +150,17 @@ export class ChatWindowComponent implements OnInit, OnDestroy {
       }));
   }
 
+  continueShare({ shareId, turns }: SharedChatCopy) {
+    this.shareId = shareId;
+    this.conversations = turns.map((turn, index) => ({ id: `shared-${index}`, ...turn }));
+  }
+
   resetConversation() {
     this.stopStreaming();
     this.fetchSubscription?.unsubscribe();
     this.conversations = [];
     this.selectedConversationId = null;
+    this.shareId = undefined;
   }
 
   createForm() {
@@ -182,15 +190,17 @@ export class ChatWindowComponent implements OnInit, OnDestroy {
   }
 
   setSelectedConversation(): void {
+    delete this.data._id;
+    delete this.data.shareId;
     if (this.selectedConversationId) {
       this.data = { ...this.data, _id: this.selectedConversationId };
-    } else {
-      delete this.data._id;
+    } else if (this.shareId) {
+      this.data = { ...this.data, shareId: this.shareId };
     }
   }
 
   stopStreaming() {
-    this.streamSubscription?.unsubscribe();
+    this.turnSubscription?.unsubscribe();
     this.spinnerOn = true;
     this.isSubmitting = false;
   }
@@ -198,7 +208,7 @@ export class ChatWindowComponent implements OnInit, OnDestroy {
   streamTurn(content: string) {
     const turn = { id: Date.now().toString(), role: 'user', query: content, response: '', error: false };
     this.conversations.push(turn);
-    this.streamSubscription = this.chatService.streamPrompt(this.data).subscribe({
+    this.turnSubscription = this.chatService.streamPrompt(this.data).subscribe({
       next: (message) => {
         if (message.type === 'final') {
           this.selectedConversationId = message.couchDBResponse.id;
@@ -223,6 +233,9 @@ export class ChatWindowComponent implements OnInit, OnDestroy {
     this.spinnerOn = true;
     this.isSubmitting = false;
     this.clearPrompt(content);
+    if (this.data.shareId) {
+      this.fetchConversation(this.selectedConversationId);
+    }
     this.chatService.sendConversationSaved(this.selectedConversationId);
   }
 
@@ -268,7 +281,7 @@ export class ChatWindowComponent implements OnInit, OnDestroy {
     if (this.streaming) {
       this.streamTurn(content);
     } else {
-      this.chatService.getPrompt(this.data, true).subscribe(
+      this.turnSubscription = this.chatService.getPrompt(this.data, true).subscribe(
         (completion: any) => {
           this.conversations.push({ id: Date.now().toString(), query: content, response: completion?.chat });
           this.selectedConversationId = completion.couchDBResponse.id;

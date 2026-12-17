@@ -88,4 +88,14 @@ describe('chat history', () => {
       'hasAttachments': true
     } ]);
   });
+
+  it('counts only the member\'s own turns in a copy of a shared chat', async () => {
+    const turn = brianConversation.conversations[0];
+    mocks.list.mockResolvedValue({ 'rows': [ {
+      'id': 'chat-2',
+      'doc': { ...brianConversation, 'conversations': [ turn, turn, turn ], 'forkedFrom': { 'shareId': 'share-1', 'turns': 2 } }
+    } ] });
+
+    expect((await chatUsage())[0].turns).toBe(1);
+  });
 });

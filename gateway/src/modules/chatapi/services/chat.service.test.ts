@@ -4,7 +4,8 @@ const mocks = vi.hoisted(() => ({
   'get': vi.fn(),
   'insert': vi.fn(),
   'aiChat': vi.fn(),
-  'providerClient': vi.fn()
+  'providerClient': vi.fn(),
+  'getSharedChat': vi.fn()
 }));
 
 vi.mock('../../../config/couch.config', () => ({
@@ -19,6 +20,7 @@ vi.mock('../../../services/config.service', () => ({
   'getConfiguration': async () => ({ 'promptProfiles': { 'general_chat': '' } })
 }));
 vi.mock('../providers/clients', () => ({ 'providerClient': mocks.providerClient }));
+vi.mock('./share.service', () => ({ 'getSharedChat': mocks.getSharedChat }));
 
 import { HttpError } from '../../../middleware/errors';
 import { chat, chatNoSave } from './chat.service';
@@ -193,5 +195,69 @@ describe('chat saving', () => {
     await chat({ 'content': `${'a'.repeat(58)}😀 and what comes after` }, amara, false);
 
     expect(mocks.insert.mock.lastCall?.[0].title).toEqual(`${'a'.repeat(58)}😀…`);
+  });
+});
+
+describe('chat copying a share', () => {
+  const sharedChat = {
+    'title': 'Fractions',
+    'turns': [ { 'query': 'What is a half?', 'response': 'One of two equal parts.' } ],
+    'totalTurns': 1,
+    'live': false,
+    'sharedDate': 1
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.getSharedChat.mockResolvedValue(sharedChat);
+    mocks.insert.mockResolvedValue({ 'id': 'chat-2', 'rev': '1-a' });
+    mocks.aiChat.mockResolvedValue('One of three equal parts.');
+    mocks.providerClient.mockResolvedValue({ 'name': 'openai', 'client': {}, 'model': 'model-test' });
+  });
+
+  it('saves the reader\'s own conversation holding the shared turns, its title and where it came from', async () => {
+    await chat({ 'content': 'And a third?', 'shareId': 'share-1' }, amara, false);
+
+    expect(mocks.getSharedChat).toHaveBeenCalledWith('share-1', amara);
+    expect(mocks.aiChat.mock.lastCall?.[0]).toEqual([
+      { 'role': 'user', 'content': 'What is a half?' },
+      { 'role': 'assistant', 'content': 'One of two equal parts.' },
+      { 'role': 'user', 'content': 'And a third?' }
+    ]);
+    expect(mocks.get).not.toHaveBeenCalled();
+    expect(mocks.insert).toHaveBeenCalledOnce();
+    const saved = mocks.insert.mock.lastCall?.[0];
+    expect(saved).toMatchObject({ 'user': 'amara', 'title': 'Fractions', 'forkedFrom': { 'shareId': 'share-1', 'turns': 1 } });
+    expect(saved).not.toHaveProperty('_id');
+    expect(saved.conversations).toEqual([
+      expect.objectContaining({ 'id': expect.any(String), 'query': 'What is a half?', 'response': 'One of two equal parts.' }),
+      expect.objectContaining({ 'query': 'And a third?', 'response': 'One of three equal parts.' })
+    ]);
+  });
+
+  it('answers a share the reader cannot read with 404 before asking the provider', async () => {
+    mocks.getSharedChat.mockResolvedValue(undefined);
+
+    await expect(chat({ 'content': 'And a third?', 'shareId': 'share-1' }, amara, false))
+      .rejects.toMatchObject({ 'statusCode': 404 });
+    expect(mocks.aiChat).not.toHaveBeenCalled();
+    expect(mocks.insert).not.toHaveBeenCalled();
+  });
+
+  it('counts the shared turns toward the turn limit', async () => {
+    mocks.getSharedChat.mockResolvedValue({ ...sharedChat, 'turns': Array(40).fill(sharedChat.turns[0]), 'totalTurns': 40 });
+
+    await expect(chat({ 'content': 'One more?', 'shareId': 'share-1' }, amara, false))
+      .rejects.toMatchObject({ 'statusCode': 409, 'code': 'conversation_turn_limit' });
+    expect(mocks.aiChat).not.toHaveBeenCalled();
+  });
+
+  it('continues the member\'s own conversation once it has an id, whatever share it came from', async () => {
+    mocks.get.mockResolvedValue({ ...brianConversation, 'user': 'amara' });
+
+    await chat({ 'content': 'And a quarter?', '_id': 'chat-1', 'shareId': 'share-1' }, amara, false);
+
+    expect(mocks.getSharedChat).not.toHaveBeenCalled();
+    expect(mocks.insert).toHaveBeenLastCalledWith(expect.objectContaining({ '_id': 'chat-1' }));
   });
 });
