@@ -713,11 +713,10 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
       messagePlanetCode: this.team.teamPlanetCode,
       ...message
     }, $localize`Message has been posted successfully`).pipe(
-      switchMap(() => this.sendNotifications('message')),
-      finalize(() => this.dialogsLoadingService.stop())
-    ).subscribe(() => {
-      dialogRef.close();
-    });
+      tap(() => dialogRef.close()),
+      finalize(() => this.dialogsLoadingService.stop()),
+      switchMap(() => this.sendNotifications('message').pipe(catchError(() => of(undefined))))
+    ).subscribe({ error: () => this.planetMessageService.showAlert($localize`There was a problem saving your changes.`) });
   }
 
   openManageLabelsDialog() {
