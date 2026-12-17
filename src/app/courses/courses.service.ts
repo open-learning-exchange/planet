@@ -39,6 +39,7 @@ export class CoursesService {
   private coursesUpdated = new Subject<{ parent: boolean, planetField: string, courses: any[] }>();
   private progressUpdated = new Subject<{ parent: boolean, planetField: string, progress: any[] }>();
   progressUpdateInProgress = false;
+  private queuedProgress: Parameters<CoursesService['updateProgress']>;
   stepIndex: any;
   returnUrl: string;
   local = { courses: [], ratings: [], tags: [], courses_progress: [] };
@@ -198,6 +199,7 @@ export class CoursesService {
 
   updateProgress({ courseId, stepNum, passed = true }, userId?) {
     if (this.progressUpdateInProgress === true) {
+      this.queuedProgress = [ { courseId, stepNum, passed }, userId ];
       return;
     }
     this.progressUpdateInProgress = true;
@@ -212,7 +214,14 @@ export class CoursesService {
         return of({});
       }
       return this.couchService.bulkDocs(this.progressDb, this.newProgressDocs(currentProgress, newProgress));
-    }), finalize(() => this.progressUpdateInProgress = false)).subscribe(() => {
+    }), finalize(() => {
+      this.progressUpdateInProgress = false;
+      const queued = this.queuedProgress;
+      this.queuedProgress = undefined;
+      if (queued) {
+        this.updateProgress(...queued);
+      }
+    })).subscribe(() => {
       this.requestCourse({ courseId });
     });
   }

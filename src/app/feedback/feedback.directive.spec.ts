@@ -32,7 +32,7 @@ describe('FeedbackDirective', () => {
 
   beforeEach(() => {
     couchService = {
-      getDocumentByID: vi.fn().mockReturnValue(throwError(() => ({ status: 404 }))),
+      get: vi.fn().mockReturnValue(throwError(() => ({ status: 404 }))),
       updateDocument: vi.fn().mockReturnValue(of({}))
     };
     router = { url: '/' };
@@ -115,6 +115,18 @@ describe('FeedbackDirective', () => {
     expect(feedback.state).toBe('users');
     expect(feedback.routerLink).toEqual([ '/', 'users', 'profile', 'a' ]);
     expect(feedback.titleContext).toEqual({ kind: 'path', path: [ 'users', 'profile', 'a' ] });
+  });
+
+  it('titles enterprise feedback with the name stored in the teams database', () => {
+    router.url = '/enterprises/view/enterprise-1';
+    couchService.get.mockReturnValue(of({ type: 'enterprise', name: 'Coffee Store' }));
+
+    directive.addFeedback(post, dialogRef);
+
+    expect(couchService.get).toHaveBeenCalledWith('teams/enterprise-1', { suppressMessage: true });
+    const feedback = couchService.updateDocument.mock.calls.at(-1)[1];
+    expect(feedback.titleContext).toEqual({ kind: 'item', state: 'enterprises', name: 'Coffee Store' });
+    expect(feedback.routerLink).toEqual([ '/', 'enterprises', 'view', 'enterprise-1' ]);
   });
 
   it('behaves the same for the home route', () => {
