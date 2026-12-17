@@ -259,7 +259,6 @@ export class ManagerDashboardComponent implements OnInit, OnDestroy {
     };
   }
 
-  // Loads the saved docs, because the copies of exams and resources inside a course can have an old _rev
   saveSendOnAccept(db: string, selectedIds: string[], previousIds: string[] = []): Observable<any> {
     const ids = [ ...selectedIds, ...previousIds ];
     if (ids.length === 0) {
@@ -268,7 +267,6 @@ export class ManagerDashboardComponent implements OnInit, OnDestroy {
     return this.couchService.findAll(db, findDocuments({ _id: { $in: ids } })).pipe(
       switchMap((savedDocs: any[]) => {
         const docs = savedDocs.map(doc => ({ ...doc, sendOnAccept: selectedIds.includes(doc._id) }));
-        // A removed course saves last, so that its exams are still found on a retry if saving them fails
         return concat(
           ...this.saveSendOnAcceptAttachments(db, docs),
           this.couchService.post(db + '/_bulk_docs', { docs })
@@ -283,7 +281,6 @@ export class ManagerDashboardComponent implements OnInit, OnDestroy {
       case 'courses': {
         const { resources, exams } = this.coursesService.attachedItemsOfCourses(selected);
         const allExams = this.coursesService.attachedItemsOfCourses(docs).exams;
-        // Not automatically removing attached resources because they can be selected independently
         return [
           this.saveSendOnAccept('resources', this.docIds(resources)),
           this.saveSendOnAccept('exams', this.docIds(exams), this.docIds(allExams))
