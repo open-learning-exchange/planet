@@ -46,7 +46,6 @@ async function claudeDocument(claude: Anthropic | undefined, resourceId: string,
   try {
     return await claudePdf(claude, resourceId, attachmentName, digest);
   } catch (error) {
-    // eslint-disable-next-line no-console
     console.error(`Sending attachment ${attachmentName} of resource ${resourceId} as text: ${error}`);
     return undefined;
   }
