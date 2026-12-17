@@ -6,18 +6,13 @@ import { Subject, Subscription, of } from 'rxjs';
 import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { MatIconButton, MatAnchor } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import {
-  MatTable, MatTableDataSource, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCellDef, MatCell,
-  MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, MatNoDataRow
-} from '@angular/material/table';
-import { MatSort, MatSortHeader } from '@angular/material/sort';
-import { MatPaginator } from '@angular/material/paginator';
 
 import { StateService } from '@shared/state.service';
 import { UserService } from '@shared/auth/user.service';
 import { ChallengesProgressService } from '@shared/challenges/challenges-progress.service';
 import { CouchService } from '@shared/database/couchdb.service';
-import { CSV_PREVIEW_MAX_BYTES, CSV_PREVIEW_MAX_ROWS, CsvService } from '@shared/export/csv.service';
+import { CSV_PREVIEW_MAX_BYTES, CSV_PREVIEW_MAX_ROWS, CsvPreview, CsvService } from '@shared/export/csv.service';
+import { CsvTableComponent } from '@shared/export/csv-table.component';
 import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
 import { couchAttachmentPath } from '@shared/utils';
 
@@ -28,11 +23,7 @@ import { formatResourceAttachmentSize, resourceAttachmentFilename, resourceDownl
   selector: 'planet-resources-viewer',
   templateUrl: './resources-viewer.component.html',
   styleUrls: ['./resources-viewer.scss'],
-  imports: [
-    NgClass, NgTemplateOutlet, MatIconButton, MatIcon, MatAnchor, MatTable, MatColumnDef, MatHeaderCellDef, MatHeaderCell,
-    MatCellDef, MatCell, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, MatNoDataRow, MatSort,
-    MatSortHeader, MatPaginator, PlanetLoadingSpinnerComponent
-  ]
+  imports: [ NgClass, NgTemplateOutlet, MatIconButton, MatIcon, MatAnchor, CsvTableComponent, PlanetLoadingSpinnerComponent ]
 })
 export class ResourcesViewerComponent implements OnChanges, OnDestroy {
 
@@ -48,27 +39,15 @@ export class ResourcesViewerComponent implements OnChanges, OnDestroy {
   formattedFileSize = '';
   parent = this.route.snapshot.data.parent;
   pdfSrc: any;
-  csvColumns: string[] = [];
-  dataSource: MatTableDataSource<any>;
+  csvPreview: CsvPreview | undefined;
   csvLoadError = false;
   csvPreviewTooLarge = false;
-  csvPreviewTruncated = false;
   readonly csvPreviewMaxSizeMb = CSV_PREVIEW_MAX_BYTES / 1024 / 1024;
   readonly csvPreviewMaxRows = CSV_PREVIEW_MAX_ROWS;
-  private sortRef: MatSort;
-  private paginatorRef: MatPaginator;
   private csvLoadSub: Subscription;
   private resourceIds = new Subject<string>();
   private onDestroy$ = new Subject<void>();
   @ViewChild('pdfViewer') pdfViewer: ElementRef;
-  @ViewChild(MatSort) set sort(sort: MatSort) {
-    this.sortRef = sort;
-    this.assignCsvTableControls();
-  }
-  @ViewChild(MatPaginator) set paginator(paginator: MatPaginator) {
-    this.paginatorRef = paginator;
-    this.assignCsvTableControls();
-  }
 
   constructor(
     private sanitizer: DomSanitizer,
@@ -183,27 +162,17 @@ export class ResourcesViewerComponent implements OnChanges, OnDestroy {
     const domain = this.parent ? this.stateService.configuration.parentDomain : undefined;
     this.csvLoadSub = this.csvService.loadCsvAttachment(docId, filename, domain)
       .pipe(takeUntil(this.onDestroy$))
-      .subscribe(({ columns, rows, truncated }) => {
-        this.csvColumns = columns;
-        this.csvPreviewTruncated = truncated;
-        this.dataSource = new MatTableDataSource(rows);
-        this.dataSource.sortingDataAccessor = (row, column) => {
-          const value = `${row[column] ?? ''}`;
-          const trimmedValue = value.trim();
-          return trimmedValue !== '' && !isNaN(+trimmedValue) ? +trimmedValue : value.toLowerCase();
-        };
-        this.assignCsvTableControls();
+      .subscribe(preview => {
+        this.csvPreview = preview;
       }, () => {
         this.csvLoadError = true;
       });
   }
 
   private resetCsvPreview() {
-    this.dataSource = undefined;
-    this.csvColumns = [];
+    this.csvPreview = undefined;
     this.csvLoadError = false;
     this.csvPreviewTooLarge = false;
-    this.csvPreviewTruncated = false;
   }
 
   private cancelCsvLoad() {
@@ -217,18 +186,6 @@ export class ResourcesViewerComponent implements OnChanges, OnDestroy {
     const contentType = (this.contentType || '').toLowerCase().split(';')[0].trim();
     return contentType.indexOf('csv') > -1 || contentType === 'text/comma-separated-values' ||
       filename.toLowerCase().endsWith('.csv');
-  }
-
-  private assignCsvTableControls() {
-    if (!this.dataSource) {
-      return;
-    }
-    if (this.sortRef) {
-      this.dataSource.sort = this.sortRef;
-    }
-    if (this.paginatorRef) {
-      this.dataSource.paginator = this.paginatorRef;
-    }
   }
 
   openFullscreen() {
