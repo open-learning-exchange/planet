@@ -88,7 +88,6 @@ export class CoursesStepViewComponent implements OnInit, OnDestroy {
   countActivity = true;
   isGridView = !this.deviceInfoService.isMobile();
   showChat = false;
-  // Closing only hides the panel, so the chat keeps its conversation for the AI when reopened
   chatOpened = false;
   chatExpanded = false;
   stepTab = 0;
@@ -120,7 +119,6 @@ export class CoursesStepViewComponent implements OnInit, OnDestroy {
     return this.hasAIProvider && !!this.stepDetail?.description;
   }
 
-  // Beside the panel the one-row band runs out of width, so it takes the two-row band with the actions menu
   get assistantBeside(): boolean {
     return this.chatAvailable && this.showChat && !this.usesSheet();
   }
