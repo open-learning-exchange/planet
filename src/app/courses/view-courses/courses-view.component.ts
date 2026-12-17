@@ -142,6 +142,10 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
         };
       });
     }, () => this.isLoading = false);
+    this.coursesService.courseNotFound$.pipe(
+      filter(courseId => courseId === this.courseId),
+      takeUntil(this.onDestroy$)
+    ).subscribe(() => this.router.navigate([ '../../' ], { relativeTo: this.route, replaceUrl: true }));
     this.coursesService.courseTagsListener$(this.parent).pipe(
       filter(({ courseId }) => courseId === this.courseDetail._id),
       takeUntil(this.onDestroy$)
@@ -272,10 +276,6 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
 
   checkMyCourses(courseId: string) {
     return this.userService.shelf.courseIds.includes(courseId);
-  }
-
-  updateRating(itemId) {
-    this.coursesService.requestCourse({ courseId: itemId, forceLatest: true });
   }
 
   courseToggle(courseId, type) {

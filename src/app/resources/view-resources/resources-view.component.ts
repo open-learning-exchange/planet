@@ -120,7 +120,7 @@ export class ResourcesViewComponent implements OnInit, OnDestroy {
             return;
           }
           this.planetMessageService.showAlert($localize`Resource does not exist in Library`);
-          this.router.navigate([ '/resources' ]);
+          this.router.navigate([ '../../' ], { relativeTo: this.route, replaceUrl: true });
           this.isLoading = false;
           return;
         }
