@@ -17,7 +17,7 @@ import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner
 import { couchAttachmentPath } from '@shared/utils';
 
 import { environment } from '../../../environments/environment';
-import { formatResourceAttachmentSize, resourceAttachmentFilename } from '../resources.utils';
+import { formatResourceAttachmentSize, resourceAttachmentFilename, resourceDownloadFilename } from '../resources.utils';
 
 @Component({
   selector: 'planet-resources-viewer',
@@ -30,6 +30,7 @@ export class ResourcesViewerComponent implements OnChanges, OnDestroy {
   @Input() resourceId: string;
   @Input() isDialog = false;
   @Output() resourceUrl = new EventEmitter<any>();
+  @Output() downloadFilename = new EventEmitter<string>();
   isLoading = true;
   resourceMissing = false;
   mediaType: string;
@@ -122,6 +123,7 @@ export class ResourcesViewerComponent implements OnChanges, OnDestroy {
       this.contentType = '';
       this.resourceSrc = '';
       this.pdfSrc = undefined;
+      this.downloadFilename.emit('');
       this.resourceUrl.emit('');
       return;
     }
@@ -152,6 +154,7 @@ export class ResourcesViewerComponent implements OnChanges, OnDestroy {
       }
     }
     // Emit resource src so parent component can use for links
+    this.downloadFilename.emit(resourceDownloadFilename(resource.title, filename));
     this.resourceUrl.emit(this.resourceSrc);
   }
 

@@ -110,6 +110,35 @@ describe('ResourcesViewerComponent CSV preview', () => {
     expect(component.formattedFileSize).toBe('');
   });
 
+  it('emits the download filename before the URL, both from the same document', () => {
+    const emitted: string[] = [];
+    component.downloadFilename.subscribe(filename => emitted.push(`filename:${filename}`));
+    component.resourceUrl.subscribe(url => emitted.push(`url:${url}`));
+
+    component.setResource({
+      _id: 'doc-id',
+      title: 'Game',
+      private: false,
+      openWhichFile: 'index.html',
+      _attachments: {
+        'index.html': { content_type: 'text/html', length: 100 },
+        'guide.pdf': { content_type: 'application/pdf', length: 200 }
+      }
+    });
+
+    expect(component.resourceSrc).toContain('doc-id/index.html');
+    expect(emitted).toEqual([ 'filename:Game.html', `url:${component.resourceSrc}` ]);
+  });
+
+  it('emits an empty download filename when a resource has no attachments', () => {
+    const filenames: string[] = [];
+    component.downloadFilename.subscribe(filename => filenames.push(filename));
+
+    component.setResource({ _id: 'doc-id', title: 'Empty resource', private: false, _attachments: {} });
+
+    expect(filenames).toEqual([ '' ]);
+  });
+
 });
 
 describe('ResourcesViewerComponent resource loading', () => {
