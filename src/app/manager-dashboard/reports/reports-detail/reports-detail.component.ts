@@ -833,7 +833,6 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
       [$localize`AI Provider`]: activity.aiProvider || '',
       [$localize`Timestamp`]: formatLocaleDate(activity.createdDate, 'medium', this.localeId),
       [$localize`Chat Responses`]: activity.turns,
-      [$localize`Assistant`]: activity.assistant ? $localize`Yes` : $localize`No`,
       [$localize`Shared`]: activity.shared ? $localize`Yes` : $localize`No`,
       [$localize`Has Attachments`]: activity.hasAttachments ? $localize`Yes` : $localize`No`
     }));

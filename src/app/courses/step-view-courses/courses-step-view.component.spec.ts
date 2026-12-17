@@ -234,5 +234,23 @@ describe('CoursesStepViewComponent', () => {
       openStep(undefined, [ { stepNum: 1, passed: true } ]);
       expect(coursesServiceMock.updateProgress).not.toHaveBeenCalled();
     });
+
+    it('lists the test the learner sees for the course assistant, without its answer key', () => {
+      const question = {
+        body: 'Which password is the strongest?',
+        choices: [ { id: 'weak-choice', text: 'password123' }, { id: 'strong-choice', text: 'correct-horse-battery-staple-42' } ],
+        correctChoice: [ 'strong-choice' ]
+      };
+      openStep({ _id: 'e1', questions: [] }, [], [ { _id: 'e1', questions: [ question ] } ]);
+
+      expect(component.localizedStepInfo)
+        .toContain('1. Which password is the strongest?\n- password123\n- correct-horse-battery-staple-42');
+      expect(component.localizedStepInfo).not.toContain('strong-choice');
+    });
+
+    it('sends only the step for a step without a test', () => {
+      openStep(undefined);
+      expect(component.localizedStepInfo).not.toContain('test has these questions');
+    });
   });
 });
