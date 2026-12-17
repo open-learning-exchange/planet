@@ -234,6 +234,7 @@ export class ChatWindowComponent implements OnInit, OnDestroy {
     this.isSubmitting = false;
     this.clearPrompt(content);
     if (this.data.shareId) {
+      this.shareId = undefined;
       this.fetchConversation(this.selectedConversationId);
     }
     this.chatService.sendConversationSaved(this.selectedConversationId);

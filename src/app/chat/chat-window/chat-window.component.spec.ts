@@ -93,6 +93,18 @@ describe('ChatWindowComponent streaming', () => {
     expect(component.conversations).toEqual([ { id: 'b1', query: 'Earlier question', response: 'Earlier answer' } ]);
   });
 
+  it('starts no second copy when the saved copy fails to reload', () => {
+    conversation$ = throwError(() => new Error('Not found'));
+    const component = sendTurn(undefined, undefined, { shareId: 'share-1', turns: [] });
+    stream.next({ type: 'final', completionText: 'Hello', couchDBResponse: { id: 'c', rev: '1-a' } });
+
+    component.promptForm.controls.prompt.setValue('Next question');
+    component.submitPrompt();
+
+    expect(sent.shareId).toBeUndefined();
+    expect(showAlert).toHaveBeenCalled();
+  });
+
   it('drops a pending reply when a new chat starts, so it can\'t pull the window back', () => {
     const component = sendTurn();
     stream.next({ type: 'final', completionText: 'Hello', couchDBResponse: { id: 'c', rev: '1-a' } });
