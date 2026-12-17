@@ -223,7 +223,8 @@ export class ExamsAddComponent implements OnInit, CanComponentDeactivate, ErrorS
       const serializedExam = this.serializeExamData(formValue);
       const examInfo: ExamInfo = { ...this.storedFields, ...serializedExam, ...(this.teamId ? { teamId: this.teamId } : {}) };
       // The source survey's results read an adopted copy's answers by question position, so new questions make it its own survey.
-      if (JSON.stringify(formValue.questions) !== JSON.stringify(JSON.parse(this.initialFormState).questions)) {
+      const positions = questions => JSON.stringify(questions.map(({ scaleLabels, ...question }) => question));
+      if (positions(formValue.questions) !== positions(JSON.parse(this.initialFormState).questions)) {
         delete examInfo.sourceSurveyId;
       }
       this.showFormError = false;
@@ -238,7 +239,11 @@ export class ExamsAddComponent implements OnInit, CanComponentDeactivate, ErrorS
 
   private serializeExamData(formValue: any): ExamInfo {
     const description = markdownText(formValue.description);
-    const questions = formValue.questions.map(question => ({ ...question, body: markdownText(question.body) }));
+    const questions = formValue.questions.map(({ scaleLabels, ...question }) => {
+      const labels = scaleLabels.slice(0, question.scaleMax).map(label => label.trim());
+      const hasLabels = question.type === 'ratingScale' && labels.some(label => label);
+      return { ...question, body: markdownText(question.body), ...(hasLabels ? { scaleLabels: labels } : {}) };
+    });
     const images = this.markdownImagesService.createImagesArray({ ...formValue, images: this.images }, description, 'description');
     return {
       ...formValue,

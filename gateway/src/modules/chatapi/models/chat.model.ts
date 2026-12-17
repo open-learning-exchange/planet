@@ -32,6 +32,7 @@ export interface ProviderChatRequest {
   messages: ChatMessage[];
   instructions?: string;
   onDelta?: (delta: string) => void;
+  onThinking?: (delta: string) => void;
   vectorStoreIds?: string[];
   jsonSchema?: {
     name: string;
@@ -39,6 +40,8 @@ export interface ProviderChatRequest {
   };
   signal?: AbortSignal;
 }
+
+export type StreamFrame = { type: 'partial'; response: string } | { type: 'thinking'; text: string };
 
 export interface ProviderChatResult {
   text: string;
