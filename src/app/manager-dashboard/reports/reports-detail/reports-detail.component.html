@@ -104,7 +104,6 @@
         <ng-container *ngTemplateOutlet="chartWithActions; context: { chartId: 'resourceViewChart' }"></ng-container>
         <ng-container *ngTemplateOutlet="chartWithActions; context: { chartId: 'courseViewChart' }"></ng-container>
         <ng-container *ngTemplateOutlet="chartWithActions; context: { chartId: 'stepCompletedChart' }"></ng-container>
-        <!-- Removing a chart's canvas breaks updates to the other charts -->
         <div [hidden]="codeParam">
           <ng-container *ngTemplateOutlet="chartWithActions; context: { chartId: 'chatUsageChart' }"></ng-container>
         </div>
