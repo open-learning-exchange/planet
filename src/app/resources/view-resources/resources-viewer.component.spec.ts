@@ -56,7 +56,7 @@ describe('ResourcesViewerComponent CSV preview', () => {
 
     expect(component.resourceSrc).toContain('doc%2Fwith%3Fchars/data/scores%20%231%25.csv');
     expect(csvService.loadCsvAttachment).toHaveBeenCalledWith('doc/with?chars', 'data/scores #1%.csv', undefined);
-    expect(component.dataSource.data).toEqual([ { Name: 'Ada' } ]);
+    expect(component.csvPreview?.rows).toEqual([ { Name: 'Ada' } ]);
   });
 
   it('sets the inline error state when loading fails', () => {
@@ -76,10 +76,10 @@ describe('ResourcesViewerComponent CSV preview', () => {
     component.setResource(csvResource('second.csv', 100, 'text/csv', 'second'));
     firstLoad.next({ columns: [ 'Name' ], rows: [ { Name: 'stale' } ], truncated: false });
 
-    expect(component.dataSource).toBeUndefined();
+    expect(component.csvPreview).toBeUndefined();
 
     secondLoad.next({ columns: [ 'Name' ], rows: [ { Name: 'current' } ], truncated: false });
-    expect(component.dataSource.data).toEqual([ { Name: 'current' } ]);
+    expect(component.csvPreview?.rows).toEqual([ { Name: 'current' } ]);
   });
 
   it('formats the selected attachment size when loading a resource', () => {
@@ -108,6 +108,35 @@ describe('ResourcesViewerComponent CSV preview', () => {
     expect(component.resourceSrc).toBe('');
     expect(component.mediaType).toBe('');
     expect(component.formattedFileSize).toBe('');
+  });
+
+  it('emits the download filename before the URL, both from the same document', () => {
+    const emitted: string[] = [];
+    component.downloadFilename.subscribe(filename => emitted.push(`filename:${filename}`));
+    component.resourceUrl.subscribe(url => emitted.push(`url:${url}`));
+
+    component.setResource({
+      _id: 'doc-id',
+      title: 'Game',
+      private: false,
+      openWhichFile: 'index.html',
+      _attachments: {
+        'index.html': { content_type: 'text/html', length: 100 },
+        'guide.pdf': { content_type: 'application/pdf', length: 200 }
+      }
+    });
+
+    expect(component.resourceSrc).toContain('doc-id/index.html');
+    expect(emitted).toEqual([ 'filename:Game.html', `url:${component.resourceSrc}` ]);
+  });
+
+  it('emits an empty download filename when a resource has no attachments', () => {
+    const filenames: string[] = [];
+    component.downloadFilename.subscribe(filename => filenames.push(filename));
+
+    component.setResource({ _id: 'doc-id', title: 'Empty resource', private: false, _attachments: {} });
+
+    expect(filenames).toEqual([ '' ]);
   });
 
 });

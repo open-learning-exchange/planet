@@ -65,6 +65,10 @@
       <mat-header-cell *matHeaderCellDef mat-sort-header="recentDate" i18n>Most Recent Activity</mat-header-cell>
       <mat-cell *matCellDef="let element">@if (element.activityDates.updatedDate) {<span class="card-label" i18n>Most Recent Activity</span>{{element.activityDates.updatedDate | date: 'mediumDate'}}}</mat-cell>
     </ng-container>
+    <ng-container matColumnDef="dateCertified">
+      <mat-header-cell *matHeaderCellDef mat-sort-header="dateCertified" i18n>Date Certified</mat-header-cell>
+      <mat-cell *matCellDef="let element">@if (element.dateCertified) {<span class="card-label" i18n>Date Certified</span>{{element.dateCertified | date: 'mediumDate'}}}</mat-cell>
+    </ng-container>
     <ng-container matColumnDef="contact">
       <mat-header-cell *matHeaderCellDef i18n>Emergency Contact</mat-header-cell>
       <mat-cell *matCellDef="let element">
