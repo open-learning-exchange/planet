@@ -3,7 +3,7 @@ import { Router, ActivatedRoute, ParamMap, RouterLink } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
 import { Subject, Subscription, combineLatest } from 'rxjs';
-import { map, switchMap, takeUntil } from 'rxjs/operators';
+import { filter, map, switchMap, takeUntil } from 'rxjs/operators';
 import { MatToolbar, MatToolbarRow } from '@angular/material/toolbar';
 import { MatButton, MatIconButton, MatAnchor, MatFabButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -19,7 +19,7 @@ import { findDocuments } from '@shared/database/mango-queries';
 import { StateService } from '@shared/state.service';
 import { AiChatService } from '@shared/ai/ai-chat.service';
 import { DeviceInfoService } from '@shared/ui/device-info.service';
-import { coursesStepPrompt } from '@shared/ai/ai-prompts.constants';
+import { coursesStepPrompt, stepTestPrompt } from '@shared/ai/ai-prompts.constants';
 import { ChallengesProgressService } from '@shared/challenges/challenges-progress.service';
 import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.component';
 import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
@@ -70,6 +70,7 @@ export class CoursesStepViewComponent implements OnInit, OnDestroy {
   onDestroy$ = new Subject<void>();
   stepNum = 0;
   stepDetail: any = { stepTitle: '', description: '', resources: [] };
+  stepExam: any;
   conversations: any[] = [];
   courseId: string;
   maxStep = 1;
@@ -163,6 +164,10 @@ export class CoursesStepViewComponent implements OnInit, OnDestroy {
           this.countActivity = false;
         }
       });
+    this.coursesService.courseNotFound$.pipe(
+      filter(courseId => courseId === this.courseId),
+      takeUntil(this.onDestroy$)
+    ).subscribe(() => this.router.navigate([ '../../../../' ], { relativeTo: this.route, replaceUrl: true }));
     this.getSubmission();
     this.route.paramMap.pipe(takeUntil(this.onDestroy$)).subscribe((params: ParamMap) => {
       this.parent = this.route.snapshot.data.parent;
@@ -232,6 +237,7 @@ export class CoursesStepViewComponent implements OnInit, OnDestroy {
     this.isUserEnrolled = !this.parent && this.checkMyCourses(course._id);
     // The exams doc is saved first, so it can be ahead of the course's copy
     const exam = this.stepDetail.exam && (exams.find(({ _id }) => _id === this.stepDetail.exam._id) || this.stepDetail.exam);
+    this.stepExam = exam;
     const hasExam = stepHasExam({ exam });
     // Emptied tests and moved steps can leave a stored fail on a step without a test
     const staleFail = !hasExam && !this.progress.passed;
@@ -386,7 +392,11 @@ export class CoursesStepViewComponent implements OnInit, OnDestroy {
   }
 
   get localizedStepInfo(): string {
-    return coursesStepPrompt(this.stepDetail?.stepTitle, this.stepDetail?.description);
+    const stepInfo = coursesStepPrompt(this.stepDetail?.stepTitle, this.stepDetail?.description);
+    const questions = (this.stepExam?.questions || []).map((question, index) =>
+      [ `${index + 1}. ${question.body}`, ...(question.choices || []).map(choice => `- ${choice.text}`) ].join('\n')
+    );
+    return questions.length ? `${stepInfo}\n\n${stepTestPrompt(questions.join('\n'))}` : stepInfo;
   }
 
 }

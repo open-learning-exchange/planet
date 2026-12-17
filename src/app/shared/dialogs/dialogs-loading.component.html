@@ -1,5 +1,8 @@
 @let progress = couchService.uploadProgress();
-@if (progress === null) {
+@let status = data?.status();
+@if (progress === null && status) {
+  <h1 mat-dialog-title>{{ status }}</h1>
+} @else if (progress === null) {
   <h1 mat-dialog-title i18n>Loading</h1>
 } @else if (progress < 100) {
   <h1 mat-dialog-title i18n>Uploading {{ progress }}%</h1>

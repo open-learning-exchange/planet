@@ -82,7 +82,6 @@ describe('chat history', () => {
       'user': 'brian',
       'createdDate': 1,
       'aiProvider': 'openai',
-      'assistant': false,
       'shared': false,
       'turns': 1,
       'hasAttachments': true

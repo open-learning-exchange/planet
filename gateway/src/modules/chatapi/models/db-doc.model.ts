@@ -21,7 +21,6 @@ export interface DbDoc {
   conversations: ChatItem[];
   context?: any;
   shares?: ChatShare[];
-  assistant?: boolean;
 }
 
 export interface Attachment {

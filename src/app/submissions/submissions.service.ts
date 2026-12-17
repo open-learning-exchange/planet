@@ -1,7 +1,7 @@
 import { Inject, Injectable, LOCALE_ID } from '@angular/core';
 import { formatDate as formatLocaleDate } from '@angular/common';
 import { Observable, Subject, of, firstValueFrom, forkJoin, lastValueFrom } from 'rxjs';
-import { filter, map, switchMap } from 'rxjs/operators';
+import { filter, finalize, map, switchMap, tap } from 'rxjs/operators';
 import type { ChartConfiguration } from 'chart.js';
 
 import { findDocuments } from '@shared/database/mango-queries';
@@ -27,6 +27,7 @@ import { ManagerService } from '../manager-dashboard/manager.service';
 import { attachNamesToPlanets, codeToPlanetName, fullLabel } from '../manager-dashboard/reports/reports.utils';
 import { environment } from '../../environments/environment';
 import { aggregateSurvey, isChartable, percent } from './survey-aggregates';
+import { surveyAnalysisPayload } from './survey-analysis';
 import { SurveyChart, questionChart } from './survey-charts';
 
 export interface SurveyPdfOptions extends DialogFormValueMap {
@@ -546,47 +547,20 @@ export class SubmissionsService {
     }
   }
 
-  async analyseResponses(exam: any, submissions: any) {
-    const getResponse = (answer, type) => {
-      let result;
-      switch (type) {
-        case 'select':
-          result = answer.value.text;
-          break;
-        case 'selectMultiple':
-          result = answer.value.map(item => item.text).join(', ');
-          break;
-        case 'ratingScale':
-          result = `Rating: ${answer.value} (on 1-9 scale)`;
-          break;
-        default:
-          result = answer.value;
-      }
-      return result;
-    };
-
-    const payload = exam.questions.map((question, questionIndex) => {
-      const responses = submissions.map(submission => ({
-        response: getResponse(submission.answers[questionIndex], question.type)
-      }));
-
-      const payloadItem = {
-        question: `Question ${questionIndex + 1} - ${question.body}`,
-        type: question.type,
-        choices: question.choices,
-        responses
-      };
-
-      return payloadItem;
-    });
-
+  async analyseResponses(survey: any, submissions: any[]) {
     let response;
     try {
-      const payloadString = JSON.stringify(payload, null, 2);
+      const language = new Intl.DisplayNames(this.localeId, { type: 'language' }).of(this.localeId);
+      const payload = JSON.stringify(surveyAnalysisPayload(survey, submissions));
+      const status = this.dialogsLoadingService.status;
       const final = await lastValueFrom(this.chatService.streamPrompt({
-        content: surveyAnalysisPrompt(exam.type, exam.name, exam.description, payloadString),
+        content: surveyAnalysisPrompt(language, payload),
         save: false
-      }).pipe(filter(message => message.type === 'final')));
+      }).pipe(
+        tap(message => status.set(message.type === 'thinking' ? $localize`AI is thinking...` : $localize`AI is writing...`)),
+        finalize(() => status.set(null)),
+        filter(message => message.type === 'final')
+      ));
       response = { chat: final.completionText };
 
       this.planetMessageService.showMessage($localize`AI analysis completed successfully.`);

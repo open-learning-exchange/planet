@@ -48,6 +48,21 @@ describe('OpenAI-compatible provider', () => {
     expect(create.mock.calls[0][0].stream).toBe(true);
   });
 
+  it('sends reasoning as thinking, apart from the reply', async () => {
+    const create = vi.fn().mockResolvedValue((async function* () {
+      yield { 'choices': [ { 'delta': { 'content': null, 'reasoning_content': 'Counting' } } ] };
+      yield { 'choices': [ { 'delta': { 'content': 'answer' }, 'finish_reason': 'stop' } ] };
+    })());
+    const thinking: string[] = [];
+
+    const result = await compatChat({ 'chat': { 'completions': { create } } } as any, {
+      ...baseRequest(), 'onDelta': () => undefined, 'onThinking': (delta) => thinking.push(delta)
+    });
+
+    expect(result.text).toBe('answer');
+    expect(thinking).toEqual([ 'Counting' ]);
+  });
+
   it('refuses a completion without choices', async () => {
     const client: any = { 'chat': { 'completions': { 'create': vi.fn().mockResolvedValue({ 'choices': [] }) } } };
     await expect(compatChat(client, baseRequest())).rejects.toThrow('Unexpected AI response');

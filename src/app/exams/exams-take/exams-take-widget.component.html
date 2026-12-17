@@ -84,16 +84,37 @@
   }
   @case ('ratingScale') {
     @if ((question?.scaleMax ?? 9) === 9) {
-      <div class="rating-scale-keypad rating-scale-keypad--grid">
+      <div class="rating-scale-keypad rating-scale-keypad--grid" [class.rating-scale-keypad--labelled]="question?.scaleLabels?.length">
         @for (num of ratingScaleNumbers; track num) {
           <button
             type="button"
             mat-raised-button
             class="rating-scale-button rating-scale-button--phone"
             [class.selected]="answer.value === num.toString()"
+            [attr.aria-pressed]="answer.value === num.toString()"
             [attr.data-rating]="num"
             (click)="setRatingScaleAnswer(num)">
             {{num}}
+            @if (question?.scaleLabels?.[num - 1]; as pointLabel) {
+              <span class="rating-scale-point-label">{{ pointLabel }}</span>
+            }
+          </button>
+        }
+      </div>
+    } @else if (question?.scaleLabels?.length) {
+      <div class="question-list">
+        @for (num of ratingScaleNumbers; track num) {
+          <button
+            type="button"
+            class="option-card rating-scale-card"
+            [class.selected]="answer.value === num.toString()"
+            [attr.aria-pressed]="answer.value === num.toString()"
+            (click)="setRatingScaleAnswer(num)">
+            <span class="rating-scale-badge">{{num}}</span>
+            <span class="multiple-choice-text">{{ question?.scaleLabels?.[num - 1] }}</span>
+            @if (answer.value === num.toString()) {
+              <mat-icon class="option-check">check</mat-icon>
+            }
           </button>
         }
       </div>

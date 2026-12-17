@@ -57,6 +57,7 @@ export interface Message {
 
 export type ChatStreamMessage =
   | { type: 'partial', response: string }
+  | { type: 'thinking', text: string }
   | { type: 'final', completionText: string, citations?: Citation[], couchDBResponse?: { id: string, rev: string } };
 
 export type ProviderName = string;

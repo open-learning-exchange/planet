@@ -24,7 +24,7 @@ import { CouchService } from '@shared/database/couchdb.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { findDocuments } from '@shared/database/mango-queries';
 import { StateService } from '@shared/state.service';
-import { baseContextPrompt } from '@shared/ai/ai-prompts.constants';
+import { baseContextPrompt, courseHelpPrompt } from '@shared/ai/ai-prompts.constants';
 import { LowercaseDirective } from '@shared/forms/lowercase.directive';
 import { RestrictDiacriticsDirective } from '@shared/forms/restrict-diacritics.directive';
 import { FormErrorMessagesComponent } from '@shared/forms/form-error-messages.component';
@@ -290,7 +290,7 @@ export class ConfigurationComponent implements OnInit {
 
     const chatConfig = {
       streaming: false,
-      promptProfiles: { general_chat: baseContextPrompt }
+      promptProfiles: { general_chat: baseContextPrompt, course_help: courseHelpPrompt }
     };
 
     const configuration = Object.assign(

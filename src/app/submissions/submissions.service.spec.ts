@@ -9,7 +9,7 @@ import { attemptPasses } from '../courses/courses.utils';
 
 describe('SubmissionsService survey exports', () => {
   let service: SubmissionsService;
-  let dialogsLoadingService: { stop: ReturnType<typeof vi.fn> };
+  let dialogsLoadingService: { stop: ReturnType<typeof vi.fn>, status: { set: ReturnType<typeof vi.fn> } };
   let planetMessageService: { showAlert: ReturnType<typeof vi.fn>, showMessage: ReturnType<typeof vi.fn> };
   let pdfService: { download: ReturnType<typeof vi.fn> };
   let couchService: {
@@ -35,7 +35,7 @@ describe('SubmissionsService survey exports', () => {
   };
 
   beforeEach(() => {
-    dialogsLoadingService = { stop: vi.fn() };
+    dialogsLoadingService = { stop: vi.fn(), status: { set: vi.fn() } };
     planetMessageService = { showAlert: vi.fn(), showMessage: vi.fn() };
     pdfService = { download: vi.fn().mockResolvedValue(undefined) };
     couchService = { post: vi.fn(), findAll: vi.fn(), get: vi.fn(), updateDocument: vi.fn(), datePlaceholder: 'NOW' };
@@ -326,19 +326,25 @@ describe('SubmissionsService survey exports', () => {
 
   });
 
-  it('streams the AI analysis as an unsaved turn, without the collector\'s age and gender', async () => {
-    const streamPrompt = vi.fn().mockReturnValue(of({ type: 'partial', response: 'Analy' }, { type: 'final', completionText: 'Analysis' }));
+  it('streams the AI analysis of counted answers unsaved, without the collector\'s age and gender, saying when it thinks', async () => {
+    const streamPrompt = vi.fn().mockReturnValue(of(
+      { type: 'thinking', text: 'Reading' }, { type: 'partial', response: 'Analy' }, { type: 'final', completionText: 'Analysis' }
+    ));
     (service as any).chatService = { streamPrompt };
 
     const analysis = await service.analyseResponses(
-      { ...exam, type: 'survey', description: '', questions: [ { body: 'Question', type: 'text' } ] },
-      [ { ...submissionWithEmbeddedTeam, user: { age: 34, gender: 'female' } } ]
+      { name: 'Water', questions: [ { body: 'Where from?', type: 'input' } ] },
+      [ { answers: [ { value: 'Well' } ], user: { age: 34, gender: 'female' } }, { answers: [ { value: 'Well' } ] }, { answers: [] } ]
     );
 
     const [ { content, save } ] = streamPrompt.mock.calls[0];
     expect(save).toBe(false);
-    expect(content).not.toMatch(/"age"|"gender"|userInfo/);
+    expect(content).toContain('"answered":2,"skipped":1,"answers":[{"label":"Well","count":2}]');
+    expect(content).toContain('in this language: American English');
+    expect(content).not.toMatch(/"age"|"gender"|undefined/);
     expect(analysis).toEqual({ chat: 'Analysis' });
+    expect(dialogsLoadingService.status.set.mock.calls.map(([ status ]) => status))
+      .toEqual([ 'AI is thinking...', 'AI is writing...', 'AI is writing...', null ]);
   });
 
   it('loads survey results with one trimmed query per survey copy', () => {

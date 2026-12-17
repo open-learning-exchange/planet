@@ -12,11 +12,13 @@ interface QuestionAggregateBase {
 export interface ChoiceAggregate extends QuestionAggregateBase {
   type: 'select' | 'selectMultiple';
   selections: number;
+  otherAnswers: Count[];
 }
 
 export interface RatingAggregate extends QuestionAggregateBase {
   type: 'ratingScale';
   mean: number | null;
+  scaleLabels: string[];
 }
 
 export interface TextAggregate extends QuestionAggregateBase {
@@ -52,22 +54,41 @@ const scaleMaxOf = question => question.scaleMax ?? 9;
 
 const sumOf = (counts: Count[]) => counts.reduce((total, { count }) => total + count, 0);
 
-const choicePicker = (question): (answer) => string[] => {
-  const other = $localize`Other`;
+const groupedTexts = (texts: any[]): Count[] => {
+  const counts = new Map<string, number>();
+  texts.map(text => `${text ?? ''}`.trim()).filter(text => text).forEach(text => counts.set(text, (counts.get(text) ?? 0) + 1));
+  return [ ...counts ].map(([ label, count ]) => ({ label, count })).sort((a, b) => b.count - a.count);
+};
+
+const selectionsOf = (question, answer): any[] => {
+  const value = answer?.value;
+  return question.type === 'selectMultiple' ? value ?? [] : value ? [ value ] : [];
+};
+
+const otherChecker = (question): (selection) => boolean => {
   const texts = new Set<string>(question.choices.map(choice => choice.text));
-  const textById = new Map<string, string>(question.choices.filter(choice => choice.id).map(choice => [ choice.id, choice.text ]));
-  const label = selection => {
+  return selection => {
     // myPlanet saves a single choice's Other answer as the typed text alone
     const isMyPlanetOther = question.hasOtherOption && typeof selection === 'string' && !texts.has(selection);
-    const isOther = isMyPlanetOther || selection.isOther || selection.id === 'other';
-    // myPlanet Lite saves a translated label with the original choice id
-    return isOther ? other : textById.get(selection.id) ?? selection.text ?? selection;
+    return isMyPlanetOther || selection.isOther || selection.id === 'other';
   };
-  return answer => {
-    const value = answer?.value;
-    const selections = question.type === 'selectMultiple' ? value ?? [] : value ? [ value ] : [];
-    return [ ...new Set<string>(selections.map(label)) ];
-  };
+};
+
+export const choicePicker = (question): (answer) => string[] => {
+  const other = $localize`Other`;
+  const isOther = otherChecker(question);
+  const textById = new Map<string, string>(question.choices.filter(choice => choice.id).map(choice => [ choice.id, choice.text ]));
+  // myPlanet Lite saves a translated label with the original choice id
+  const label = selection => isOther(selection) ? other : textById.get(selection.id) ?? selection.text ?? selection;
+  return answer => [ ...new Set<string>(selectionsOf(question, answer).map(label)) ];
+};
+
+const otherAnswers = (question, index: number, submissions: any[]): Count[] => {
+  if (!question.hasOtherOption) {
+    return [];
+  }
+  const selections = submissions.flatMap(submission => selectionsOf(question, submission.answers[index]));
+  return groupedTexts(selections.filter(otherChecker(question)).map(selection => selection.text ?? selection));
 };
 
 const choiceAggregate = (question, index: number, submissions: any[]): ChoiceAggregate => {
@@ -85,7 +106,10 @@ const choiceAggregate = (question, index: number, submissions: any[]): ChoiceAgg
     }
   });
   const choiceCounts = [ ...counts ].map(([ label, count ]) => ({ label, count }));
-  return { index, type: question.type, answered, selections: sumOf(choiceCounts), counts: choiceCounts };
+  return {
+    index, type: question.type, answered, selections: sumOf(choiceCounts), counts: choiceCounts,
+    otherAnswers: otherAnswers(question, index, submissions)
+  };
 };
 
 const ratingAggregate = (question, index: number, submissions: any[]): RatingAggregate => {
@@ -101,19 +125,24 @@ const ratingAggregate = (question, index: number, submissions: any[]): RatingAgg
       sum += Number(point.label);
     }
   });
-  return { index, type: 'ratingScale', answered, mean: answered ? rounded(sum, answered, 2) : null, counts };
+  const mean = answered ? rounded(sum, answered, 2) : null;
+  return { index, type: 'ratingScale', answered, mean, counts, scaleLabels: question.scaleLabels ?? [] };
 };
 
-const textAggregate = (question, index: number, submissions: any[]): TextAggregate => {
-  const counts = new Map<string, number>();
-  submissions.forEach(submission => {
-    const text = `${submission.answers[index]?.value ?? ''}`.trim();
-    if (text) {
-      counts.set(text, (counts.get(text) ?? 0) + 1);
-    }
+const wrapWords = (text: string, width = 12) => text.split(/\s+/).reduce((lines: string[], word) => {
+  const last = lines.at(-1);
+  return last && `${last} ${word}`.length <= width ? [ ...lines.slice(0, -1), `${last} ${word}` ] : [ ...lines, word ];
+}, []);
+
+export const chartLabels = (aggregate: ChoiceAggregate | RatingAggregate): (string | string[])[] =>
+  aggregate.counts.map(({ label }, point) => {
+    const pointLabel = aggregate.type === 'ratingScale' ? aggregate.scaleLabels[point] : '';
+    return pointLabel ? [ label, ...wrapWords(pointLabel) ] : label;
   });
-  const textCounts = [ ...counts ].map(([ label, count ]) => ({ label, count })).sort((a, b) => b.count - a.count);
-  return { index, type: question.type, answered: sumOf(textCounts), counts: textCounts };
+
+const textAggregate = (question, index: number, submissions: any[]): TextAggregate => {
+  const counts = groupedTexts(submissions.map(submission => submission.answers[index]?.value));
+  return { index, type: question.type, answered: sumOf(counts), counts };
 };
 
 const aggregateQuestion = (question, index: number, submissions: any[]): QuestionAggregate => {
@@ -123,8 +152,11 @@ const aggregateQuestion = (question, index: number, submissions: any[]): Questio
       return choiceAggregate(question, index, submissions);
     case 'ratingScale':
       return ratingAggregate(question, index, submissions);
-    default:
+    case 'input':
+    case 'textarea':
       return textAggregate(question, index, submissions);
+    default:
+      return { index, type: question.type, answered: 0, counts: [] };
   }
 };
 

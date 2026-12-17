@@ -240,6 +240,28 @@ describe('TeamsViewComponent task projections', () => {
     expect(dialogRef.close).toHaveBeenCalled();
   });
 
+  it('keeps the overlay up until the refresh after linking resources', () => {
+    const component: any = Object.create(TeamsViewComponent.prototype);
+    const dialogsLoadingService = { stop: vi.fn() };
+    const dialogRef = { close: vi.fn() };
+    const refresh = new Subject<any>();
+    let dialogCfg: any;
+    component.dialog = { open: vi.fn((_, cfg) => (dialogCfg = cfg, dialogRef)) };
+    component.dialogsLoadingService = dialogsLoadingService;
+    component.teamsService = { linkResourcesToTeam: () => of([]) };
+    component.resources = [];
+    component.getMembers = () => refresh;
+
+    component.openResourcesDialog();
+    dialogCfg.data.okClick([ { _id: 'r1' } ]);
+
+    expect(dialogRef.close).toHaveBeenCalled();
+    expect(dialogsLoadingService.stop).not.toHaveBeenCalled();
+    refresh.next([]);
+    refresh.complete();
+    expect(dialogsLoadingService.stop).toHaveBeenCalledTimes(1);
+  });
+
   it('shows duplicate join requests as one card but deletes every copy when adding the member', () => {
     const component: any = Object.create(TeamsViewComponent.prototype);
     const request = { docType: 'request', userId: 'org.couchdb.user:alex', userPlanetCode: 'planet-a' };
