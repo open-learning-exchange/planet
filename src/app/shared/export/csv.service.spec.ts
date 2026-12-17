@@ -27,6 +27,22 @@ describe('CsvService', () => {
     );
   });
 
+  it('leaves chats out of a child planet summary and says its voices are partial', () => {
+    const group = () => ({ byMonth: [ { date: 1, gender: 'male', count: 1, unique: [] } ] });
+    (service as any).reportsService = {
+      groupLoginActivities: group, groupDocVisits: group, groupStepCompletion: group, groupChatUsage: group, groupVoicesCreated: group
+    };
+    const buildSummaryTable = vi.spyOn(service as any, 'buildSummaryTable').mockReturnValue([]);
+    vi.spyOn(service as any, 'generate').mockReturnValue(undefined);
+    const sectionTitles = (isChildPlanet: boolean) => {
+      service.exportSummaryCSV([], [], [], [], [], [], 'Village', new Date(), new Date(), isChildPlanet);
+      return (buildSummaryTable.mock.lastCall[0] as any[]).map(({ title }) => title);
+    };
+
+    expect(sectionTitles(true).slice(-2)).toEqual([ 'Steps Completed', 'Voices Created (without local teams)' ]);
+    expect(sectionTitles(false).slice(-2)).toEqual([ 'Chats Created', 'Voices Created' ]);
+  });
+
   const parseCsv = (csv: string) => (service as any).parseCsv(papa, csv);
 
   it('parses a standard CSV', () => {
@@ -136,6 +152,14 @@ describe('CsvService', () => {
     });
   });
 
+  it('formats a timestamp under a date key but keeps text as given', () => {
+    const time = new Date(2026, 6, 1).getTime();
+
+    expect(service.formatValue('date', time)).toBe(new Date(time).toString());
+    expect(service.formatValue('date', '1 juil. 2026, 00:00')).toBe('1 juil. 2026, 00:00');
+    expect([ 0, undefined ].map(value => service.formatValue('logoutTime', value))).toEqual([ '', '' ]);
+  });
+
   describe('generated CSV', () => {
     afterEach(() => vi.restoreAllMocks());
 
@@ -174,6 +198,17 @@ describe('CsvService', () => {
 
       expect(dialog.open.mock.calls[0][1].data).toEqual(expect.objectContaining({ columns: [ 'Name', 'Note' ], sortable: true }));
       expect(csv).toEqual([ [ 'Report' ], [ 'Name', 'Note' ], [ 'Grace', '' ], [ 'Ada', 'x' ] ]);
+    });
+
+    it('keeps every row\'s columns, the first row\'s first, and leaves missing values blank', () => {
+      const data = [ { user: 'ada', time: 'x' }, { user: 'grace', url: '/a', time: null }, { private: false, user: undefined } ];
+
+      const csv = exportedCsv(() => service.exportCSV({ data, title: 'Report' }));
+
+      expect(dialog.open.mock.calls[0][1].data.columns).toEqual([ 'user', 'time', 'url', 'private' ]);
+      expect(csv).toEqual([
+        [ 'Report' ], [ 'user', 'time', 'url', 'private' ], [ 'ada', 'x', '', '' ], [ 'grace', '', '/a', '' ], [ '', '', '', 'FALSE' ]
+      ]);
     });
 
     it('opens the preview unsortable when the export asks', () => {

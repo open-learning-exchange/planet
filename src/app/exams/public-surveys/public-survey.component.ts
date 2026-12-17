@@ -19,7 +19,7 @@ import { ExamsQuestionFrameComponent } from '../exams-question-frame.component';
 import { ExamsTakeWidgetComponent } from '../exams-take/exams-take-widget.component';
 import { StoredExamAnswer, ExamAnswerValue, examAnswerValidator } from '../exams-take/exam-answer.helpers';
 import { PublicSurvey, PublicSurveyDemographics, PublicSurveysService, PublicSurveyTeam } from './public-surveys.service';
-import { LoginDialogComponent } from '../../login/login-dialog.component';
+import { LoginDialogComponent, loginDialogConfig } from '../../login/login-dialog.component';
 
 type PublicSurveyStep = 'intro' | 'questions' | 'demographics' | 'submitted';
 
@@ -119,16 +119,17 @@ export class PublicSurveyComponent implements OnInit {
     }
     this.isSubmitting = true;
     const teamId = this.route.snapshot.paramMap.get('teamId') || '';
-    const surveyId = this.route.snapshot.paramMap.get('surveyId') || '';
     const answers = this.snapshotAnswers().map(storedAnswer => storedAnswer.value || null);
     const user = this.getDemographics();
-    this.publicSurveysService.submitSurvey(teamId, surveyId, answers, user).subscribe({
+    this.publicSurveysService.submitSurvey(teamId, this.survey, answers, user).subscribe({
       next: () => {
         this.step = 'submitted';
         this.isSubmitting = false;
       },
       error: (error) => {
-        this.errorMessage = error?.error?.message || $localize`There was a problem submitting this survey.`;
+        this.errorMessage = error?.status === 409 ?
+          $localize`This survey has changed. Please reload the page.` :
+          error?.error?.message || $localize`There was a problem submitting this survey.`;
         this.isSubmitting = false;
       }
     });
@@ -148,6 +149,7 @@ export class PublicSurveyComponent implements OnInit {
 
   openSignupDialog() {
     this.dialog.open(LoginDialogComponent, {
+      backdropClass: loginDialogConfig.backdropClass,
       data: { createMode: true }
     });
   }

@@ -8,6 +8,7 @@ import { DeviceType } from '@shared/ui/device-info.service';
 
 import { CommunityComponent } from './community.component';
 import { NewsLabelsDialogComponent } from '../news/news-labels-dialog.component';
+import { LoginDialogComponent, loginDialogConfig } from '../login/login-dialog.component';
 
 describe('CommunityComponent custom labels', () => {
   it('allows community leaders and planet managers to manage community labels', () => {
@@ -98,6 +99,76 @@ describe('CommunityComponent description', () => {
   });
 });
 
+describe('CommunityComponent posting a voice', () => {
+  const setup = (notified$: any = throwError({ status: 500 })) => {
+    const component = Object.create(CommunityComponent.prototype) as CommunityComponent;
+    const saved$ = new Subject<void>();
+    const postNews = vi.fn(() => saved$);
+    const updateDocument = vi.fn(() => notified$);
+    const record = vi.fn(() => of(true));
+    const stop = vi.fn();
+    const showAlert = vi.fn();
+    const dialogRef = { close: vi.fn() };
+    Object.assign(component, {
+      planetCode: null,
+      configuration: { code: 'local' },
+      user: { _id: 'org.couchdb.user:ana' },
+      onDestroy$: new Subject<void>(),
+      newsService: { postNews },
+      usersService: { getAllUsers: () => of([ { _id: 'org.couchdb.user:ben' } ]) },
+      couchService: { findAll: () => of([]), updateDocument },
+      challengesProgressService: { record },
+      dialogsLoadingService: { stop },
+      planetMessageService: { showAlert }
+    });
+    return { component, saved$, postNews, updateDocument, record, stop, showAlert, dialogRef };
+  };
+
+  it('closes the dialog once the voice is saved, even when notifying members fails', () => {
+    const { component, saved$, postNews, updateDocument, record, stop, showAlert, dialogRef } = setup();
+
+    component.postMessage({ message: 'Voice' }, undefined, dialogRef);
+    expect(dialogRef.close).not.toHaveBeenCalled();
+
+    saved$.next();
+    saved$.complete();
+
+    expect(updateDocument).toHaveBeenCalledTimes(1);
+    expect(dialogRef.close).toHaveBeenCalledTimes(1);
+    expect(record).toHaveBeenCalledWith('voice_post');
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(postNews).toHaveBeenCalledTimes(1);
+    expect(showAlert).not.toHaveBeenCalled();
+  });
+
+  it('frees the page while members are notified, and leaving does not cancel it', () => {
+    const notified$ = new Subject<void>();
+    const { component, saved$, stop, dialogRef } = setup(notified$);
+
+    component.postMessage({ message: 'Voice' }, undefined, dialogRef);
+    expect(stop).not.toHaveBeenCalled();
+    saved$.next();
+    saved$.complete();
+    expect(stop).toHaveBeenCalledTimes(1);
+
+    (component as any).onDestroy$.next();
+    expect(notified$.observed).toBe(true);
+  });
+
+  it('keeps the dialog open and alerts when the voice is not saved', () => {
+    const { component, saved$, updateDocument, record, stop, showAlert, dialogRef } = setup();
+
+    component.postMessage({ message: 'Voice' }, undefined, dialogRef);
+    saved$.error({ status: 500 });
+
+    expect(showAlert).toHaveBeenCalledTimes(1);
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(dialogRef.close).not.toHaveBeenCalled();
+    expect(updateDocument).not.toHaveBeenCalled();
+    expect(record).not.toHaveBeenCalled();
+  });
+});
+
 describe('CommunityComponent remote exchange behavior', () => {
   const createComponent = (
     localPlanetType: 'center' | 'nation' = 'nation',
@@ -124,7 +195,7 @@ describe('CommunityComponent remote exchange behavior', () => {
     };
     const dialog = { open: vi.fn() };
     const dialogsFormService = { openDialogsForm: vi.fn() };
-    const newsService = { newsUpdated$: EMPTY, requestNews: vi.fn(() => new Subscription()) };
+    const newsService = { newsUpdated$: EMPTY as any, requestNews: vi.fn(() => new Subscription()) };
     const teamsService = { getTeamMembers: vi.fn(() => of([])) };
     const couchService = {
       findAll: vi.fn((_db: unknown, _query: unknown) => of([])),
@@ -159,6 +230,7 @@ describe('CommunityComponent remote exchange behavior', () => {
       { checkConfiguration: vi.fn(() => of(undefined)) } as any,
       challengesService
     );
+    component.tabGroup = { selectedIndex: 0 } as any;
 
     return {
       component, couchService, dialog, dialogsFormService, newsService, routeParamMap, router, stateService, teamsService, userChange$,
@@ -205,6 +277,22 @@ describe('CommunityComponent remote exchange behavior', () => {
 
     expect(component.teamLoading).toBe(false);
     expect(component.teamLoaded).toBe(false);
+  });
+
+  it('stops loading when voices fail, and keeps the ones on screen when a refresh fails', () => {
+    const { component, newsService } = createComponent();
+    const newsUpdated$ = new Subject<any>();
+    newsService.newsUpdated$ = newsUpdated$;
+    component.ngOnInit();
+
+    newsUpdated$.next(null);
+    expect(component.newsLoading).toBe(false);
+    expect(component.news).toEqual([]);
+
+    const voice = { _id: 'voice-1', doc: { time: 1 } };
+    newsUpdated$.next([ voice ]);
+    newsUpdated$.next(null);
+    expect(component.news).toEqual([ voice ]);
   });
 
   it('loads member data, not voices, when a guest logs in', () => {
@@ -260,10 +348,12 @@ describe('CommunityComponent remote exchange behavior', () => {
     teamsService.getTeamMembers.mockReturnValue(of([ { docType: 'link', title: 'Clinic' } ]));
     component.ngOnInit();
     expect(component.links.length).toBe(1);
+    component.tabGroup.selectedIndex = 4;
 
     currentUser.value = { name: '' };
     userChange$.next(currentUser.value);
     expect(component.links).toEqual([]);
+    expect(component.tabGroup.selectedIndex).toBe(0);
     expect(component.teamLoaded).toBe(false);
 
     currentUser.value = { _id: 'user-2', isUserAdmin: false, roles: [ 'learner' ] };
@@ -299,13 +389,48 @@ describe('CommunityComponent remote exchange behavior', () => {
     const { component, router } = createComponent();
     component.activeReplyId = 'voice-id';
 
-    component.tabChanged({ index: 1 });
+    component.tabChanged({ index: 1, tab: {} as any });
     expect(component.activeReplyId).toBe('voice-id');
-    component.tabChanged({ index: 0 });
+    component.tabChanged({ index: 0, tab: {} as any });
 
     expect(router.navigate).not.toHaveBeenCalled();
     expect(component.activeReplyId).toBeNull();
     expect(component.lastReplyId).toBeNull();
+  });
+
+  it.each([
+    [ 'returns to Our Voices when the guest closes it', undefined, 0 ],
+    [ 'stays on the tab when the guest logs in', 'loggedIn', 3 ]
+  ])('opens the login dialog for a locked tab and %s', (_, loginState, selectedIndex) => {
+    const { component, dialog } = createComponent('nation', null, { name: '' });
+    const closed = new Subject<string>();
+    dialog.open.mockReturnValue({ afterClosed: () => closed });
+    component.tabGroup.selectedIndex = 3;
+
+    component.tabChanged({ index: 3, tab: {} as any });
+    expect(dialog.open).toHaveBeenCalledWith(LoginDialogComponent, loginDialogConfig);
+    closed.next(loginState);
+
+    expect(component.tabGroup.selectedIndex).toBe(selectedIndex);
+  });
+
+  it('keeps a guest on their tab when AuthGuard unsets them again', () => {
+    const { component, userChange$, currentUser } = createComponent('nation', null, { name: '' });
+    component.ngOnInit();
+    component.tabGroup.selectedIndex = 5;
+
+    userChange$.next(currentUser.value);
+
+    expect(component.tabGroup.selectedIndex).toBe(5);
+  });
+
+  it('leaves the calendar tab open to guests', () => {
+    const { component, dialog } = createComponent('nation', null, { name: '' });
+    component.calendarTab = {} as any;
+
+    component.tabChanged({ index: 5, tab: component.calendarTab });
+
+    expect(dialog.open).not.toHaveBeenCalled();
   });
 
   it('blocks local mutation handlers when invoked directly on a remote exchange', () => {

@@ -102,6 +102,15 @@ describe('NewsListItemComponent read-only behavior', () => {
     expect(linkCopyService.copyLink.mock.calls[0][0]).toEqual([ '/teams/view/team-1', { voice: 'message-id' } ]);
   });
 
+  it('links a message on a team opened from myTeams to its thread there', () => {
+    const { component, linkCopyService, router } = createComponent();
+    router.url = '/myDashboard/myTeams/view/team-1';
+
+    component.copyLink({ _id: 'message-id' });
+
+    expect(linkCopyService.copyLink.mock.calls[0][0]).toEqual([ '/myDashboard/myTeams/view/team-1', { voice: 'message-id' } ]);
+  });
+
 });
 
 describe('NewsListItemComponent read-only template', () => {
@@ -165,6 +174,19 @@ describe('NewsListItemComponent read-only template', () => {
     expect(fixture.nativeElement.querySelector('planet-avatar')).toBeNull();
     expect(fixture.nativeElement.querySelector('.profile-outline').getAttribute('src')).toBe('assets/image.png');
   });
+
+  it('expands the voice when a preview image is clicked', async () => {
+    const fixture = await renderReadOnly(DeviceType.DESKTOP);
+    const item = fixture.componentInstance.item;
+    fixture.componentRef.setInput('item', { ...item, doc: { ...item.doc, message: 'Voice\n\n![photo](resources/1/photo.png)' } });
+    fixture.detectChanges();
+
+    fixture.nativeElement.querySelector('.minified-image').click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.showLess).toBe(false);
+    expect(fixture.nativeElement.querySelector('.minified-image')).toBeNull();
+  });
 });
 
 describe('NewsListItemComponent label choices', () => {
@@ -224,6 +246,17 @@ describe('NewsListItemComponent label choices', () => {
 
     component.item.doc.messagePlanetCode = 'foreign';
     expect(component.canEditLabels).toBe(false);
+  });
+});
+
+describe('NewsListItemComponent shared chat voices', () => {
+  it('offers no onward share, since the chat\'s share sets who can read it', () => {
+    const component = Object.create(NewsListItemComponent.prototype) as NewsListItemComponent;
+    component.item = { doc: { chat: true, news: { shareId: 'share-1', title: 'Fractions' }, user: { _id: 'author' } } };
+    component.shareTarget = 'community';
+    component.editable = true;
+
+    expect(component.shouldShowShare()).toBe(false);
   });
 });
 

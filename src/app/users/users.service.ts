@@ -74,7 +74,6 @@ export class UsersService {
   }
 
   usersListener(includeSelf = false) {
-    // Option to remove current user from list. Users should not be able to change their own roles so this protects from that.
     return this.usersUpdated.pipe(map(users => users.filter(user => includeSelf || this.userService.get().name !== user.doc.name)));
   }
 
@@ -88,7 +87,6 @@ export class UsersService {
     );
   }
 
-  // Triggers state service for 'child_users' DB.  After that completes fetches '_users' and 'login_activities' data (see constructor).
   requestUserData() {
     this.stateService.requestData('child_users', 'local');
     this.stateService.requestData('parent_users', 'local');
@@ -105,29 +103,21 @@ export class UsersService {
   }
 
   demoteFromAdmin(user) {
-    const planetConfig = this.stateService.configuration;
-    const parentUserId = `org.couchdb.user:${user.name}@${planetConfig.code}`;
-    return this.couchService.findAll(
-      this.dbName,
-      { selector: { _id: parentUserId } },
-      { domain: planetConfig.parentDomain }
-    ).pipe(switchMap(([ parentUser ]: any[]) =>
-      forkJoin([
-        this.couchService.delete(`${this.adminConfig}${user.name}`),
-        // TODO: When changing to a sync strategy for updating parent uncomment next line
-        // this.couchService.delete(`_users/${parentUserId}${parentUser ? `?rev=${parentUser._rev}` : ''}`),
-        this.setRoles({ ...user, isUserAdmin: false }, user.oldRoles)
-      ])
-    ));
+    return forkJoin([
+      this.couchService.delete(`${this.adminConfig}${user.name}`),
+      this.setRoles({ ...user, isUserAdmin: false }, user.oldRoles)
+    ]);
   }
 
   promoteToAdmin(user) {
     const { name, password_scheme, derived_key, salt, iterations } = user;
-    return forkJoin([
-      this.couchService.put(`${this.adminConfig}${name}`, `-${password_scheme}-${derived_key},${salt},${iterations}`),
-      this.setRoles({ ...user, isUserAdmin: true }, []),
-      this.removeFromTabletUsers(user)
-    ]);
+    // The _users write goes first so a stale doc (409) can't still grant server admin
+    return this.setRoles({ ...user, isUserAdmin: true }, []).pipe(
+      switchMap(() => forkJoin([
+        this.couchService.put(`${this.adminConfig}${name}`, `-${password_scheme}-${derived_key},${salt},${iterations}`),
+        this.removeFromTabletUsers(user)
+      ]))
+    );
   }
 
   toggleManagerStatus(user) {
@@ -166,8 +156,7 @@ export class UsersService {
     const taskIdentities = assigneeIdentityCandidates(user, this.stateService.configuration.code);
     const taskPlanetCodes = taskIdentities.map(({ userPlanetCode }) => userPlanetCode)
       .filter((code): code is string => !!code);
-    return this.deleteCommunityRegistration(user).pipe(
-      switchMap(() => this.couchService.get('shelf/' + userId)),
+    return this.couchService.get('shelf/' + userId).pipe(
       switchMap(shelfUser => forkJoin([
         this.couchService.delete('_users/' + userId + '?rev=' + user._rev),
         this.couchService.delete('shelf/' + userId + '?rev=' + shelfUser._rev),
@@ -181,22 +170,8 @@ export class UsersService {
     );
   }
 
-  // Promoted admins share the community's requestId, so only deleting its registered admin disconnects it
-  private deleteCommunityRegistration(user) {
-    if (!user.requestId) {
-      return of({});
-    }
-    const registrationId = 'communityregistrationrequests/' + user.requestId;
-    return this.couchService.get(registrationId).pipe(
-      catchError(error => error.status === 404 ? of({}) : throwError(error)),
-      switchMap((registration: any) => registration.adminName === user.name ?
-        this.couchService.delete(registrationId + '?rev=' + registration._rev) :
-        of({}))
-    );
-  }
-
-  deleteUserFromTeams(user) {
-    return this.couchService.findAll('teams', { selector: { userId: user._id } }).pipe(
+  private deleteUserFromTeams(user) {
+    return this.couchService.findAll('teams', { selector: { userId: user._id, userPlanetCode: user.planetCode } }).pipe(
       switchMap(teams => {
         const docsWithUser = teams.map((doc: any) => ({ ...doc, _deleted: true }));
         return this.couchService.bulkDocs('teams', docsWithUser);
@@ -207,12 +182,21 @@ export class UsersService {
   setRolesForUsers(users: any[], roles: string[]) {
     const newRoles = [ 'learner', ...roles ];
     return forkJoin(users.reduce((observers, user) => {
-      // Do not allow an admin to be given another role
       if (user.isUserAdmin === false) {
         observers.push(this.setRoles(user, newRoles));
       }
       return observers;
     }, [])).pipe(map((responses) => this.requestUsers(true)));
+  }
+
+  restoreRoles(user) {
+    return this.couchService.get('_users/org.couchdb.user:' + user.name).pipe(
+      switchMap(latestUser => latestUser.isUserAdmin || latestUser.roles.length === 0 ?
+        throwError(() => new Error('Member changed since the role was removed')) :
+        this.setRoles(latestUser, user.roles)
+      ),
+      map(() => this.requestUsers(true))
+    );
   }
 
   sendNotifications(user) {

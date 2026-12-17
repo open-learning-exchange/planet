@@ -12,7 +12,8 @@ import { PlanetMarkdownComponent } from './planet-markdown.component';
   selector: 'planet-markdown-preview',
   template: `
     <div #preview [class.preview-content]="!expanded">
-      <planet-markdown [content]="content" [imageSource]="imageSource" [previewMode]="!expanded"></planet-markdown>
+      <planet-markdown [content]="content" [imageSource]="imageSource" [previewMode]="!expanded"
+        (imageClick)="expandedChange.emit(true)"></planet-markdown>
     </div>
     @if (expanded || hasHiddenContent || overflowing) {
       <div class="preview-toggle">

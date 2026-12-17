@@ -105,7 +105,7 @@ describe('CoursesViewComponent', () => {
 
   it('lists the library\'s copy of each step resource it can open and counts the rest', () => {
     const courseUpdated$ = new Subject<any>();
-    const inLibrary = { _id: 'in-library', title: 'Renamed in the library', _attachments: {} };
+    const inLibrary = { _id: 'in-library', title: 'Renamed in the library', _attachments: { 'lesson.pdf': {} } };
     const coursesService = {
       courseUpdated$,
       libraryStepResources: () => of(new Map<string, any>([ [ 'in-library', inLibrary ], [ 'no-file', { _id: 'no-file' } ] ])),

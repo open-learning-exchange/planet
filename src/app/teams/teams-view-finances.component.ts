@@ -226,7 +226,7 @@ export class TeamsViewFinancesComponent implements OnChanges, OnDestroy {
         {
           type: [ transaction.type || 'credit', CustomValidators.required ],
           description: [ transaction.description || '', CustomValidators.required ],
-          amount: [ transaction.amount || '', [ CustomValidators.nonNegativeNumberValidator ] ],
+          amount: [ transaction.amount ?? '', [ CustomValidators.nonNegativeNumberValidator ] ],
           date: [ transaction.date ? new Date(new Date(transaction.date).setHours(0, 0, 0)) : new Date(time), CustomValidators.required ],
           receiptImages: [ this.teamsAttachmentsService.attachmentStateForDoc(transaction) ]
         },
