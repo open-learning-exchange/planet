@@ -72,7 +72,8 @@
       } @else {
         <!-- A share without a note is posted with '</br>' as its message -->
         @if (item.doc.message !== '</br>') {
-          <planet-markdown class="img-resize" [content]="item.doc.message" [previewMode]="showLess" [limit]="previewLimit"></planet-markdown>
+          <planet-markdown class="img-resize" [content]="item.doc.message" [previewMode]="showLess" [limit]="previewLimit"
+            (imageClick)="showLess = false"></planet-markdown>
         }
         @if (item.doc.chat) {
           <div class="chat-container">
