@@ -1,6 +1,6 @@
 import { Component, OnInit, isDevMode, OnDestroy } from '@angular/core';
-import { map, switchMap, takeUntil, finalize } from 'rxjs/operators';
-import { forkJoin, Subject } from 'rxjs';
+import { map, switchMap, takeUntil, finalize, toArray } from 'rxjs/operators';
+import { concat, forkJoin, Observable, Subject } from 'rxjs';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Router, RouterLink } from '@angular/router';
 import { MatToolbar } from '@angular/material/toolbar';
@@ -250,39 +250,37 @@ export class ManagerDashboardComponent implements OnInit, OnDestroy {
 
   sendOnAcceptOkClick(db: string, previousList: any) {
     return (selected: any) => {
-      const removedItems = previousList.filter(item => selected.findIndex(i => i._id === item.id) < 0)
-        .map(item => ({ ...item, sendOnAccept: false }));
-      const dataUpdate = selected.map(item => ({ ...item, sendOnAccept: true })).concat(removedItems);
-      switch (db) {
-        case 'courses':
-          this.handleCourseAttachments(selected, previousList);
-          break;
-        case 'resources':
-          this.handleResourceAttachments(selected);
-          break;
-      }
-      this.couchService.post(db + '/_bulk_docs', { docs: dataUpdate }).subscribe(res => {
+      this.saveSendOnAccept(db, selected, previousList).subscribe(() => {
         this.planetMessageService.showMessage($localize`Send on accept list updated`);
       });
       this.dialogRef.close();
     };
   }
 
-  handleCourseAttachments(courses, removedCourses) {
-    const { resources, exams } = this.coursesService.attachedItemsOfCourses(courses);
-    // Not automatically removing attached resources because they can be selected independently
-    const previousExams = this.coursesService.attachedItemsOfCourses(removedCourses).exams;
-    this.sendOnAcceptOkClick('resources', [])(resources);
-    this.sendOnAcceptOkClick('exams', previousExams)(exams);
+  saveSendOnAccept(db: string, selected: any[], previousList: any[] = []): Observable<any> {
+    const removedItems = previousList.filter(item => !selected.some(({ _id }) => _id === item._id))
+      .map(item => ({ ...item, sendOnAccept: false }));
+    const docs = selected.map(item => ({ ...item, sendOnAccept: true })).concat(removedItems);
+    // A removed course saves last, so that its exams are still found on a retry if saving them fails
+    return concat(
+      ...this.saveSendOnAcceptAttachments(db, selected, previousList),
+      this.couchService.post(db + '/_bulk_docs', { docs })
+    ).pipe(toArray());
   }
 
-  handleResourceAttachments(resources) {
-    const tagIds = [].concat.apply([], resources.map((resource: any) => resource.tags || []));
-    if (tagIds.length > 0) {
-      this.couchService.findAll('tags', findDocuments({ _id: { $in: tagIds } })).subscribe((tags) => {
-        this.sendOnAcceptOkClick('tags', [])(tags);
-      });
+  saveSendOnAcceptAttachments(db: string, selected: any[], previousList: any[]): Observable<any>[] {
+    if (db === 'courses') {
+      const { resources, exams } = this.coursesService.attachedItemsOfCourses(selected);
+      // Not automatically removing attached resources because they can be selected independently
+      const previousExams = this.coursesService.attachedItemsOfCourses(previousList).exams;
+      return [ this.saveSendOnAccept('resources', resources), this.saveSendOnAccept('exams', exams, previousExams) ];
     }
+    const tagIds = db === 'resources' ? selected.flatMap(resource => resource.tags || []) : [];
+    return tagIds.length === 0 ? [] : [
+      this.couchService.findAll('tags', findDocuments({ _id: { $in: tagIds } })).pipe(
+        switchMap((tags: any[]) => this.saveSendOnAccept('tags', tags))
+      )
+    ];
   }
 
   confirmResetPin() {

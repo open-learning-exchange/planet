@@ -1,4 +1,4 @@
-import { EMPTY, of, throwError } from 'rxjs';
+import { EMPTY, of, Subject, throwError } from 'rxjs';
 
 import { UserService } from '@shared/auth/user.service';
 import { SyncDirective } from './sync.directive';
@@ -21,7 +21,8 @@ describe('SyncDirective loading', () => {
       replicatorId: vi.fn(),
       deleteReplicators: vi.fn().mockReturnValue(of({})),
       replicatorsArrayWithTags: vi.fn().mockReturnValue(of([])),
-      confirmPasswordAndRunReplicators: vi.fn().mockReturnValue(of([]))
+      openPasswordConfirmation: vi.fn().mockReturnValue(of({ name: 'admin', password: 'secret' })),
+      runReplicators: vi.fn().mockReturnValue(of([]))
     };
     planetMessageService = { showMessage: vi.fn() };
     dialogsLoadingService = { start: vi.fn(), stop: vi.fn() };
@@ -135,12 +136,37 @@ describe('SyncDirective loading', () => {
 
       expect(planetMessageService.showMessage).toHaveBeenCalledWith('disk full');
       expect(dialogsLoadingService.stop).toHaveBeenCalledTimes(1);
-      expect(syncService.confirmPasswordAndRunReplicators).not.toHaveBeenCalled();
+      expect(syncService.openPasswordConfirmation).not.toHaveBeenCalled();
+      expect(syncService.deleteReplicators).not.toHaveBeenCalled();
     });
   });
 
+  it('keeps the replicators when the password prompt is cancelled', () => {
+    syncService.openPasswordConfirmation.mockReturnValue(EMPTY);
+
+    directive.runSyncClick();
+
+    expect(syncService.deleteReplicators).not.toHaveBeenCalled();
+    expect(syncService.runReplicators).not.toHaveBeenCalled();
+  });
+
+  it('deletes the replicators as they are once the password is confirmed, then starts the new ones', () => {
+    const confirmed = new Subject();
+    const replicator = { _id: 'courses_pull_1', _rev: '1-a', _replication_state: 'completed' };
+    let saved = { ...replicator };
+    couchService.findAll.mockImplementation((db: string) => of(db === '_replicator' ? [ saved ] : []));
+    syncService.openPasswordConfirmation.mockReturnValue(confirmed);
+
+    directive.runSyncClick();
+    saved = { ...replicator, _rev: '2-b' };
+    confirmed.next({ name: 'admin', password: 'secret' });
+
+    expect(syncService.deleteReplicators).toHaveBeenCalledWith([ { ...replicator, _rev: '2-b', _deleted: true } ]);
+    expect(syncService.deleteReplicators.mock.invocationCallOrder[0]).toBeLessThan(syncService.runReplicators.mock.invocationCallOrder[0]);
+  });
+
   it('ends the overlay and reports when sync fails before the password prompt', () => {
-    syncService.deleteReplicators.mockReturnValue(throwError({ error: { reason: 'offline' } }));
+    syncService.replicatorsArrayWithTags.mockReturnValue(throwError({ error: { reason: 'offline' } }));
 
     directive.runSyncClick();
 
@@ -155,11 +181,11 @@ describe('SyncDirective loading', () => {
 
     expect(dialogsLoadingService.stop).toHaveBeenCalledTimes(1);
     expect(planetMessageService.showMessage).toHaveBeenCalledWith('Sync could not start, please try again');
-    expect(syncService.confirmPasswordAndRunReplicators).not.toHaveBeenCalled();
+    expect(syncService.openPasswordConfirmation).not.toHaveBeenCalled();
   });
 
   it('ends the overlay once when the password is rejected', () => {
-    syncService.confirmPasswordAndRunReplicators.mockReturnValue(throwError('rejected'));
+    syncService.openPasswordConfirmation.mockReturnValue(throwError('rejected'));
 
     directive.runSyncClick();
 

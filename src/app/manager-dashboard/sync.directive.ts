@@ -43,13 +43,7 @@ export class SyncDirective {
   }
 
   syncPlanet() {
-    const defaultList = this.replicatorList((type) => (val) => this.syncService.replicatorId(val, type));
-    const deleteArray = (replicators) => replicators.filter(
-      rep => rep._replication_state === 'completed' || defaultList.indexOf(rep._id) > -1
-    ).map(rep => ({ ...rep, _deleted: true }));
-    this.couchService.findAll('_replicator').pipe(
-      switchMap((replicators) => this.syncService.deleteReplicators(deleteArray(replicators))),
-      switchMap(() => forkJoin(this.sendStatsToParent(), this.getParentUsers())),
+    forkJoin([ this.sendStatsToParent(), this.getParentUsers() ]).pipe(
       switchMap(([ res, users ]) => this.updateParentUsers(users)),
       switchMap(() => this.getAchievementsAndTeamAndNewsResources()),
       switchMap(([ achievements, teamResources, news ]: any[]) =>
@@ -60,13 +54,29 @@ export class SyncDirective {
       tap({ error: () => this.dialogsLoadingService.stop() }),
       switchMap((replicators: any) => {
         this.dialogsLoadingService.stop();
-        return this.syncService.confirmPasswordAndRunReplicators(this.replicatorList().concat(replicators.flat(2)));
+        return this.syncService.openPasswordConfirmation().pipe(
+          switchMap((credentials) => this.deleteOldReplicators().pipe(
+            switchMap(() => this.syncService.runReplicators(this.replicatorList().concat(replicators.flat(2)), credentials))
+          ))
+        );
       }),
       switchMap(res => this.managerService.addAdminLog('sync'))
     ).subscribe(data => {
       this.planetMessageService.showMessage($localize`Syncing started`);
       this.syncComplete.emit();
     }, error => this.planetMessageService.showMessage(error.error ? error.error.reason : error));
+  }
+
+  // Runs after the password prompt, because a finished replication changes its _rev while the prompt is open
+  deleteOldReplicators() {
+    const defaultList = this.replicatorList((type) => (val) => this.syncService.replicatorId(val, type));
+    return this.couchService.findAll('_replicator').pipe(
+      switchMap((replicators: any[]) => this.syncService.deleteReplicators(
+        replicators
+          .filter(rep => rep._replication_state === 'completed' || defaultList.indexOf(rep._id) > -1)
+          .map(rep => ({ ...rep, _deleted: true }))
+      ))
+    );
   }
 
   replicatorList(mapFunc = (type) => (val) => ({ continuous: this.planetConfiguration.alwaysOnline, ...val, type })) {

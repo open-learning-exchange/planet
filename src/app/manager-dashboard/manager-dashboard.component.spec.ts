@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { ActivatedRoute } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
-import { of, Subject } from 'rxjs';
+import { defer, of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { DialogsListService } from '@shared/dialogs/dialogs-list.service';
@@ -93,5 +93,35 @@ describe('ManagerDashboardComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('saves each course and its test once, then reports and closes once', () => {
+    const course = (name: string) => ({ _id: name, sendOnAccept: true, steps: [ { exam: { _id: `${name}-test` } } ] });
+    const showMessage = vi.spyOn(TestBed.inject(PlanetMessageService), 'showMessage').mockImplementation(() => {});
+    component.dialogRef = { close: vi.fn() } as any;
+    couchServiceMock.post.mockClear();
+
+    component.sendOnAcceptOkClick('courses', [ course('kept'), course('removed') ])([ course('kept') ]);
+
+    const saved = (db: string) => couchServiceMock.post.mock.calls.filter(([ url ]) => url === `${db}/_bulk_docs`)
+      .flatMap(([ , { docs } ]) => docs.map(({ _id, sendOnAccept }) => [ _id, sendOnAccept ]));
+    expect(saved('courses')).toEqual([ [ 'kept', true ], [ 'removed', false ] ]);
+    expect(saved('exams')).toEqual([ [ 'kept-test', true ], [ 'removed-test', false ] ]);
+    expect(showMessage).toHaveBeenCalledTimes(1);
+    expect(component.dialogRef.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a removed course on the list when its test can not be saved', () => {
+    const course = { _id: 'removed', sendOnAccept: true, steps: [ { exam: { _id: 'removed-test' } } ] };
+    const sent: string[] = [];
+    couchServiceMock.post.mockImplementation((url: string) => defer(() => {
+      sent.push(url);
+      return url === 'exams/_bulk_docs' ? throwError(() => 'offline') : of({});
+    }));
+
+    component.saveSendOnAccept('courses', [], [ course ]).subscribe({ error: () => {} });
+    couchServiceMock.post.mockImplementation(() => of({ docs: [] }));
+
+    expect(sent).toEqual([ 'resources/_bulk_docs', 'exams/_bulk_docs' ]);
   });
 });

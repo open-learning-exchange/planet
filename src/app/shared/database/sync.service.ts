@@ -85,8 +85,12 @@ export class SyncService {
 
   confirmPasswordAndRunReplicators(replicators) {
     return this.openPasswordConfirmation().pipe(
-      switchMap((credentials) => forkJoin(replicators.map((replicator) => this.sync(replicator, credentials))))
+      switchMap((credentials) => this.runReplicators(replicators, credentials))
     );
+  }
+
+  runReplicators(replicators, credentials) {
+    return forkJoin(replicators.map((replicator) => this.sync(replicator, credentials)));
   }
 
   sync(replicator, credentials) {

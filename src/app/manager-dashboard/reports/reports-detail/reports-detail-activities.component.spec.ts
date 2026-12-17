@@ -14,4 +14,15 @@ describe('ReportsDetailActivitiesComponent', () => {
     expect(component.activities.data[0]).toMatchObject({ conversationLength: 3, shared: 'True' });
   });
 
+  it('leaves long titles whole for the CSV exports', () => {
+    const component = new ReportsDetailActivitiesComponent();
+    const title = 'a'.repeat(200);
+    const activity = { resourceId: 'r1', title };
+    component.activitiesByDoc = [ { resourceId: 'r1', count: 1, max: activity } ];
+
+    component.ngOnChanges();
+
+    expect(activity.title).toBe(title);
+  });
+
 });

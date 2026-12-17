@@ -84,7 +84,6 @@ export abstract class MyPlanetFiltersBase {
     this.selectedVersion = '';
     this.searchValue = '';
     this.resetDateFilter();
-    this.applyFilters();
   }
 
   protected updateMinDate(newMinDate: Date) {
