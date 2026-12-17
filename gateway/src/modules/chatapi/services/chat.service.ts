@@ -6,7 +6,7 @@ import { HttpError } from '../../../middleware/errors';
 import { getConfiguration } from '../../../services/config.service';
 import { isPlainDocId, isUserConversationOwner } from '../utils/db.utils';
 import { aiChat, truncateText } from '../utils/chat-helpers.utils';
-import { AIProvider, ChatItem, ChatMessage, StreamFrame } from '../models/chat.model';
+import { AIProvider, ChatItem, ChatMessage, Citation, StreamFrame } from '../models/chat.model';
 import { DbDoc } from '../models/db-doc.model';
 import { ProviderClient, providerClient } from '../providers/clients';
 
@@ -67,6 +67,7 @@ async function addTurn(stored: DbDoc, session: SessionInfo, change: Partial<DbDo
  */
 export async function chat(data: any, session: SessionInfo, stream?: boolean, sendFrame?: (frame: StreamFrame) => void): Promise<{
   completionText: string;
+  citations: Citation[];
   couchSaveResponse: DocumentInsertResponse;
 }> {
   const { content } = data;
@@ -82,17 +83,19 @@ export async function chat(data: any, session: SessionInfo, stream?: boolean, se
 
   const instructions = (context && promptProfiles.course_help) || promptProfiles.general_chat;
 
-  const completionText = await aiChat(messages, provider, instructions, context, stream ? sendFrame : undefined);
+  const { 'text': completionText, citations } = await aiChat(messages, provider, instructions, context, stream ? sendFrame : undefined);
 
-  const turn: ChatItem = { 'id': Date.now().toString(), 'query': content, 'response': completionText };
+  const turn: ChatItem = {
+    'id': Date.now().toString(), 'query': content, 'response': completionText, ...(citations.length ? { citations } : {})
+  };
   const change = { 'aiProvider': provider.name, 'context': data.context };
   if (stored) {
-    return { completionText, 'couchSaveResponse': await addTurn(stored, session, change, turn) };
+    return { completionText, citations, 'couchSaveResponse': await addTurn(stored, session, change, turn) };
   }
   const created: Partial<DbDoc> = {
     ...change, 'user': session.name, 'title': truncateText(content, TITLE_MAX_LENGTH), 'conversations': [ turn ], 'createdDate': Date.now()
   };
-  return { completionText, 'couchSaveResponse': await chatDB.insert(created) };
+  return { completionText, citations, 'couchSaveResponse': await chatDB.insert(created) };
 }
 
 export async function chatNoSave(
@@ -107,5 +110,5 @@ export async function chatNoSave(
   messages.push({ 'role': 'user', content });
 
   // One-off prompts such as survey analysis carry their own instructions, so they skip the Planet prompt
-  return await aiChat(messages, provider, '', context, sendFrame, true);
+  return (await aiChat(messages, provider, '', context, sendFrame, true)).text;
 }

@@ -57,9 +57,9 @@ describe('OpenAI Responses provider', () => {
           'type': 'output_text',
           'text': 'grounded answer',
           'annotations': [
-            { 'type': 'file_citation', 'file_id': 'file_1' },
-            { 'type': 'file_citation', 'file_id': 'file_1' },
-            { 'type': 'file_citation', 'file_id': 'file_2' }
+            { 'type': 'file_citation', 'file_id': 'file_1', 'filename': 'guide.pdf' },
+            { 'type': 'file_citation', 'file_id': 'file_1', 'filename': 'guide.pdf' },
+            { 'type': 'file_citation', 'file_id': 'file_2', 'filename': 'notes.pdf' }
           ]
         } ]
       } ]
@@ -67,8 +67,8 @@ describe('OpenAI Responses provider', () => {
 
     const result = await openaiChat({ 'responses': { create } } as any, baseRequest());
     expect(result.citations).toEqual([
-      { 'fileId': 'file_1' },
-      { 'fileId': 'file_2' }
+      { 'title': 'guide.pdf' },
+      { 'title': 'notes.pdf' }
     ]);
   });
 

@@ -25,6 +25,21 @@
           @if (conversation.response) {
             <planet-markdown [ngClass]="{'conversation-error': conversation.error, 'conversation-response': !conversation.error}" [content]="conversation.response" profile="chat"></planet-markdown>
           }
+          @if (conversation.citations?.length) {
+            <p class="conversation-sources">
+              <span i18n>Sources:</span>
+              @for (citation of conversation.citations; track $index) {
+                <span class="conversation-source" [matTooltip]="citation.quote" [attr.tabindex]="citation.quote ? 0 : null">
+                  {{ citation.title }}
+                  @if (citation.startPage && citation.startPage === citation.endPage) {
+                    <ng-container i18n>p. {{ citation.startPage }}</ng-container>
+                  } @else if (citation.startPage) {
+                    <ng-container i18n>pp. {{ citation.startPage }}–{{ citation.endPage }}</ng-container>
+                  }
+                </span>
+              }
+            </p>
+          }
         </div>
       }
     </div>
