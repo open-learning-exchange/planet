@@ -132,8 +132,11 @@ export class CoursesAddComponent implements OnInit, OnDestroy {
     const continuedCourse = continued ? { ...this.coursesService.course } : null;
     const continuedCoverState = continuedCourse?.coverState;
     const draft = this.coursesService.getDraft(this.courseId);
+    const saved$ = this.courseId ?
+      this.couchService.get('courses/' + this.courseId).pipe(catchError((err) => of(err.error))) :
+      of({ error: 'not_found' });
     forkJoin([
-      this.couchService.get('courses/' + this.courseId).pipe(catchError((err) => of(err.error))),
+      saved$,
       this.stateService.getCouchState('tags', 'local')
     ]).subscribe(([ saved, tags ]: [ any, any[] ]) => {
       if (saved.error !== 'not_found') {

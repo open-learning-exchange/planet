@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import { FormBuilder } from '@angular/forms';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 
 import { ReportsDetailComponent } from './reports-detail.component';
 import { ReportsDetailData } from './reports-detail-data';
@@ -192,6 +192,44 @@ describe('ReportsDetailComponent time frame defaults', () => {
 
     expect((component as any).defaultStartDate()).toEqual(new Date(2024, 0, 2));
     expect(getDateRange).toHaveBeenCalledWith('12m', component.minDate);
+  });
+});
+
+describe('ReportsDetailComponent filters', () => {
+  const buildComponent = () => {
+    const component: any = Object.create(ReportsDetailComponent.prototype);
+    component.filter = { app: '', members: [], startDate: new Date(0), endDate: new Date() };
+    component.selectedTimeFilter = '7d';
+    component.timeFilterOptions = [ { value: '7d', label: 'Last 7 Days' } ];
+    component.appSources = [];
+    component.selectedTeam = 'All';
+    component.filterData = vi.fn();
+    return component;
+  };
+
+  it('filters once when the time filter changes', () => {
+    const component = buildComponent();
+    const range = { startDate: new Date(2026, 0, 1), endDate: new Date(2026, 0, 8) };
+    component.fb = new FormBuilder().nonNullable;
+    component.activityService = { getDateRange: () => ({ ...range, showCustomDateFields: false }) };
+    component.initDateFilterForm();
+
+    component.onTimeFilterChange('7d');
+
+    expect(component.filterData).toHaveBeenCalledTimes(1);
+    expect(component.filter).toMatchObject(range);
+  });
+
+  it('ignores the members of a team that is no longer selected', () => {
+    const component = buildComponent();
+    const members = new Subject();
+    component.getTeamMembers = () => members;
+
+    component.onTeamsFilterChange({ _id: 'team', name: 'Team' });
+    component.onTeamsFilterChange('All');
+    members.next([ { userId: 'ada' } ]);
+
+    expect(component.filter.members).toEqual([]);
   });
 });
 

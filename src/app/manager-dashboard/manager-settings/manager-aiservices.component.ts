@@ -15,7 +15,7 @@ import { MatExpansionPanel, MatExpansionPanelHeader, MatExpansionPanelTitle } fr
 import { MatTooltip } from '@angular/material/tooltip';
 
 import { AiChatService } from '@shared/ai/ai-chat.service';
-import { baseContextPrompt } from '@shared/ai/ai-prompts.constants';
+import { baseContextPrompt, courseHelpPrompt } from '@shared/ai/ai-prompts.constants';
 import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { StateService } from '@shared/state.service';
@@ -29,6 +29,7 @@ interface ConfigFormControls {
   streaming: FormControl<boolean>;
   models: FormGroup<Record<string, FormControl<string>>>;
   generalChatPrompt: FormControl<string>;
+  courseChatPrompt: FormControl<string>;
 }
 
 interface AIConfiguration {
@@ -76,6 +77,7 @@ export class ManagerAIServicesComponent implements OnInit, OnDestroy {
   discovery: ProviderDiscovery = { state: 'loading' };
   labels: Record<string, string> = {};
   readonly defaultPrompt = baseContextPrompt.trim();
+  readonly defaultCourseHelpPrompt = courseHelpPrompt.trim();
   private unsubscribe$ = new Subject<void>();
 
   constructor(
@@ -93,7 +95,8 @@ export class ManagerAIServicesComponent implements OnInit, OnDestroy {
     this.configForm = this.fb.group({
       streaming: this.fb.control(!!this.configuration.streaming),
       models: this.fb.group<Record<string, FormControl<string>>>({}),
-      generalChatPrompt: this.fb.control(this.configuration.promptProfiles?.general_chat || '')
+      generalChatPrompt: this.fb.control(this.configuration.promptProfiles?.general_chat || ''),
+      courseChatPrompt: this.fb.control(this.configuration.promptProfiles?.course_help || '')
     });
     this.aiChatService.refreshAIProviders();
     this.aiChatService.providerDiscovery$.pipe(takeUntil(this.unsubscribe$)).subscribe((discovery) => {
@@ -127,12 +130,16 @@ export class ManagerAIServicesComponent implements OnInit, OnDestroy {
       return;
     }
     this.dialogsLoadingService.start();
-    const { streaming, models, generalChatPrompt } = this.configForm.getRawValue();
+    const { streaming, models, generalChatPrompt, courseChatPrompt } = this.configForm.getRawValue();
     const trimmedModels = Object.fromEntries(Object.entries(models).map(([ name, model ]) => [ name, model.trim() ]));
     const configPatch = {
       streaming,
       models: { ...this.configuration.models, ...trimmedModels },
-      promptProfiles: { ...this.configuration.promptProfiles, general_chat: generalChatPrompt.trim() || this.defaultPrompt }
+      promptProfiles: {
+        ...this.configuration.promptProfiles,
+        general_chat: generalChatPrompt.trim() || this.defaultPrompt,
+        course_help: courseChatPrompt.trim() || this.defaultCourseHelpPrompt
+      }
     };
     this.keysCard.saveKeys().pipe(
       switchMap(() => this.configurationService.patchLocalConfiguration(configPatch)),
