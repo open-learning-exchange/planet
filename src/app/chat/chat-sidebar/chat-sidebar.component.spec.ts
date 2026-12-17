@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { provideRouter } from '@angular/router';
 import { NEVER, of, Subject, throwError } from 'rxjs';
 
 import { AiChatService } from '@shared/ai/ai-chat.service';
@@ -40,7 +41,8 @@ describe('ChatSidebarComponent', () => {
         { provide: MatDialog, useValue: {} },
         { provide: DialogsLoadingService, useValue: loading },
         { provide: PlanetMessageService, useValue: { showAlert } },
-        { provide: SearchService, useValue: { recordSearch: () => {} } }
+        { provide: SearchService, useValue: { recordSearch: () => {} } },
+        provideRouter([])
       ]
     });
     TestBed.overrideComponent(ChatSidebarComponent, { set: { template: '', imports: [] } });
