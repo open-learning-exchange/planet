@@ -21,7 +21,7 @@ import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.compon
 import { SubmitDirective } from '@shared/dialogs/submit.directive';
 
 import { CustomValidators } from '../../validators/custom-validators';
-import { ConversationForm, AIProvider, Message } from '../chat.model';
+import { ConversationForm, AIProvider, Message, SharedChatCopy } from '../chat.model';
 
 type PromptFormGroup = FormGroup<{ prompt: FormControl<string> }>;
 
@@ -73,7 +73,7 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('submitButton', { read: ElementRef }) submitButton: ElementRef<HTMLButtonElement>;
   @ViewChild(FormGroupDirective) promptFormDirective: FormGroupDirective;
   private onDestroy$ = new Subject<void>();
-  private streamSubscription?: Subscription;
+  private turnSubscription?: Subscription;
   private fetchSubscription?: Subscription;
   private messageObserver?: ResizeObserver;
   private lastScrollHeight = 0;
@@ -87,6 +87,7 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
   provider: AIProvider;
   fallbackConversation: any[] = [];
   selectedConversationId: string | null = null;
+  shareId?: string;
   promptForm: PromptFormGroup;
   data: ConversationForm = {
     content: '',
@@ -129,7 +130,7 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
   ngOnDestroy() {
     this.onDestroy$.next();
     this.onDestroy$.complete();
-    this.streamSubscription?.unsubscribe();
+    this.turnSubscription?.unsubscribe();
     this.messageObserver?.disconnect();
   }
 
@@ -161,6 +162,7 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
       .subscribe((id) => {
         this.stopStreaming();
         this.selectedConversationId = id;
+        this.shareId = undefined;
         this.fetchConversation(id);
         if (!this.isEditing) {
           this.focusInput();
@@ -183,11 +185,17 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
       }));
   }
 
+  continueShare({ shareId, turns }: SharedChatCopy) {
+    this.shareId = shareId;
+    this.conversations = turns.map((turn, index) => ({ id: `shared-${index}`, ...turn }));
+  }
+
   resetConversation() {
     this.stopStreaming();
     this.fetchSubscription?.unsubscribe();
     this.conversations = [];
     this.selectedConversationId = null;
+    this.shareId = undefined;
   }
 
   createForm() {
@@ -223,15 +231,17 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   setSelectedConversation(): void {
+    delete this.data._id;
+    delete this.data.shareId;
     if (this.selectedConversationId) {
       this.data = { ...this.data, _id: this.selectedConversationId };
-    } else {
-      delete this.data._id;
+    } else if (this.shareId) {
+      this.data = { ...this.data, shareId: this.shareId };
     }
   }
 
   stopStreaming() {
-    this.streamSubscription?.unsubscribe();
+    this.turnSubscription?.unsubscribe();
     this.spinnerOn = true;
     this.isSubmitting = false;
   }
@@ -241,7 +251,7 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
   }) {
     const sentAt = Date.now();
     let reasoning = '';
-    this.streamSubscription = this.chatService.streamPrompt(this.data).pipe(
+    this.turnSubscription = this.chatService.streamPrompt(this.data).pipe(
       finalize(() => turn.thinkingLive = false)
     ).subscribe({
       next: (message) => {
@@ -277,6 +287,10 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
   postSubmit() {
     this.spinnerOn = true;
     this.isSubmitting = false;
+    if (this.data.shareId) {
+      this.shareId = undefined;
+      this.fetchConversation(this.selectedConversationId);
+    }
     this.chatService.sendConversationSaved(this.selectedConversationId);
   }
 
@@ -319,7 +333,7 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
     if (this.streaming) {
       this.streamTurn(turn);
     } else {
-      this.chatService.getPrompt(this.data, true).subscribe(
+      this.turnSubscription = this.chatService.getPrompt(this.data, true).subscribe(
         (completion: any) => {
           turn.response = completion?.chat;
           turn.citations = completion?.citations;

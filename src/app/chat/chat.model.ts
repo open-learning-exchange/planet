@@ -1,5 +1,6 @@
 export interface ConversationForm {
   _id?: string;
+  shareId?: string;
   content: string;
   aiProvider?: AIProvider;
   context: string;
@@ -37,6 +38,11 @@ export interface SharedChat {
   totalTurns: number;
   live: boolean;
   sharedDate: number;
+}
+
+export interface SharedChatCopy {
+  shareId: string;
+  turns: SharedChat['turns'];
 }
 
 export type SelectedConversation = Pick<Conversation, '_id' | 'title'>;

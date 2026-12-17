@@ -7,8 +7,9 @@ import { getConfiguration } from '../../../services/config.service';
 import { isPlainDocId, isUserConversationOwner } from '../utils/db.utils';
 import { aiChat, truncateText } from '../utils/chat-helpers.utils';
 import { AIProvider, ChatItem, ChatMessage, Citation, StreamFrame } from '../models/chat.model';
-import { DbDoc } from '../models/db-doc.model';
+import { DbDoc, ForkSource } from '../models/db-doc.model';
 import { ProviderClient, providerClient } from '../providers/clients';
+import { getSharedChat } from './share.service';
 
 const MAX_TURNS = 40;
 const TITLE_MAX_LENGTH = 60;
@@ -25,17 +26,35 @@ async function checkTurn(content: unknown, aiProvider?: AIProvider): Promise<Pro
   return providerClient(aiProvider);
 }
 
+const turnLimit = () => new HttpError(
+  409, `This conversation has reached its ${MAX_TURNS}-turn limit; start a new one to continue`, 'conversation_turn_limit'
+);
+
 async function openConversation(id: string, session: SessionInfo): Promise<DbDoc> {
   const doc = await chatDB.get(id).catch(missing) as DbDoc;
   if (!isUserConversationOwner(doc, session)) {
     throw notOwner();
   }
   if (doc.conversations.length >= MAX_TURNS) {
-    throw new HttpError(
-      409, `This conversation has reached its ${MAX_TURNS}-turn limit; start a new one to continue`, 'conversation_turn_limit'
-    );
+    throw turnLimit();
   }
   return doc;
+}
+
+async function openShare(shareId: string, session: SessionInfo): Promise<{ title: string; turns: ChatItem[]; forkedFrom: ForkSource }> {
+  const shared = await getSharedChat(shareId, session);
+  if (!shared) {
+    throw new HttpError(404, 'Shared chat not found');
+  }
+  if (shared.totalTurns >= MAX_TURNS) {
+    throw turnLimit();
+  }
+  const copiedDate = Date.now();
+  return {
+    'title': shared.title,
+    'turns': shared.turns.map((turn, index) => ({ 'id': `${copiedDate}-${index}`, ...turn })),
+    'forkedFrom': { shareId, 'turns': shared.totalTurns }
+  };
 }
 
 const historyMessages = (turns: ChatItem[]): ChatMessage[] => turns.flatMap(({ query, response }) => [
@@ -78,8 +97,10 @@ export async function chat(data: any, session: SessionInfo, stream?: boolean, se
     throw notOwner();
   }
   const stored = data._id ? await openConversation(data._id, session) : undefined;
+  const copied = !stored && data.shareId !== undefined ? await openShare(String(data.shareId), session) : undefined;
   const context = data.context ?? stored?.context;
-  const messages: ChatMessage[] = [ ...historyMessages(stored?.conversations || []), { 'role': 'user', content } ];
+  const earlierTurns = stored?.conversations ?? copied?.turns ?? [];
+  const messages: ChatMessage[] = [ ...historyMessages(earlierTurns), { 'role': 'user', content } ];
 
   const instructions = (context && promptProfiles.course_help) || promptProfiles.general_chat;
 
@@ -93,7 +114,12 @@ export async function chat(data: any, session: SessionInfo, stream?: boolean, se
     return { completionText, citations, 'couchSaveResponse': await addTurn(stored, session, change, turn) };
   }
   const created: Partial<DbDoc> = {
-    ...change, 'user': session.name, 'title': truncateText(content, TITLE_MAX_LENGTH), 'conversations': [ turn ], 'createdDate': Date.now()
+    ...change,
+    'user': session.name,
+    'title': copied?.title ?? truncateText(content, TITLE_MAX_LENGTH),
+    'conversations': [ ...earlierTurns, turn ],
+    'createdDate': Date.now(),
+    ...(copied && { 'forkedFrom': copied.forkedFrom })
   };
   return { completionText, citations, 'couchSaveResponse': await chatDB.insert(created) };
 }

@@ -10,6 +10,11 @@ export interface ChatShare {
   sharedDate: number;
 }
 
+export interface ForkSource {
+  shareId: string;
+  turns: number;
+}
+
 export interface DbDoc {
   _id: string;
   _rev: string;
@@ -21,6 +26,7 @@ export interface DbDoc {
   conversations: ChatItem[];
   context?: any;
   shares?: ChatShare[];
+  forkedFrom?: ForkSource;
 }
 
 export interface Attachment {
