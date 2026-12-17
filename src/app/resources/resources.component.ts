@@ -61,7 +61,8 @@ import { SearchFieldComponent } from '@shared/search/search-field.component';
 import { ResourcesService } from './resources.service';
 import { environment } from '../../environments/environment';
 import {
-  formatResourceAttachmentSize, resourceAttachmentFilename, resourceDownloadFilename, resourceFileTypeValue
+  formatResourceAttachmentSize, hasResourceFile, resourceAttachmentFilename, resourceCoverUrl, resourceDownloadFilename, resourceFileType,
+  resourceFileTypeValue
 } from './resources.utils';
 import { ResourcesSearchComponent, resourcesSearchCategories } from './search-resources/resources-search.component';
 import { levelList } from './resources.constants';
@@ -272,7 +273,9 @@ export class ResourcesComponent implements OnInit, AfterViewInit, OnDestroy {
         libraryInfo: myLibraryIndex > -1,
         downloadUrl: downloadFilename ? this.urlPrefix + couchAttachmentPath(resource._id, downloadFilename) : '',
         downloadName: resourceDownloadFilename(resource.doc.title, downloadFilename),
-        downloadFileSize: formatResourceAttachmentSize(resource.doc, downloadFilename)
+        downloadFileSize: formatResourceAttachmentSize(resource.doc, downloadFilename),
+        fileTypeLabel: resourceFileType(resource.doc)?.label,
+        coverUrl: resourceCoverUrl(resource.doc, this.parent ? this.planetConfiguration.parentDomain : undefined)
       };
     });
   }
@@ -577,7 +580,7 @@ export class ResourcesComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   hasAttachment(id: string) {
-    return this.resources.data.find((resource: any) => resource._id === id && resource.doc._attachments);
+    return this.resources.data.find((resource: any) => resource._id === id && hasResourceFile(resource.doc));
   }
 
   toggleRow(element: any) {
