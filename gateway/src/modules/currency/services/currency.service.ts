@@ -27,9 +27,11 @@ export interface TransactionDoc {
 // See https://docs.openexchangerates.org/reference/historical-json
 const OPENEXCHANGERATES_MIN_YEAR = 1999;
 
-const isValidDate = (dateString: string, timestamp: number): boolean => {
+const isValidDate = (dateString: string): boolean => {
 
-  if (dateString === 'Invalid Date' || timestamp > Date.now()) {
+  const dateObject = new Date(dateString);
+
+  if (dateString === 'Invalid Date' || dateObject.valueOf() > Date.now()) {
     return false;
   }
 
@@ -45,19 +47,22 @@ const isValidDate = (dateString: string, timestamp: number): boolean => {
 
 export type CurrencyParams = { timestamp?: string };
 
-const fetchCurrencyRate = async (timestamp: string | number) => {
+const timestampToDateString = (timestamp: string | number) => {
   const parsedTimestamp = typeof timestamp === 'string' ? parseInt(timestamp, 10) : timestamp;
 
   const dateObject = new Date(parsedTimestamp);
   // Use Chinese locale because that matches closest to YYYY-MM-DD used in the API
-  const date = dateObject.toLocaleDateString('zh-CN', {
+  return dateObject.toLocaleDateString('zh-CN', {
     'timeZone': 'UTC',
     'year':'numeric',
     'month': '2-digit',
     'day': '2-digit'
   }).replace(/\//g, '-');
+};
 
-  if (!isValidDate(date, parsedTimestamp)) {
+const fetchCurrencyRate = async (date: string) => {
+
+  if (!isValidDate(date)) {
     return {
       'error': 'Invalid date',
       'description': 'Number must parse to valid date after 1st January 1999 and before current time'
@@ -66,16 +71,19 @@ const fetchCurrencyRate = async (timestamp: string | number) => {
 
   const key = (await getKeys('currency'))[CURRENCY_PROVIDER];
   if (!key) {
-    return { 'error': 'Service Unavailable', 'description': 'The exchange rate provider is not configured' };
+    return { 'status': 401, 'error': 'Service Not Configured', 'description': 'The exchange rate provider is not configured' };
   }
 
   try {
     const apiResponse = await fetch(`https://openexchangerates.org/api/historical/${date}.json?app_id=${key}&symbols=GTQ`);
     const data = await apiResponse.json();
-    return data;
+    return {
+      ...data,
+      date
+    };
   } catch (error: any) {
     // Do not throw error here so transactions can be updated even if currency service unavailable/errors
-    return error.error ? error : { 'error': error.cause || 'fetch failed', 'description': error.message };
+    return error.error ? error : { 'status': 502, 'error': error.cause?.code || 'fetch failed', 'description': error.message };
   }
 };
 
@@ -83,7 +91,9 @@ export const getCurrencyRate = async (req: Request<CurrencyParams>, res: Respons
 
   const { timestamp } = req.params;
 
-  const response = await fetchCurrencyRate(timestamp || Date.now());
+  const dateString = timestampToDateString(timestamp || Date.now());
+
+  const response = await fetchCurrencyRate(dateString);
   if (response.error) {
     // See https://docs.openexchangerates.org/reference/errors for error format from API
     return res.status(response.status || 400).json({
@@ -93,7 +103,7 @@ export const getCurrencyRate = async (req: Request<CurrencyParams>, res: Respons
   }
   return res.status(200).json({
     'status': 'Success',
-    response
+    'data': response
   });
 
 };
@@ -147,12 +157,14 @@ export const submitTransaction = async (req: Request, res: Response): Promise<vo
 
     validateTransaction(req.body);
 
+    const dateString = timestampToDateString(date);
+
     const keys = await getKeys('currency');
     const key = keys[CURRENCY_PROVIDER];
-    const exchangeRate = existingExchangeRate && !existingExchangeRate.error ?
+    const exchangeRate = existingExchangeRate && !existingExchangeRate.error && existingExchangeRate.date === dateString ?
       existingExchangeRate :
       key ?
-        await fetchCurrencyRate(date) :
+        await fetchCurrencyRate(dateString) :
         undefined;
 
     const transactionDoc: TransactionDoc = {
