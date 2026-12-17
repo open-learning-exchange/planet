@@ -123,7 +123,8 @@
                       }
                     </div>
                   </mat-header-cell>
-                  <mat-cell *matCellDef="let row" class="table-column" [ngClass]="{ 'cursor-pointer': column !== 'label' }" (click)="examClick(column)">
+                  <mat-cell *matCellDef="let row" class="table-column" (click)="examClick(column)"
+                    [ngClass]="{ 'cursor-pointer': column !== 'label', 'out-of-range': additionalInfo[column]?.outOfRange?.[row.label] }">
                     @if (column === 'label') {
                       <planet-label [label]="row[column]"></planet-label>
                     } @else {
