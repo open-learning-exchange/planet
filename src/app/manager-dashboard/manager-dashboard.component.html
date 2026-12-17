@@ -15,7 +15,7 @@
   <a [routerLink]="['logs', 'myplanet', isHub ? { 'hubId': planetConfiguration._id } : {}]" i18n mat-raised-button>myPlanet Logs</a>
   <ng-container *planetAuthorizedRoles="'manager'">
     <a [routerLink]="['surveys']" mat-raised-button i18n>Surveys</a>
-    @if (planetType !== center && showResendConfiguration) {
+    @if (planetType !== 'center' && showResendConfiguration) {
       <button
       (click)="resendConfig()" i18n mat-raised-button>Resend Registration Request</button>
     }
@@ -65,13 +65,7 @@
     }
     @if (planetType !== 'center') {
       <div class="view-container list-view">
-        @if (showParentList) {
-          @if (planetType === 'community') {
-            <h3 i18n>Nation List</h3>
-          } @else {
-            <h3 i18n>Center List</h3>
-          }
-          }<br />
+          <br />
           <div class="card-container">
             <mat-card class="version-card">
               <mat-card-header>

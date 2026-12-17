@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import { FormBuilder } from '@angular/forms';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 
 import { ReportsDetailComponent } from './reports-detail.component';
 import { ReportsDetailData } from './reports-detail-data';
@@ -73,7 +73,7 @@ describe('ReportsDetailComponent exports', () => {
     } ];
 
     it('exports the gender and age of the member who created each chat', () => {
-      const activityService = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+      const activityService = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any);
       activityService.users = [ { name: 'ada', gender: 'female', birthDate: new Date(1998, 8, 4) } ];
       const { component, csvService } = createComponent(activityService);
       component.today = new Date(2026, 8, 4);
@@ -88,7 +88,7 @@ describe('ReportsDetailComponent exports', () => {
     });
 
     it('leaves the demographics blank for a member without a profile', () => {
-      const activityService = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+      const activityService = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any);
       activityService.users = [];
       const { component, csvService } = createComponent(activityService);
       component.today = new Date(2026, 8, 4);
@@ -195,6 +195,44 @@ describe('ReportsDetailComponent time frame defaults', () => {
   });
 });
 
+describe('ReportsDetailComponent filters', () => {
+  const buildComponent = () => {
+    const component: any = Object.create(ReportsDetailComponent.prototype);
+    component.filter = { app: '', members: [], startDate: new Date(0), endDate: new Date() };
+    component.selectedTimeFilter = '7d';
+    component.timeFilterOptions = [ { value: '7d', label: 'Last 7 Days' } ];
+    component.appSources = [];
+    component.selectedTeam = 'All';
+    component.filterData = vi.fn();
+    return component;
+  };
+
+  it('filters once when the time filter changes', () => {
+    const component = buildComponent();
+    const range = { startDate: new Date(2026, 0, 1), endDate: new Date(2026, 0, 8) };
+    component.fb = new FormBuilder().nonNullable;
+    component.activityService = { getDateRange: () => ({ ...range, showCustomDateFields: false }) };
+    component.initDateFilterForm();
+
+    component.onTimeFilterChange('7d');
+
+    expect(component.filterData).toHaveBeenCalledTimes(1);
+    expect(component.filter).toMatchObject(range);
+  });
+
+  it('ignores the members of a team that is no longer selected', () => {
+    const component = buildComponent();
+    const members = new Subject();
+    component.getTeamMembers = () => members;
+
+    component.onTeamsFilterChange({ _id: 'team', name: 'Team' });
+    component.onTeamsFilterChange('All');
+    members.next([ { userId: 'ada' } ]);
+
+    expect(component.filter.members).toEqual([]);
+  });
+});
+
 describe('ReportsDetailComponent exports', () => {
   let component: any;
   let csvService: { exportCSV: ReturnType<typeof vi.fn> };
@@ -213,7 +251,7 @@ describe('ReportsDetailComponent exports', () => {
   });
 
   it('exports a localized source and user demographics instead of the raw app value for logins', () => {
-    const activityService = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+    const activityService = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any);
     activityService.users = [ { name: 'learner', gender: 'female', birthDate: new Date(1998, 0, 15) } ];
     component.activityService = activityService;
     component.today = new Date(2026, 0, 15);
@@ -231,7 +269,7 @@ describe('ReportsDetailComponent exports', () => {
   });
 
   it('exports a localized source and user demographics for resource views', () => {
-    const activityService = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+    const activityService = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any);
     activityService.users = [ { name: 'learner', gender: 'female', birthDate: new Date(1998, 0, 15) } ];
     component.activityService = activityService;
     component.today = new Date(2026, 0, 15);

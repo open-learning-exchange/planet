@@ -8,7 +8,7 @@ import {
 import { DatePipe } from '@angular/common';
 
 import { sortNumberOrString } from '@shared/tables/table.helpers';
-import { truncateText } from '@shared/utils';
+import { TruncateTextPipe } from '@shared/text/truncate-text.pipe';
 
 import { ReportsDetailData } from './reports-detail-data';
 
@@ -36,7 +36,8 @@ const columns = {
     MatRowDef,
     MatRow,
     MatPaginator,
-    DatePipe
+    DatePipe,
+    TruncateTextPipe
   ],
   styles: `
     :host {
@@ -96,20 +97,15 @@ export class ReportsDetailActivitiesComponent implements OnInit, OnChanges, Afte
         conversationLength: activity.turns
       }));
     } else {
-      this.activities.data = this.activitiesByDoc.map(activity => {
-        if (activity.max) {
-          activity.max.title = truncateText(activity.max.title, 150);
-        }
-        return {
-          averageRating: (this.ratings.find((rating: any) => rating.item === (activity.resourceId || activity.courseId)) || {}).value,
-          enrollments: this.progress.enrollments.filteredData.filter(filterCourse(activity)).length,
-          completions: this.progress.completions.filteredData.filter(filterCourse(activity)).length,
-          stepsCompleted: this.progress.steps.filteredData.filter(filterCourse(activity)).length,
-          steps: activity.max?.steps,
-          exams: activity.max?.exams,
-          ...activity
-        };
-      });
+      this.activities.data = this.activitiesByDoc.map(activity => ({
+        averageRating: (this.ratings.find((rating: any) => rating.item === (activity.resourceId || activity.courseId)) || {}).value,
+        enrollments: this.progress.enrollments.filteredData.filter(filterCourse(activity)).length,
+        completions: this.progress.completions.filteredData.filter(filterCourse(activity)).length,
+        stepsCompleted: this.progress.steps.filteredData.filter(filterCourse(activity)).length,
+        steps: activity.max?.steps,
+        exams: activity.max?.exams,
+        ...activity
+      }));
     }
   }
 

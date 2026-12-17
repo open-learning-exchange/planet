@@ -4,11 +4,11 @@ import { LabelledDataset } from '@shared/charts/chart-value-labels';
 import { PlanetChartType, chartColors } from '@shared/charts/chart.utils';
 import { styleVariables, truncateText } from '@shared/utils';
 
-import { ChoiceAggregate, RatingAggregate, percent } from './survey-aggregates';
+import { ChoiceAggregate, RatingAggregate, chartLabels, percent } from './survey-aggregates';
 
 export interface SurveyChart {
   type: PlanetChartType;
-  labels: string[];
+  labels: (string | string[])[];
   datasets: LabelledDataset[];
   options: ChartOptions;
   summary: string;
@@ -21,8 +21,11 @@ const summaryLines = (mean: string | null, answeredBy: string, gapBelow: number)
   subtitle: { display: true, text: answeredBy, padding: { bottom: gapBelow } }
 });
 
-const barScales = (isRatingScale: boolean, isPercent: boolean): ChartOptions['scales'] => ({
-  x: { title: { display: true, text: isRatingScale ? $localize`Rating` : $localize`Choice` } },
+const barScales = (isRatingScale: boolean, isPercent: boolean, hasPointLabels: boolean): ChartOptions['scales'] => ({
+  x: {
+    title: { display: true, text: isRatingScale ? $localize`Rating` : $localize`Choice` },
+    ticks: hasPointLabels ? { autoSkip: false } : {}
+  },
   y: {
     beginAtZero: true,
     max: isPercent ? 100 : undefined,
@@ -40,9 +43,11 @@ export const questionChart = (aggregate: ChoiceAggregate | RatingAggregate, resp
   const mean = aggregate.type === 'ratingScale' && aggregate.mean !== null ?
     $localize`Mean ${aggregate.mean} out of ${aggregate.counts.length}` : null;
   const answeredBy = $localize`Answered by ${aggregate.answered} of ${respondents}`;
+  const labels = isBar ? chartLabels(aggregate) :
+    aggregate.counts.map(({ label, count }) => withShare({ label: truncateText(label, 40), count }));
   return {
     type: isBar ? 'bar' : 'doughnut',
-    labels: aggregate.counts.map(({ label, count }) => isBar ? label : withShare({ label: truncateText(label, 40), count })),
+    labels,
     datasets: [ {
       data: aggregate.counts.map(({ count }) => isPercent ? percent(count, aggregate.answered) : count),
       backgroundColor: isRatingScale ? ratingColor : chartColors(aggregate.counts.length),
@@ -50,7 +55,10 @@ export const questionChart = (aggregate: ChoiceAggregate | RatingAggregate, resp
     } ],
     summary: [ mean, answeredBy ].filter(Boolean).join(' · '),
     options: isBar ?
-      { plugins: { legend: { display: false }, ...summaryLines(mean, answeredBy, 36) }, scales: barScales(isRatingScale, isPercent) } :
+      {
+        plugins: { legend: { display: false }, ...summaryLines(mean, answeredBy, 36) },
+        scales: barScales(isRatingScale, isPercent, labels.some(Array.isArray))
+      } :
       {
         plugins: {
           legend: { position: 'bottom' },
