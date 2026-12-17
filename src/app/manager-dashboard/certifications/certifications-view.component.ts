@@ -84,7 +84,9 @@ export class CertificationsViewComponent implements OnInit, OnDestroy {
       return;
     }
     this.hasDeletedCourse = this.certification.courseIds.some(id => !courses.some(course => course._id === id));
-    this.certifiedMembers = this.certificationsService.certifiedUsers(this.certification, courses, progress, users);
+    this.certifiedMembers = this.certificationsService.certifiedUsers(this.certification, courses, progress, users).map(user => ({
+      ...user, dateCertified: this.certificationsService.dateCertified(this.certification, courses, progress, user)
+    }));
   }
 
   routeToEdit(certificationId) {

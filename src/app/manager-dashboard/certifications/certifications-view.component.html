@@ -27,7 +27,7 @@
       </mat-tab>
       <mat-tab i18n-label label="Certified Members">
         @if (certifiedMembers.length) {
-          <planet-users-table [users]="certifiedMembers" [(tableState)]="certifiedTableState" [displayedColumns]="[ 'profile', 'name' ]" [shouldOpenProfileDialog]="true" containerClass="view-container view-full-height view-table fill-parent"></planet-users-table>
+          <planet-users-table [users]="certifiedMembers" [(tableState)]="certifiedTableState" [displayedColumns]="[ 'profile', 'name', 'dateCertified' ]" [shouldOpenProfileDialog]="true" containerClass="view-container view-full-height view-table fill-parent"></planet-users-table>
         }
         @if (!certifiedMembers.length) {
           <span class="placeholder-message" i18n>No members have been certified.</span>
