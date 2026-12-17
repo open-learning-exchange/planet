@@ -7,7 +7,6 @@ $fab-height: 48px;
   position: fixed;
   right: $fab-inset;
   bottom: $fab-inset;
-  // Rises above the page's paginator where anchors are supported; `always` keeps it shown on views without one
   position-anchor: --view-switch-paginator;
   position-visibility: always;
   bottom: max(#{$fab-inset}, calc(anchor(top, 0px) + #{$fab-inset}));
