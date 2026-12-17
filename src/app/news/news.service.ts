@@ -18,7 +18,8 @@ import { dedupeObjectArray, planetAndParentId } from '@shared/utils';
 export class NewsService {
 
   dbName = 'news';
-  newsUpdated$ = new Subject<any[]>();
+  // null means the load failed
+  newsUpdated$ = new Subject<any[] | null>();
   currentOptions: { selectors: any, viewId: string } = { selectors: {}, viewId: '' };
 
   constructor(
@@ -34,6 +35,7 @@ export class NewsService {
     return this.couchService.findAll(this.dbName, findDocuments(selectors, 0, [ { time: 'desc' } ])).pipe(
       switchMap((newsItems: any[]) =>
         this.couchService.findAttachmentsByIds(this.collectAttachmentIds(newsItems)).pipe(
+          catchError(() => of([])),
           map((attachments: any[]) => ({
             newsItems,
             avatarMap: new Map<string, any>(attachments.map((attachment: any) => [ attachment._id, attachment ]))
@@ -51,6 +53,9 @@ export class NewsService {
           _id: item._id
         }
       )));
+    }, () => {
+      this.planetMessageService.showAlert($localize`There was a problem loading messages.`);
+      this.newsUpdated$.next(null);
     });
   }
 

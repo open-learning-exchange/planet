@@ -1,4 +1,4 @@
-import { aggregateSurvey, percent } from './survey-aggregates';
+import { aggregateSurvey, chartLabels, isChartable, percent } from './survey-aggregates';
 
 describe('survey aggregates', () => {
   const answers = (...values: any[]) => ({ answers: values.map(value => value === undefined ? undefined : { value }) });
@@ -43,6 +43,7 @@ describe('survey aggregates', () => {
     expect(percent(1, 2)).toBe(50);
     expect(percent(1, 3)).toBe(33.3);
     expect(percent(1, 0)).toBe(0);
+    expect(percent(3, 2000)).toBe(0.2);
   });
 
   it('gives rating counts and a mean of the answers only', () => {
@@ -52,9 +53,17 @@ describe('survey aggregates', () => {
     const [ rated, skipped ] = aggregateSurvey(questions, submissions).questions;
 
     expect(rated).toMatchObject({
-      answered: 3, mean: 2.3, counts: [ { label: '1', count: 0 }, { label: '2', count: 2 }, { label: '3', count: 1 } ]
+      answered: 3, mean: 2.33, counts: [ { label: '1', count: 0 }, { label: '2', count: 2 }, { label: '3', count: 1 } ]
     });
     expect(skipped).toMatchObject({ answered: 0, mean: null });
+  });
+
+  it('puts each point label under its number, wrapped, and leaves blank points bare', () => {
+    const questions = [ { type: 'ratingScale', scaleMax: 3, scaleLabels: [ 'Not willing at all', '', 'Willing' ] } ];
+
+    const [ rating ] = aggregateSurvey(questions, [ answers('1') ]).questions.filter(isChartable);
+
+    expect(chartLabels(rating)).toEqual([ [ '1', 'Not willing', 'at all' ], '2', [ '3', 'Willing' ] ]);
   });
 
   it('groups text answers by identical text, most frequent first', () => {

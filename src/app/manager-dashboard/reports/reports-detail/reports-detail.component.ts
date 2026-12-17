@@ -393,20 +393,15 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
   }
 
   getCourseProgress() {
-    combineLatest([
-      this.activityService.courseProgressReport(),
-      this.couchService.findAll('courses')
-    ]).pipe(finalize(() => this.progressLoading = false)).subscribe(([ { enrollments, completions, steps }, courses ]: [ any, any[] ]) => {
+    this.activityService.courseProgressReport().pipe(
+      finalize(() => this.progressLoading = false)
+    ).subscribe(({ courses, enrollments, completions, steps }) => {
       this.progress.enrollments.data = enrollments;
       this.progress.completions.data = completions;
       this.progress.steps.data = steps.map(({ userId, ...step }) => ({ ...step, user: userId.replace('org.couchdb.user:', '') }));
       this.courseActivities.total.data = this.courseActivities.total.data.map(courseActivity => {
-        const course: any = courses.find(c => c._id === courseActivity.courseId) || { steps: [] };
-        return {
-          ...courseActivity,
-          steps: course.steps?.length || 0,
-          exams: course.steps?.filter(step => step.exam)?.length || 0
-        };
+        const course = courses.find(c => c._id === courseActivity.courseId);
+        return { ...courseActivity, steps: course?.steps || 0, exams: course?.exams || 0 };
       });
       this.setStepCompletion();
       this.setDocVisits('courseActivities', false);
@@ -647,10 +642,10 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
     };
     this.dialogsFormService.openDialogsForm($localize`Select Date Range for Data Export`, fields, formGroup, {
       onSubmit: (formValue: any, _form, dialogRef) => {
-        this.getTeamMembers(formValue.team).subscribe(members => {
+        this.getTeamMembers(formValue.team).pipe(finalize(() => this.dialogsLoadingService.stop())).subscribe(members => {
           this.exportCSV(reportType, { startDate: formValue.startDate, endDate: formValue.endDate }, members, formValue.sortBy);
           dialogRef.close();
-        });
+        }, () => this.planetMessageService.showAlert($localize`There was a problem exporting the data.`));
       }
     });
   }
@@ -824,7 +819,6 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
         this.exportChatData(dateRange, members, sortBy);
         break;
     }
-    this.dialogsLoadingService.stop();
   }
 
   exportChatData(dateRange: any, members: any[], sortBy: string) {

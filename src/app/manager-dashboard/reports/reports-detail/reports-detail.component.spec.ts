@@ -73,7 +73,7 @@ describe('ReportsDetailComponent exports', () => {
     } ];
 
     it('exports the gender and age of the member who created each chat', () => {
-      const activityService = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+      const activityService = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any);
       activityService.users = [ { name: 'ada', gender: 'female', birthDate: new Date(1998, 8, 4) } ];
       const { component, csvService } = createComponent(activityService);
       component.today = new Date(2026, 8, 4);
@@ -88,7 +88,7 @@ describe('ReportsDetailComponent exports', () => {
     });
 
     it('leaves the demographics blank for a member without a profile', () => {
-      const activityService = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+      const activityService = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any);
       activityService.users = [];
       const { component, csvService } = createComponent(activityService);
       component.today = new Date(2026, 8, 4);
@@ -251,7 +251,7 @@ describe('ReportsDetailComponent exports', () => {
   });
 
   it('exports a localized source and user demographics instead of the raw app value for logins', () => {
-    const activityService = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+    const activityService = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any);
     activityService.users = [ { name: 'learner', gender: 'female', birthDate: new Date(1998, 0, 15) } ];
     component.activityService = activityService;
     component.today = new Date(2026, 0, 15);
@@ -269,7 +269,7 @@ describe('ReportsDetailComponent exports', () => {
   });
 
   it('exports a localized source and user demographics for resource views', () => {
-    const activityService = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+    const activityService = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any);
     activityService.users = [ { name: 'learner', gender: 'female', birthDate: new Date(1998, 0, 15) } ];
     component.activityService = activityService;
     component.today = new Date(2026, 0, 15);

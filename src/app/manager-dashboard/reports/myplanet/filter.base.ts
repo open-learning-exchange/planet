@@ -1,4 +1,5 @@
 import { FormControl, FormGroup, NonNullableFormBuilder, Validators } from '@angular/forms';
+import { debounceTime } from 'rxjs/operators';
 import { ReportsService } from '../reports.service';
 
 export interface MyPlanetFiltersForm {
@@ -43,11 +44,12 @@ export abstract class MyPlanetFiltersBase {
       }
     });
     this.updateFormValidators();
-    this.filtersForm.valueChanges.subscribe(({ startDate, endDate }) => {
-      this.startDate = startDate;
-      this.endDate = endDate;
-      if (!this.filtersForm.errors?.invalidDates) {
-        this.applyFilters();
+    // The calendar sets a new start date just before it clears the old end date
+    this.filtersForm.valueChanges.pipe(debounceTime(0)).subscribe(({ startDate, endDate }) => {
+      if (startDate && endDate && !this.filtersForm.errors?.invalidDates) {
+        this.startDate = startDate;
+        this.endDate = endDate;
+        this.onDatesChange();
       }
     });
   }
@@ -67,6 +69,10 @@ export abstract class MyPlanetFiltersBase {
     this.startDate = startDate;
     this.endDate = endDate;
     this.filtersForm.patchValue({ startDate, endDate }, { emitEvent: false });
+    this.onDatesChange();
+  }
+
+  protected onDatesChange() {
     this.applyFilters();
   }
 
@@ -101,7 +107,7 @@ export abstract class MyPlanetFiltersBase {
     endDate.setValidators(
       [ Validators.required, Validators.min(this.minDate.getTime()), Validators.max(this.today.getTime()) ]
     );
-    this.filtersForm.updateValueAndValidity();
+    this.filtersForm.updateValueAndValidity({ emitEvent: false });
   }
 
   abstract applyFilters(): void;

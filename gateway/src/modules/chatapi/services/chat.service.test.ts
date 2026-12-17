@@ -69,12 +69,12 @@ describe('chat ownership', () => {
     expect(mocks.providerClient).not.toHaveBeenCalled();
   });
 
-  it('streams a turn it does not save with ten minutes for the first text', async () => {
+  it('streams a turn it does not save as one-shot, without the Planet prompt', async () => {
     const send = vi.fn();
     await chatNoSave('Analyse this survey', { 'name': 'openai' }, undefined, send);
 
     const turn = [ { 'role': 'user', 'content': 'Analyse this survey' } ];
-    expect(mocks.aiChat).toHaveBeenCalledWith(turn, expect.anything(), '', undefined, send, 600000);
+    expect(mocks.aiChat).toHaveBeenCalledWith(turn, expect.anything(), '', undefined, send, true);
   });
 
   it('answers a conversation that no longer exists with 404', async () => {
