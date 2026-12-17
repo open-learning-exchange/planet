@@ -1,43 +1,45 @@
 <div class="full-container">
   <div class="chat-container" #chat>
-    @for (conversation of conversations; track trackByFn($index, conversation)) {
-      <div>
-        <planet-markdown class="conversation-query" [content]="conversation.query" profile="chat"></planet-markdown>
-        @if (conversation.thinking) {
-          <div class="conversation-thinking">
-            <button type="button" class="thinking-header" [attr.aria-expanded]="!!conversation.thinkingOpen" (click)="conversation.thinkingOpen = !conversation.thinkingOpen">
-              <mat-icon>lightbulb_outline</mat-icon>
-              @if (conversation.thinkingLive) {
-                <span class="thinking-label" i18n>Thinking</span>
-                <span class="thinking-step">· {{ conversation.thinkingStep }}</span>
-                <span>{{ conversation.thinkingTime }}</span>
-              } @else {
-                <span class="thinking-step" i18n>Thought for {{ conversation.thinkingTime }}</span>
+    <div #messages>
+      @for (conversation of conversations; track trackByFn($index, conversation)) {
+        <div>
+          <planet-markdown class="conversation-query" [content]="conversation.query" profile="chat"></planet-markdown>
+          @if (conversation.thinking) {
+            <div class="conversation-thinking">
+              <button type="button" class="thinking-header" [attr.aria-expanded]="!!conversation.thinkingOpen" (click)="conversation.thinkingOpen = !conversation.thinkingOpen">
+                <mat-icon>lightbulb_outline</mat-icon>
+                @if (conversation.thinkingLive) {
+                  <span class="thinking-label" i18n>Thinking</span>
+                  <span class="thinking-step">· {{ conversation.thinkingStep }}</span>
+                  <span>{{ conversation.thinkingTime }}</span>
+                } @else {
+                  <span class="thinking-step" i18n>Thought for {{ conversation.thinkingTime }}</span>
+                }
+                <mat-icon>{{ conversation.thinkingOpen ? 'expand_less' : 'expand_more' }}</mat-icon>
+              </button>
+              @if (conversation.thinkingOpen) {
+                <div class="thinking-tail"><div>{{ conversation.thinking }}</div></div>
               }
-              <mat-icon>{{ conversation.thinkingOpen ? 'expand_less' : 'expand_more' }}</mat-icon>
-            </button>
-            @if (conversation.thinkingOpen) {
-              <div class="thinking-tail"><div>{{ conversation.thinking }}</div></div>
-            }
-          </div>
-        }
-        @if (conversation.response) {
-          <planet-markdown [ngClass]="{'conversation-error': conversation.error, 'conversation-response': !conversation.error}" [content]="conversation.response" profile="chat"></planet-markdown>
-        }
-      </div>
-    }
+            </div>
+          }
+          @if (conversation.response) {
+            <planet-markdown [ngClass]="{'conversation-error': conversation.error, 'conversation-response': !conversation.error}" [content]="conversation.response" profile="chat"></planet-markdown>
+          }
+        </div>
+      }
+    </div>
   </div>
 
   <div class="form-container">
     <form [formGroup]="promptForm" class="form-space" (ngSubmit)="onSubmit()">
       <mat-form-field appearance="outline" class="full-width">
         <mat-label i18n>Chat</mat-label>
-        <textarea #chatInput matInput [formControl]="promptForm.controls.prompt" rows="5" placeholder="Send a message" i18n-placeholder (keydown.enter)="onEnter($event)"></textarea>
+        <textarea #chatInput matInput [formControl]="promptForm.controls.prompt" cdkTextareaAutosize cdkAutosizeMinRows="2" cdkAutosizeMaxRows="5" placeholder="Send a message" i18n-placeholder (keydown.enter)="onEnter($event)"></textarea>
         <span class="send-button-wrapper" matIconSuffix matTooltip="chat is disabled, contact community admin" i18n-matTooltip [matTooltipDisabled]="providers.length > 0">
           <button
             #submitButton
             mat-icon-button
-            [planetSubmit]="promptForm.valid && spinnerOn"
+            [planetSubmit]="(promptForm.valid || isSubmitting) && spinnerOn"
             [disabled]="!promptForm.valid || providers.length === 0 || !spinnerOn || isSubmitting"
             color="primary"
             >

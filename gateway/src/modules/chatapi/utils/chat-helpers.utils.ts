@@ -177,7 +177,8 @@ export async function aiChat(
   provider: ProviderClient,
   instructions: string,
   context: any = '',
-  sendFrame?: (frame: StreamFrame) => void
+  sendFrame?: (frame: StreamFrame) => void,
+  oneShot = false
 ): Promise<string> {
   return withDeadline(provider, async (signal, stream) => {
     const result = await runProviderChat(provider, {
@@ -185,6 +186,7 @@ export async function aiChat(
       'messages': await withReference(messages, context),
       'instructions': instructions || undefined,
       ...stream,
+      oneShot,
       signal
     });
     return result.text;

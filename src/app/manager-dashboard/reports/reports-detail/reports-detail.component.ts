@@ -393,20 +393,15 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
   }
 
   getCourseProgress() {
-    combineLatest([
-      this.activityService.courseProgressReport(),
-      this.couchService.findAll('courses')
-    ]).pipe(finalize(() => this.progressLoading = false)).subscribe(([ { enrollments, completions, steps }, courses ]: [ any, any[] ]) => {
+    this.activityService.courseProgressReport().pipe(
+      finalize(() => this.progressLoading = false)
+    ).subscribe(({ courses, enrollments, completions, steps }) => {
       this.progress.enrollments.data = enrollments;
       this.progress.completions.data = completions;
       this.progress.steps.data = steps.map(({ userId, ...step }) => ({ ...step, user: userId.replace('org.couchdb.user:', '') }));
       this.courseActivities.total.data = this.courseActivities.total.data.map(courseActivity => {
-        const course: any = courses.find(c => c._id === courseActivity.courseId) || { steps: [] };
-        return {
-          ...courseActivity,
-          steps: course.steps?.length || 0,
-          exams: course.steps?.filter(step => step.exam)?.length || 0
-        };
+        const course = courses.find(c => c._id === courseActivity.courseId);
+        return { ...courseActivity, steps: course?.steps || 0, exams: course?.exams || 0 };
       });
       this.setStepCompletion();
       this.setDocVisits('courseActivities', false);
@@ -477,7 +472,6 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
     }
     this.activityService.getChatHistory().pipe(finalize(() => this.chatLoading = false)).subscribe((data) => {
       this.chatActivities.data = data;
-      this.chatActivities.filter(this.filter);
       this.setChatUsage();
     });
   }
@@ -493,7 +487,6 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
         ...item,
         user: item.user?.name || '',
       }));
-      this.voicesActivities.filter(this.filter);
       this.setVoicesUsage();
     });
   }
@@ -522,7 +515,9 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
       return;
     }
     this.getTeamMembers(filterValue).subscribe((members: any) => {
-      filterMembers(members);
+      if (this.selectedTeam === filterValue) {
+        filterMembers(members);
+      }
     });
   }
 
@@ -838,7 +833,6 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
       [$localize`AI Provider`]: activity.aiProvider || '',
       [$localize`Timestamp`]: formatLocaleDate(activity.createdDate, 'medium', this.localeId),
       [$localize`Chat Responses`]: activity.turns,
-      [$localize`Assistant`]: activity.assistant ? $localize`Yes` : $localize`No`,
       [$localize`Shared`]: activity.shared ? $localize`Yes` : $localize`No`,
       [$localize`Has Attachments`]: activity.hasAttachments ? $localize`Yes` : $localize`No`
     }));
@@ -992,9 +986,6 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
       return;
     }
     this.resetDateFilter({ startDate, endDate });
-    this.filter.startDate = startDate;
-    this.filter.endDate = endDate;
-    this.filterData();
   }
 
   clearFilters() {
