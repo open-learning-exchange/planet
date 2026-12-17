@@ -54,16 +54,18 @@ const scaleMaxOf = question => question.scaleMax ?? 9;
 
 const sumOf = (counts: Count[]) => counts.reduce((total, { count }) => total + count, 0);
 
+export const choiceOptions = (question): { id: string, text: string }[] => [
+  ...question.choices,
+  ...(question.hasOtherOption ? [ { id: 'other', text: $localize`Other` } ] : [])
+];
+
 const groupedTexts = (texts: any[]): Count[] => {
   const counts = new Map<string, number>();
   texts.map(text => `${text ?? ''}`.trim()).filter(text => text).forEach(text => counts.set(text, (counts.get(text) ?? 0) + 1));
   return [ ...counts ].map(([ label, count ]) => ({ label, count })).sort((a, b) => b.count - a.count);
 };
 
-const selectionsOf = (question, answer): any[] => {
-  const value = answer?.value;
-  return question.type === 'selectMultiple' ? value ?? [] : value ? [ value ] : [];
-};
+const selectionsOf = (answer): any[] => answer?.value ? [].concat(answer.value) : [];
 
 const otherChecker = (question): (selection) => boolean => {
   const texts = new Set<string>(question.choices.map(choice => choice.text));
@@ -80,23 +82,20 @@ export const choicePicker = (question): (answer) => string[] => {
   const textById = new Map<string, string>(question.choices.filter(choice => choice.id).map(choice => [ choice.id, choice.text ]));
   // myPlanet Lite saves a translated label with the original choice id
   const label = selection => isOther(selection) ? other : textById.get(selection.id) ?? selection.text ?? selection;
-  return answer => [ ...new Set<string>(selectionsOf(question, answer).map(label)) ];
+  return answer => [ ...new Set<string>(selectionsOf(answer).map(label)) ];
 };
 
 const otherAnswers = (question, index: number, submissions: any[]): Count[] => {
   if (!question.hasOtherOption) {
     return [];
   }
-  const selections = submissions.flatMap(submission => selectionsOf(question, submission.answers[index]));
+  const selections = submissions.flatMap(submission => selectionsOf(submission.answers[index]));
   return groupedTexts(selections.filter(otherChecker(question)).map(selection => selection.text ?? selection));
 };
 
 const choiceAggregate = (question, index: number, submissions: any[]): ChoiceAggregate => {
   const pick = choicePicker(question);
-  const counts = new Map<string, number>(question.choices.map(choice => [ choice.text, 0 ]));
-  if (question.hasOtherOption) {
-    counts.set($localize`Other`, 0);
-  }
+  const counts = new Map<string, number>(choiceOptions(question).map(choice => [ choice.text, 0 ]));
   let answered = 0;
   submissions.forEach(submission => {
     const picked = pick(submission.answers[index]);

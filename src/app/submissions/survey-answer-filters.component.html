@@ -1,0 +1,25 @@
+<p class="survey-answer-filters-rule" i18n>Answers: a response must match every question, and any answer ticked on a question counts.</p>
+@for (question of rows; track question.index) {
+  <section class="survey-answer-filter">
+    <div class="survey-answer-filter-title">
+      <span>{{ question.title }}</span>
+      <button mat-icon-button (click)="remove(question.index)" aria-label="Remove question" i18n-aria-label>
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+    <mat-chip-listbox multiple [value]="choiceIds(question.index)" (change)="answerChange.emit({ question: question.index, choiceIds: $event.value })"
+      [attr.aria-label]="question.title">
+      @for (choice of question.choices; track choice.id) {
+        <mat-chip-option [value]="choice.id">{{ choice.text }}</mat-chip-option>
+      }
+    </mat-chip-listbox>
+  </section>
+}
+@if (questionsToAdd.length) {
+  <button mat-stroked-button [matMenuTriggerFor]="questionMenu"><mat-icon>add</mat-icon><span i18n>Add a question</span></button>
+  <mat-menu #questionMenu="matMenu" class="survey-answer-menu">
+    @for (question of questionsToAdd; track question.index) {
+      <button mat-menu-item (click)="addedQuestion = question.index">{{ question.title }}</button>
+    }
+  </mat-menu>
+}
