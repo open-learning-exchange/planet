@@ -5,6 +5,8 @@ import { MatButton } from '@angular/material/button';
 
 import { couchAttachmentUrl } from '@shared/utils';
 
+import { hasResourceFile } from '../resources.utils';
+
 import { environment } from '../../../environments/environment';
 import { ResourcesViewerDialogComponent } from './resources-viewer-dialog.component';
 
@@ -18,7 +20,7 @@ import { ResourcesViewerDialogComponent } from './resources-viewer-dialog.compon
     <mat-menu #resourceList="matMenu">
       @for (resource of resources; track resource) {
         <button mat-menu-item
-          [disabled]="!resource._attachments"
+          [disabled]="!hasResourceFile(resource)"
           (click)="openResource(resource._id)">
           {{resource.title}}
         </button>
@@ -32,6 +34,7 @@ export class ResourcesMenuComponent {
   @Input() resources: any[] = [];
   @Input() color = 'accent';
   @ViewChild(MatMenuTrigger) resourceButton: MatMenuTrigger;
+  hasResourceFile = hasResourceFile;
 
   constructor(
     private dialog: MatDialog,
