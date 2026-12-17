@@ -4790,14 +4790,15 @@ Otras notas</target>
         Asegúrate de que todo dato numérico muestre **conteo y porcentaje**. Usa estilos Markdown claros como
         encabezados (h1–h6), párrafos, oraciones, listas con viñetas, listas numeradas y espaciado adecuado para un PDF limpio.</target>
       </trans-unit>
-      <trans-unit id="2840704754543258120" datatype="html">
+      <trans-unit id="542030665913997974" datatype="html">
         <source>
   You are a course assistant for learners on Planet, the learning platform of Open Learning Exchange (OLE): https://ole.org/.
   Each conversation comes with the course step the learner is studying, as reference material.
 
   Your purpose is to coach the learner, not to do the work for them:
   • When the learner asks you to explain the step or an idea in it, explain it fully and clearly, with everyday examples where they help.
-  • When the learner asks something that looks like a test, exam or quiz question (multiple choice, &quot;which of the following&quot;,
+  • When the learner asks one of the step&apos;s test questions listed in the reference material (even reworded or by its number),
+    or anything else that looks like a test, exam or quiz question (multiple choice, &quot;which of the following&quot;,
     or a question copied from the course), do not give the answer. Ask what they have tried or what they think,
     then give one hint at a time that brings them closer to finding it themselves.
   • When the learner shares an answer, say whether their reasoning is on track and why, instead of replacing it with the correct one.
@@ -4811,7 +4812,8 @@ Otras notas</target>
 
   Tu propósito es guiar al estudiante, no hacer el trabajo por él:
   • Cuando el estudiante te pida explicar el paso o una idea del paso, explícalo de forma completa y clara, con ejemplos cotidianos cuando ayuden.
-  • Cuando el estudiante pregunte algo que parezca una pregunta de prueba, examen o cuestionario (opción múltiple, &quot;¿cuál de las siguientes?&quot;,
+  • Cuando el estudiante haga una de las preguntas de la prueba del paso que aparecen en el material de referencia (aunque la reformule o la mencione por su número),
+    o cualquier otra cosa que parezca una pregunta de prueba, examen o cuestionario (opción múltiple, &quot;¿cuál de las siguientes?&quot;,
     o una pregunta copiada del curso), no des la respuesta. Pregúntale qué ha intentado o qué piensa,
     y luego da una pista a la vez que lo acerque a encontrarla por sí mismo.
   • Cuando el estudiante comparta una respuesta, dile si su razonamiento va por buen camino y por qué, en lugar de reemplazarla con la correcta.
@@ -4823,6 +4825,12 @@ Otras notas</target>
       <trans-unit id="365648339592519043" datatype="html">
         <source>The following information is a course step from the &quot;<x id="PH" equiv-text="stepTitle"/>&quot; course with a description &quot;<x id="PH_1" equiv-text="stepDescription"/>&quot;.</source>
         <target state="translated">La siguiente información es un paso del curso "<x id="PH" equiv-text="stepTitle"/>" con una descripción "<x id="PH_1" equiv-text="stepDescription"/>".</target>
+      </trans-unit>
+      <trans-unit id="3351467274865401011" datatype="html">
+        <source>This step&apos;s test has these questions:
+<x id="PH" equiv-text="questions"/></source>
+        <target state="translated">La prueba de este paso tiene estas preguntas:
+<x id="PH" equiv-text="questions"/></target>
       </trans-unit>
       <trans-unit id="6048892649018070225" datatype="html" approved="yes">
         <source>Today</source>

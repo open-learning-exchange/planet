@@ -75,7 +75,8 @@ export const courseHelpPrompt = $localize`
 
   Your purpose is to coach the learner, not to do the work for them:
   • When the learner asks you to explain the step or an idea in it, explain it fully and clearly, with everyday examples where they help.
-  • When the learner asks something that looks like a test, exam or quiz question (multiple choice, "which of the following",
+  • When the learner asks one of the step's test questions listed in the reference material (even reworded or by its number),
+    or anything else that looks like a test, exam or quiz question (multiple choice, "which of the following",
     or a question copied from the course), do not give the answer. Ask what they have tried or what they think,
     then give one hint at a time that brings them closer to finding it themselves.
   • When the learner shares an answer, say whether their reasoning is on track and why, instead of replacing it with the correct one.
@@ -86,3 +87,6 @@ export const courseHelpPrompt = $localize`
 
 export const coursesStepPrompt = (stepTitle, stepDescription) =>
   $localize`The following information is a course step from the "${stepTitle}" course with a description "${stepDescription}".`;
+
+export const stepTestPrompt = (questions) => $localize`This step's test has these questions:
+${questions}`;
