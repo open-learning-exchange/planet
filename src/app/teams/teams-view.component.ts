@@ -48,6 +48,7 @@ import { TeamsViewFinancesComponent } from './teams-view-finances.component';
 import { TeamsReportsComponent } from './teams-reports/teams-reports.component';
 import { SurveysComponent } from '../surveys/surveys.component';
 import { ResourcesIconComponent } from '../resources/resources-icon.component';
+import { hasResourceFile } from '../resources/resources.utils';
 import { NewsLabelsDialogComponent } from '../news/news-labels-dialog.component';
 import { CustomVoiceLabel } from '../news/news.utils';
 import { assigneeMatches, isTaskAssignedTo } from '../tasks/tasks.utils';
@@ -107,6 +108,7 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
   userStatus = 'unrelated';
   isUserLeader = false;
   onDestroy$ = new Subject<void>();
+  hasResourceFile = hasResourceFile;
   currentUserId = this.userService.get()._id;
   dialogRef: MatDialogRef<TablesAddDialogComponent>;
   user = this.userService.get();
