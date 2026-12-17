@@ -250,9 +250,6 @@ export class MeetupsAddComponent implements OnInit, CanComponentDeactivate {
     this.endDateFollowsStart();
   }
 
-  // An end the member hasn't changed moves with the start if it opened on the start's day, and otherwise is the later of its
-  // opening value and the start. It depends only on the current start because Material emits a value per keystroke, so an edit
-  // can pass through dates later than the one the member settles on.
   private endDateFollowsStart() {
     const { startDate, endDate } = this.meetupForm.controls;
     startDate.valueChanges.subscribe(start => {
@@ -264,7 +261,6 @@ export class MeetupsAddComponent implements OnInit, CanComponentDeactivate {
   }
 
   onSubmit() {
-    // Leaving waits for a session check, so the form stays clickable after a create lands
     if (this.meetupForm.invalid || this.saved) {
       return;
     }
@@ -298,7 +294,6 @@ export class MeetupsAddComponent implements OnInit, CanComponentDeactivate {
       this.showEditDenied();
       return;
     }
-    // Ownership and placement stay with the stored meetup; form defaults and route inputs would otherwise rewrite them
     const { createdBy, sourcePlanet, link, sync } = this.meetupBeingEdited;
     this.dialogsLoadingService.start();
     this.couchService.updateDocument(this.dbName, {
