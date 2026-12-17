@@ -82,7 +82,9 @@ export async function chat(data: any, session: SessionInfo, stream?: boolean, ca
   const context = data.context ?? stored?.context;
   const messages: ChatMessage[] = [ ...historyMessages(stored?.conversations || []), { 'role': 'user', content } ];
 
-  const completionText = await aiChat(messages, provider, promptProfiles.general_chat, context, stream ? callback : undefined);
+  const instructions = (context && promptProfiles.course_help) || promptProfiles.general_chat;
+
+  const completionText = await aiChat(messages, provider, instructions, context, stream ? callback : undefined);
 
   const turn: ChatItem = { 'id': Date.now().toString(), 'query': content, 'response': completionText };
   const change = { 'aiProvider': provider.name, 'context': data.context };

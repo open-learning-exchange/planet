@@ -4,7 +4,8 @@ const mocks = vi.hoisted(() => ({
   'get': vi.fn(),
   'insert': vi.fn(),
   'aiChat': vi.fn(),
-  'providerClient': vi.fn()
+  'providerClient': vi.fn(),
+  'promptProfiles': { 'general_chat': '', 'course_help': '' }
 }));
 
 vi.mock('../../../config/couch.config', () => ({
@@ -16,7 +17,7 @@ vi.mock('../utils/chat-helpers.utils', async (importOriginal) => ({
   ...await importOriginal<typeof import('../utils/chat-helpers.utils')>(), 'aiChat': mocks.aiChat
 }));
 vi.mock('../../../services/config.service', () => ({
-  'getConfiguration': async () => ({ 'promptProfiles': { 'general_chat': '' } })
+  'getConfiguration': async () => ({ 'promptProfiles': mocks.promptProfiles })
 }));
 vi.mock('../providers/clients', () => ({ 'providerClient': mocks.providerClient }));
 
@@ -193,5 +194,42 @@ describe('chat saving', () => {
     await chat({ 'content': `${'a'.repeat(58)}😀 and what comes after` }, amara, false);
 
     expect(mocks.insert.mock.lastCall?.[0].title).toEqual(`${'a'.repeat(58)}😀…`);
+  });
+});
+
+describe('chat prompts', () => {
+  const instructions = () => mocks.aiChat.mock.lastCall?.[2];
+  const step = { 'type': 'coursestep', 'data': 'Fractions: halves and thirds' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.promptProfiles = { 'general_chat': 'GENERAL PROMPT', 'course_help': 'COURSE PROMPT' };
+    mocks.insert.mockResolvedValue({ 'id': 'chat-1', 'rev': '1-a' });
+    mocks.aiChat.mockResolvedValue('What have you tried so far?');
+    mocks.providerClient.mockResolvedValue({ 'name': 'openai', 'client': {}, 'model': 'model-test' });
+  });
+
+  it('coaches a course step chat and answers a general one', async () => {
+    await chat({ 'content': 'Which of these is a third?', 'context': step }, amara, false);
+    expect(instructions()).toEqual('COURSE PROMPT');
+
+    await chat({ 'content': 'Hello', 'context': '' }, amara, false);
+    expect(instructions()).toEqual('GENERAL PROMPT');
+  });
+
+  it('keeps coaching when the step chat continues without resending its context', async () => {
+    mocks.get.mockResolvedValue({ ...brianConversation, 'user': 'amara', 'context': step });
+
+    await chat({ 'content': 'Is it the second one?', '_id': 'chat-1' }, amara, false);
+
+    expect(instructions()).toEqual('COURSE PROMPT');
+  });
+
+  it('gives a step chat the general prompt until a manager saves a course prompt', async () => {
+    mocks.promptProfiles = { 'general_chat': 'GENERAL PROMPT', 'course_help': '' };
+
+    await chat({ 'content': 'Which of these is a third?', 'context': step }, amara, false);
+
+    expect(instructions()).toEqual('GENERAL PROMPT');
   });
 });

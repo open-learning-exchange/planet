@@ -6,7 +6,7 @@ describe('ReportsDetailActivitiesComponent', () => {
     const component = new ReportsDetailActivitiesComponent();
     component.activityType = 'chat';
     component.activitiesByDoc = [
-      { _id: 'chat-1', user: 'ada', createdDate: 1, aiProvider: 'openai', assistant: false, shared: true, turns: 3, hasAttachments: true }
+      { _id: 'chat-1', user: 'ada', createdDate: 1, aiProvider: 'openai', shared: true, turns: 3, hasAttachments: true }
     ];
 
     component.ngOnChanges();
