@@ -148,15 +148,17 @@ export class TeamsComponent implements OnInit, AfterViewInit {
         this.couchService.findAll(this.dbName, { selector: { status: 'active' } }),
         this.getMembershipStatus(),
         this.couchService.findAll('team_activities', { selector: { type: 'teamVisit', time: { $gte: thirtyDaysAgo(time) } } }),
-        this.couchService.findAll('communityregistrationrequests')
+        this.couchService.findAll('communityregistrationrequests'),
+        this.teamsService.teamIdsWithMembers()
       ])
-    )).subscribe(([ teams, requests, activities, planets ]: any[]) => {
+    )).subscribe(([ teams, requests, activities, planets, teamIdsWithMembers ]: any[]) => {
       this.childPlanets = attachNamesToPlanets(planets);
       this.teamActivities = activities;
       this.teams.filter = this.myTeamsFilter ? ' ' : '';
       this.teams.data = this.teamList(teams.filter(team => {
         const teamMode = this.myTeamsFilter === 'on' ? (team.type === 'team' || team.type === 'enterprise') : team.type === this.mode;
-        return (teamMode || (team.type === undefined && this.mode === 'team')) && this.excludeIds.indexOf(team._id) === -1;
+        return (teamMode || (team.type === undefined && this.mode === 'team')) && this.excludeIds.indexOf(team._id) === -1 &&
+          teamIdsWithMembers.has(team._id);
       }));
       if (this.teams.data.some(
         ({ doc, userStatus }) => doc.teamType === 'sync' && (userStatus === 'member' || userStatus === 'requesting')
