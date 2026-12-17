@@ -14,7 +14,7 @@ export async function anthropicChat(client: Anthropic, request: ProviderChatRequ
     'messages': request.messages,
     'thinking': request.onThinking && THINKS_BY_DEFAULT.test(request.model) ? { 'type': 'adaptive', 'display': 'summarized' } : undefined,
     // Automatic caching: each turn reads the prefix the last turn cached
-    'cache_control': { 'type': 'ephemeral' }
+    'cache_control': request.oneShot ? undefined : { 'type': 'ephemeral' }
   }, { 'signal': request.signal });
   stream.on('text', (delta) => request.onDelta?.(delta));
   stream.on('thinking', (delta) => request.onThinking?.(delta));

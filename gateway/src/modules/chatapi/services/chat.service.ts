@@ -105,5 +105,5 @@ export async function chatNoSave(
   messages.push({ 'role': 'user', content });
 
   // One-off prompts such as survey analysis carry their own instructions, so they skip the Planet prompt
-  return await aiChat(messages, provider, '', context, sendFrame);
+  return await aiChat(messages, provider, '', context, sendFrame, true);
 }
