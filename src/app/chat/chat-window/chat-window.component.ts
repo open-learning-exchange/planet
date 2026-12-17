@@ -21,7 +21,7 @@ import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.compon
 import { SubmitDirective } from '@shared/dialogs/submit.directive';
 
 import { CustomValidators } from '../../validators/custom-validators';
-import { ConversationForm, AIProvider } from '../chat.model';
+import { ConversationForm, AIProvider, Message } from '../chat.model';
 
 type PromptFormGroup = FormGroup<{ prompt: FormControl<string> }>;
 
@@ -236,8 +236,8 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
     this.isSubmitting = false;
   }
 
-  streamTurn(turn: {
-    response: string; error: boolean; thinking?: string; thinkingStep?: string; thinkingTime?: string; thinkingLive?: boolean;
+  streamTurn(turn: Message & {
+    error: boolean; thinking?: string; thinkingStep?: string; thinkingTime?: string; thinkingLive?: boolean;
   }) {
     const sentAt = Date.now();
     let reasoning = '';
@@ -246,6 +246,7 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
     ).subscribe({
       next: (message) => {
         if (message.type === 'final') {
+          turn.citations = message.citations;
           this.selectedConversationId = message.couchDBResponse.id;
           this.postSubmit();
         } else if (message.type === 'thinking') {
@@ -304,7 +305,7 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
     this.jumpToLatest = true;
     const content = this.promptForm.controls.prompt.value;
     this.data = { ...this.data, content, aiProvider: this.selectProvider() };
-    const turn = { id: Date.now().toString(), query: content, response: '', error: false };
+    const turn: Message & { error: boolean } = { id: Date.now().toString(), query: content, response: '', error: false };
     this.conversations.push(turn);
     this.promptFormDirective.resetForm();
 
@@ -321,6 +322,7 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
       this.chatService.getPrompt(this.data, true).subscribe(
         (completion: any) => {
           turn.response = completion?.chat;
+          turn.citations = completion?.citations;
           this.selectedConversationId = completion.couchDBResponse.id;
           this.postSubmit();
         },

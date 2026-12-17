@@ -59,8 +59,9 @@ describe('chat socket', () => {
     expect(ws.ping).toHaveBeenCalledTimes(2);
   });
 
-  it('saves a turn sent without the flag, as before', async () => {
-    mocks.chat.mockResolvedValue({ 'completionText': 'Hello', 'couchSaveResponse': { 'id': 'chat-1', 'rev': '1-a' } });
+  it('saves a turn sent without the flag, as before, and sends its citations with the final frame', async () => {
+    const citations = [ { 'title': 'guide.pdf', 'startPage': 2, 'endPage': 2, 'quote': 'Hello' } ];
+    mocks.chat.mockResolvedValue({ 'completionText': 'Hello', citations, 'couchSaveResponse': { 'id': 'chat-1', 'rev': '1-a' } });
     const ws = openSocket();
 
     ws.emit('message', Buffer.from(JSON.stringify({ 'content': 'Hi' })));
@@ -68,6 +69,8 @@ describe('chat socket', () => {
 
     expect(mocks.chatNoSave).not.toHaveBeenCalled();
     expect(mocks.chat).toHaveBeenCalledWith({ 'content': 'Hi' }, amara, true, expect.any(Function));
-    expect(sent(ws)).toEqual([ { 'type': 'final', 'completionText': 'Hello', 'couchDBResponse': { 'id': 'chat-1', 'rev': '1-a' } } ]);
+    expect(sent(ws)).toEqual([
+      { 'type': 'final', 'completionText': 'Hello', citations, 'couchDBResponse': { 'id': 'chat-1', 'rev': '1-a' } }
+    ]);
   });
 });

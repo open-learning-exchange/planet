@@ -40,7 +40,7 @@ describe('chat ownership', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.insert.mockResolvedValue({ 'id': 'chat-1', 'rev': '2-b' });
-    mocks.aiChat.mockResolvedValue('An answer');
+    mocks.aiChat.mockResolvedValue({ 'text': 'An answer', 'citations': [] });
     mocks.providerClient.mockResolvedValue({ 'name': 'openai', 'client': {}, 'model': 'model-test' });
   });
 
@@ -130,7 +130,7 @@ describe('chat saving', () => {
     vi.clearAllMocks();
     mocks.get.mockResolvedValue(amaraConversation);
     mocks.insert.mockResolvedValue({ 'id': 'chat-1', 'rev': '2-b' });
-    mocks.aiChat.mockResolvedValue('One of three equal parts.');
+    mocks.aiChat.mockResolvedValue({ 'text': 'One of three equal parts.', 'citations': [] });
     mocks.providerClient.mockResolvedValue({ 'name': 'openai', 'client': {}, 'model': 'model-test' });
   });
 
@@ -182,6 +182,19 @@ describe('chat saving', () => {
     expect(mocks.insert).not.toHaveBeenCalled();
   });
 
+  it('keeps a reply\'s citations on its turn and returns them, and adds no field to a turn without any', async () => {
+    const citations = [ { 'title': 'fractions.pdf', 'startPage': 4, 'endPage': 4, 'quote': 'A third is one of three equal parts.' } ];
+    mocks.aiChat.mockResolvedValueOnce({ 'text': 'One of three equal parts.', citations });
+
+    const reply = await chat({ 'content': 'And a third?', '_id': 'chat-1' }, amara, false);
+    await chat({ 'content': 'And a quarter?', '_id': 'chat-1' }, amara, false);
+
+    const [ cited, uncited ] = mocks.insert.mock.calls.map(([ doc ]) => doc.conversations.at(-1));
+    expect(reply.citations).toEqual(citations);
+    expect(cited.citations).toEqual(citations);
+    expect(uncited).not.toHaveProperty('citations');
+  });
+
   it('records the provider that answered', async () => {
     mocks.providerClient.mockResolvedValue({ 'name': 'deepseek', 'client': {}, 'model': 'model-test' });
 
@@ -205,7 +218,7 @@ describe('chat prompts', () => {
     vi.clearAllMocks();
     mocks.promptProfiles = { 'general_chat': 'GENERAL PROMPT', 'course_help': 'COURSE PROMPT' };
     mocks.insert.mockResolvedValue({ 'id': 'chat-1', 'rev': '1-a' });
-    mocks.aiChat.mockResolvedValue('What have you tried so far?');
+    mocks.aiChat.mockResolvedValue({ 'text': 'What have you tried so far?', 'citations': [] });
     mocks.providerClient.mockResolvedValue({ 'name': 'openai', 'client': {}, 'model': 'model-test' });
   });
 

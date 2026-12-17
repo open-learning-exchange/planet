@@ -31,6 +31,7 @@ import { PlanetCalendarComponent } from '@shared/calendar/planet-calendar.compon
 import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.component';
 import { TruncateTextPipe } from '@shared/text/truncate-text.pipe';
 import { planetAndParentId } from '@shared/utils';
+import { UploadService } from '@shared/uploads/upload.service';
 
 import { TeamsService } from './teams.service';
 import { NewsService } from '../news/news.service';
@@ -161,7 +162,8 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
     private reportsService: ReportsService,
     private stateService: StateService,
     private tasksService: TasksService,
-    private deviceInfoService: DeviceInfoService
+    private deviceInfoService: DeviceInfoService,
+    private uploadService: UploadService
   ) {}
 
   ngOnInit() {
@@ -178,6 +180,7 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
       this.setTasks(tasks);
     });
     this.route.paramMap.pipe(takeUntil(this.onDestroy$), skip(1)).subscribe(params => this.selectLinkedTab(params));
+    this.uploadService.saved$.pipe(takeUntil(this.onDestroy$)).subscribe(() => this.getMembers().subscribe());
   }
 
   ngAfterViewChecked() {
@@ -753,7 +756,17 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
       maxHeight: '90vh',
       data: {
         okClick: (resources: any[]) => {
-          this.teamsService.linkResourcesToTeam(resources, this.team).subscribe(() => {
+          const team = this.team;
+          if (resources.some(({ doc }) => this.uploadService.isPending(doc._id))) {
+            dialogRef.close();
+            this.dialogsLoadingService.stop();
+            forkJoin(resources.map(({ doc }) => this.uploadService.whenSaved(doc._id))).pipe(
+              switchMap(() => this.teamsService.linkResourcesToTeam(resources, team)),
+              switchMap(() => this.getMembers())
+            ).subscribe({ error: () => this.planetMessageService.showAlert($localize`There was a problem saving your changes.`) });
+            return;
+          }
+          this.teamsService.linkResourcesToTeam(resources, team).subscribe(() => {
             dialogRef.close();
             // The overlay holds until the refresh, so a reopened picker excludes the new links
             this.getMembers().pipe(finalize(() => this.dialogsLoadingService.stop())).subscribe();

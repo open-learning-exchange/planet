@@ -249,17 +249,46 @@ describe('TeamsViewComponent task projections', () => {
     component.dialog = { open: vi.fn((_, cfg) => (dialogCfg = cfg, dialogRef)) };
     component.dialogsLoadingService = dialogsLoadingService;
     component.teamsService = { linkResourcesToTeam: () => of([]) };
+    component.uploadService = { isPending: () => false };
     component.resources = [];
     component.getMembers = () => refresh;
 
     component.openResourcesDialog();
-    dialogCfg.data.okClick([ { _id: 'r1' } ]);
+    dialogCfg.data.okClick([ { doc: { _id: 'r1' } } ]);
 
     expect(dialogRef.close).toHaveBeenCalled();
     expect(dialogsLoadingService.stop).not.toHaveBeenCalled();
     refresh.next([]);
     refresh.complete();
     expect(dialogsLoadingService.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes the picker at once for a resource still uploading and links it once saved', () => {
+    const component: any = Object.create(TeamsViewComponent.prototype);
+    const dialogRef = { close: vi.fn() };
+    const saved = new Subject<string>();
+    const linkResourcesToTeam = vi.fn(() => of([]));
+    const team = { _id: 't1' };
+    let dialogCfg: any;
+    component.dialog = { open: vi.fn((_, cfg) => (dialogCfg = cfg, dialogRef)) };
+    component.dialogsLoadingService = { stop: vi.fn() };
+    component.teamsService = { linkResourcesToTeam };
+    component.uploadService = { isPending: () => true, whenSaved: () => saved };
+    component.resources = [];
+    component.team = team;
+    component.getMembers = () => of([]);
+
+    component.openResourcesDialog();
+    const picked = [ { doc: { _id: 'r1' } } ];
+    dialogCfg.data.okClick(picked);
+
+    expect(dialogRef.close).toHaveBeenCalled();
+    expect(component.dialogsLoadingService.stop).toHaveBeenCalledTimes(1);
+    expect(linkResourcesToTeam).not.toHaveBeenCalled();
+    component.team = { _id: 't2' };
+    saved.next('r1');
+    saved.complete();
+    expect(linkResourcesToTeam).toHaveBeenCalledWith(picked, team);
   });
 
   it('shows duplicate join requests as one card but deletes every copy when adding the member', () => {
