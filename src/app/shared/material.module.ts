@@ -37,11 +37,19 @@ import { MatPaginatorIntl } from '@angular/material/paginator';
 
 import { CustomMatPaginatorIntl } from '@shared/tables/custom-mat-paginator-intl.service';
 
-/** Adapts the native JS Date for use with cdk-based components that work with dates. */
+const firstDays: Record<string, number> = { fr: 1, ar: 6, so: 6 };
+
+export const firstDayOfWeek = (locale: string): number => firstDays[locale.split('-')[0]] ?? 0;
+
 @Injectable()
 export class CustomDateAdapter extends NativeDateAdapter {
   getFirstDayOfWeek(): number {
-    return 6;
+    return firstDayOfWeek(this.locale);
+  }
+
+  parse(value: any, parseFormat?: any): Date | null {
+    const yearFirst = typeof value === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    return yearFirst ? new Date(+yearFirst[1], +yearFirst[2] - 1, +yearFirst[3]) : super.parse(value, parseFormat);
   }
 }
 
@@ -81,7 +89,6 @@ export class CustomDateAdapter extends NativeDateAdapter {
     MatTooltipModule,
   ],
   providers: [
-    // MatChipsModule and MatStepperModule provide the default matcher, which would shadow one provided at the root.
     { provide: ErrorStateMatcher, useClass: ShowOnDirtyErrorStateMatcher },
     { provide: DateAdapter, useClass: CustomDateAdapter },
     { provide: MatPaginatorIntl, useClass: CustomMatPaginatorIntl },
