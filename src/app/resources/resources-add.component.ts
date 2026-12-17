@@ -112,7 +112,7 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
   attachedZipFiles: string[] = [];
   filteredZipFiles: Observable<string[]>;
   resourceForm!: FormGroup<ResourceFormModel>;
-  readonly dbName = 'resources'; // make database name a constant
+  readonly dbName = 'resources';
   currentUsername = '';
   pageType: string | null = null;
   showDownloadCheckbox = false;
@@ -171,7 +171,6 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
     private stateService: StateService,
     private resourcesService: ResourcesService,
   ) {
-    // Adds the dropdown lists to this component
     Object.assign(this, constants);
   }
 
@@ -250,7 +249,6 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
   setFormValues(resource: any) {
     this.privateFor = resource.doc.privateFor;
     const fileNames = resourceFileNames(resource.doc);
-    // If the resource does not have a file, disable file downloadable toggle
     this.showDownloadCheckbox = fileNames.length > 0;
     this.disableDelete = fileNames.length === 0;
     this.resourceFilename = fileNames.join(', ');
