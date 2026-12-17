@@ -242,6 +242,29 @@ describe('CoursesService', () => {
     ]);
   });
 
+  it('saves a progress update that arrives while another is running once that one finishes', () => {
+    const couchService = { bulkDocs: vi.fn().mockReturnValue(of({})), datePlaceholder: 'now' };
+    const service = new CoursesService(
+      couchService as any, {} as any, { ratingsUpdated$: of(undefined) } as any, {} as any,
+      { couchStateListener: vi.fn().mockReturnValue(of(undefined)), configuration: { code: 'ole', parentCode: 'earth' } } as any,
+      {} as any, {} as any, {} as any
+    );
+    const failed = [ { _id: 'progress-1', stepNum: 2, passed: false } ];
+    const firstLookup = new Subject<any[]>();
+    service.findOneCourseProgress = vi.fn().mockReturnValueOnce(firstLookup).mockReturnValueOnce(of(failed));
+    service.requestCourse = vi.fn();
+
+    service.updateProgress({ courseId: 'course-1', stepNum: 2, passed: false }, 'learner');
+    service.updateProgress({ courseId: 'course-1', stepNum: 2, passed: true }, 'learner');
+    firstLookup.next(failed);
+    firstLookup.complete();
+
+    expect(couchService.bulkDocs).toHaveBeenCalledTimes(1);
+    expect(couchService.bulkDocs).toHaveBeenCalledWith(
+      'courses_progress', [ expect.objectContaining({ _id: 'progress-1', passed: true }) ]
+    );
+  });
+
   describe('storeMarkdownImages', () => {
     it('aggregates step exam and survey images into course images', () => {
       const markdownImagesService = new MarkdownImagesService();

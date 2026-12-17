@@ -1,7 +1,7 @@
 import { HttpError } from '../../../middleware/errors';
 import { ChatMessage, ProviderChatRequest, StreamFrame } from '../models/chat.model';
 import { runProviderChat } from '../providers';
-import { ProviderClient } from '../providers/clients';
+import { isModelGone, ProviderClient } from '../providers/clients';
 import { PROVIDER_REGISTRY } from '../providers/registry';
 import { fetchResourceAttachments, isPlainDocId, streamResourceAttachment } from './db.utils';
 import { extractPdfText } from './text-extraction.utils';
@@ -16,6 +16,12 @@ const PROVIDER_DEADLINE_MS = 120000;
 const LONGEST_TURN_MS = 10 * 60 * 1000;
 
 const extractedTexts = new Map<string, Promise<string>>();
+
+// By code point: CouchDB refuses a string ending in half an emoji
+export const truncateText = (text: string, maxLength: number): string => {
+  const characters = Array.from(text);
+  return characters.length > maxLength ? `${characters.slice(0, maxLength - 1).join('')}…` : text;
+};
 
 function attachmentText(resourceId: string, attachmentName: string, digest: string): Promise<string> {
   const key = JSON.stringify([ resourceId, attachmentName, digest ]);
@@ -106,6 +112,21 @@ async function withReference(messages: ChatMessage[], context: any): Promise<Cha
 const isTooLong = (error: any): boolean =>
   [ 400, 413 ].includes(error?.status) && /context|too long|input token/i.test(String(error?.message));
 
+const mayBeModelGone = (error: any): boolean =>
+  error?.status === 404 || (error?.status === 400 && /model/i.test(String(error?.message)));
+
+async function providerFailure(provider: ProviderClient, error: any): Promise<HttpError> {
+  if (isTooLong(error)) {
+    return new HttpError(502, 'The request is too long for this AI model');
+  }
+  if (mayBeModelGone(error) && await isModelGone(provider).catch(() => false)) {
+    console.error(`AI provider ${provider.name} no longer offers model ${provider.model}`); // eslint-disable-line no-console
+    const label = PROVIDER_REGISTRY[provider.name].label;
+    return new HttpError(503, `${label}'s saved model is no longer available; a manager needs to choose another`);
+  }
+  return new HttpError(502, 'The AI provider could not answer');
+}
+
 // Races the call, because the SDK sleeps through a Retry-After without watching the signal, and ends a stream quietly when it aborts
 async function withDeadline(
   provider: ProviderClient,
@@ -141,7 +162,7 @@ async function withDeadline(
   } catch (error) {
     if (!deadline.signal.aborted) {
       console.error(`AI provider ${provider.name} failed: ${error}`); // eslint-disable-line no-console
-      throw new HttpError(502, isTooLong(error) ? 'The request is too long for this AI model' : 'The AI provider could not answer');
+      throw await providerFailure(provider, error);
     }
     console.error(`AI provider ${provider.name} ${deadline.signal.reason}`); // eslint-disable-line no-console
     throw new HttpError(504, 'The AI provider took too long to answer');

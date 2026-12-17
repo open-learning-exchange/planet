@@ -7,6 +7,7 @@ import { ProviderName } from '../providers/registry';
 const mocks = vi.hoisted(() => ({
   'responsesCreate': vi.fn(),
   'completionsCreate': vi.fn(),
+  'modelsRetrieve': vi.fn(),
   'fetchAttachments': vi.fn(),
   'streamAttachment': vi.fn(),
   'extractText': vi.fn()
@@ -19,11 +20,15 @@ vi.mock('./db.utils', async (importOriginal) => ({
 }));
 vi.mock('./text-extraction.utils', () => ({ 'extractPdfText': mocks.extractText }));
 
-const provider = (name: ProviderName) => ({
-  name,
-  'client': { 'responses': { 'create': mocks.responsesCreate }, 'chat': { 'completions': { 'create': mocks.completionsCreate } } },
-  'model': 'model-test'
-}) as unknown as ProviderClient;
+const provider = (name: ProviderName, model = 'model-test') => {
+  const client = {
+    'responses': { 'create': mocks.responsesCreate },
+    'chat': { 'completions': { 'create': mocks.completionsCreate } },
+    'models': { 'retrieve': mocks.modelsRetrieve },
+    'withOptions': () => client
+  };
+  return { name, client, model } as unknown as ProviderClient;
+};
 
 let aiChat: typeof import('./chat-helpers.utils').aiChat;
 
@@ -60,6 +65,7 @@ function storedAttachments(digest = 'md5-a') {
 beforeEach(async () => {
   vi.clearAllMocks();
   vi.resetModules();
+  mocks.modelsRetrieve.mockReset();
   ({ aiChat } = await import('./chat-helpers.utils.js'));
   mocks.responsesCreate.mockResolvedValue({ 'status': 'completed', 'output_text': 'answer' });
   mocks.completionsCreate.mockResolvedValue({ 'choices': [ { 'message': { 'content': 'answer' } } ] });
@@ -360,6 +366,66 @@ describe('provider deadline and failures', () => {
 
     await expect(aiChat(history, provider('openai'), '')).rejects.toMatchObject(tooLong);
     await expect(aiChat(history, provider('deepseek'), '', '', () => undefined)).rejects.toMatchObject(tooLong);
+    expect(mocks.modelsRetrieve).not.toHaveBeenCalled();
+  });
+
+  describe('a saved model the provider no longer offers', () => {
+    const statusError = (status: number) => Object.assign(new Error(`${status} model not found`), { status });
+    const gone = { 'statusCode': 503, 'message': 'Gemini\'s saved model is no longer available; a manager needs to choose another' };
+    const generic = { 'statusCode': 502, 'message': 'The AI provider could not answer' };
+
+    it('says so, streamed or not, and asks the provider once', async () => {
+      mocks.completionsCreate.mockRejectedValue(statusError(404));
+      mocks.modelsRetrieve.mockRejectedValue(statusError(404));
+
+      await expect(aiChat(history, provider('gemini'), '')).rejects.toMatchObject(gone);
+      await expect(aiChat(history, provider('gemini'), '', '', () => undefined)).rejects.toMatchObject(gone);
+      expect(mocks.modelsRetrieve).toHaveBeenCalledOnce();
+      expect(mocks.modelsRetrieve).toHaveBeenCalledWith('model-test');
+    });
+
+    it('asks nothing after a turn that answers', async () => {
+      await aiChat(history, provider('gemini'), '');
+
+      expect(mocks.modelsRetrieve).not.toHaveBeenCalled();
+    });
+
+    it('keeps the generic answer when the provider still offers the model, or the check fails', async () => {
+      mocks.completionsCreate.mockRejectedValue(statusError(400));
+      mocks.modelsRetrieve.mockResolvedValueOnce({ 'id': 'model-test' }).mockRejectedValueOnce(statusError(401));
+
+      await expect(aiChat(history, provider('gemini'), '')).rejects.toMatchObject(generic);
+      await expect(aiChat(history, provider('gemini', 'model-other'), '')).rejects.toMatchObject(generic);
+      expect(mocks.modelsRetrieve).toHaveBeenCalledTimes(2);
+    });
+
+    it('says so after a 400 that names the model', async () => {
+      mocks.completionsCreate.mockRejectedValue(Object.assign(
+        new Error('400 The supported API model names are deepseek-flash, deepseek-v4-pro, but you passed model-test.'),
+        { 'status': 400 }
+      ));
+      mocks.modelsRetrieve.mockRejectedValue(statusError(404));
+
+      await expect(aiChat(history, provider('deepseek'), '')).rejects.toMatchObject({
+        'statusCode': 503,
+        'message': 'DeepSeek\'s saved model is no longer available; a manager needs to choose another'
+      });
+    });
+
+    it('asks nothing after a 400 that doesn\'t name the model', async () => {
+      mocks.completionsCreate.mockRejectedValue(Object.assign(new Error('400 Content Exists Risk'), { 'status': 400 }));
+
+      await expect(aiChat(history, provider('deepseek'), '')).rejects.toMatchObject(generic);
+      expect(mocks.modelsRetrieve).not.toHaveBeenCalled();
+    });
+
+    it('checks a newly saved model afresh', async () => {
+      mocks.completionsCreate.mockRejectedValue(statusError(404));
+      mocks.modelsRetrieve.mockRejectedValueOnce(statusError(404)).mockResolvedValueOnce({ 'id': 'model-new' });
+
+      await expect(aiChat(history, provider('gemini'), '')).rejects.toMatchObject(gone);
+      await expect(aiChat(history, provider('gemini', 'model-new'), '')).rejects.toMatchObject(generic);
+    });
   });
 
   it('answers 502 without the provider\'s own message', async () => {

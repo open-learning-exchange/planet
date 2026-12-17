@@ -1,4 +1,4 @@
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { TablesAddDialogComponent } from '@shared/tables/tables-add-dialog.component';
@@ -19,6 +19,61 @@ describe('TeamsViewComponent services page', () => {
     expect(component.planetMessageService.showAlert).toHaveBeenCalled();
     expect(component.getMembers).not.toHaveBeenCalled();
     expect(component.userStatus).toBeUndefined();
+  });
+});
+
+describe('TeamsViewComponent posting a message', () => {
+  const setup = (notified$: any = throwError({ status: 500 })) => {
+    const component: any = Object.create(TeamsViewComponent.prototype);
+    const saved$ = new Subject<void>();
+    const dialogRef = { close: vi.fn() };
+    component.team = { _id: 't1', name: 'Team', teamType: 'local', teamPlanetCode: 'local' };
+    component.newsService = { postNews: vi.fn(() => saved$) };
+    component.sendNotifications = vi.fn(() => notified$);
+    component.dialogsLoadingService = { stop: vi.fn() };
+    component.planetMessageService = { showAlert: vi.fn() };
+    return { component, saved$, dialogRef };
+  };
+
+  it('closes the dialog once the message is saved, even when notifying members fails', () => {
+    const { component, saved$, dialogRef } = setup();
+
+    component.postMessage({ message: 'Hello' }, undefined, dialogRef);
+    expect(dialogRef.close).not.toHaveBeenCalled();
+
+    saved$.next();
+    saved$.complete();
+
+    expect(component.sendNotifications).toHaveBeenCalledWith('message');
+    expect(dialogRef.close).toHaveBeenCalledTimes(1);
+    expect(component.dialogsLoadingService.stop).toHaveBeenCalledTimes(1);
+    expect(component.newsService.postNews).toHaveBeenCalledTimes(1);
+    expect(component.planetMessageService.showAlert).not.toHaveBeenCalled();
+  });
+
+  it('frees the page while members are notified', () => {
+    const notified$ = new Subject<void>();
+    const { component, saved$, dialogRef } = setup(notified$);
+
+    component.postMessage({ message: 'Hello' }, undefined, dialogRef);
+    expect(component.dialogsLoadingService.stop).not.toHaveBeenCalled();
+    saved$.next();
+    saved$.complete();
+
+    expect(component.dialogsLoadingService.stop).toHaveBeenCalledTimes(1);
+    expect(notified$.observed).toBe(true);
+  });
+
+  it('keeps the dialog open and alerts when the message is not saved', () => {
+    const { component, saved$, dialogRef } = setup();
+
+    component.postMessage({ message: 'Hello' }, undefined, dialogRef);
+    saved$.error({ status: 500 });
+
+    expect(component.planetMessageService.showAlert).toHaveBeenCalledTimes(1);
+    expect(component.dialogsLoadingService.stop).toHaveBeenCalledTimes(1);
+    expect(dialogRef.close).not.toHaveBeenCalled();
+    expect(component.sendNotifications).not.toHaveBeenCalled();
   });
 });
 
@@ -81,6 +136,52 @@ describe('TeamsViewComponent task projections', () => {
     expect(dialogsLoadingService.start).toHaveBeenCalledTimes(1);
     expect(dialogsLoadingService.stop).toHaveBeenCalledTimes(1);
     expect(dialogRef.close).toHaveBeenCalled();
+  });
+
+  it('shows duplicate join requests as one card but deletes every copy when adding the member', () => {
+    const component: any = Object.create(TeamsViewComponent.prototype);
+    const request = { docType: 'request', userId: 'org.couchdb.user:alex', userPlanetCode: 'planet-a' };
+    const requestDocs = [ { ...request, _id: 'r2', createdDate: 2 }, { ...request, _id: 'r1', createdDate: 1 } ];
+    const addMembers = vi.fn(() => throwError(() => new Error('stop')));
+    component.team = { _id: 't1' };
+    component.teamsService = { getTeamMembers: () => of(requestDocs), getTeamResources: () => of([]), addMembers };
+    component.setStatus = vi.fn();
+    component.setTasks = vi.fn();
+    component.userService = { get: () => ({}) };
+    component.dialogsLoadingService = { start: vi.fn(), stop: vi.fn() };
+    component.dialogRef = { close: vi.fn() };
+    component.refreshMembersOnError = (error) => throwError(() => error);
+    component.planetMessageService = { showAlert: vi.fn() };
+
+    component.getMembers().subscribe();
+    expect(component.requests.map(doc => doc._id)).toEqual([ 'r1' ]);
+
+    component.addMembers([ { _id: 'org.couchdb.user:alex', planetCode: 'planet-a' } ]);
+    expect((addMembers.mock.calls[0] as any[])[2].map(doc => doc._id)).toEqual([ 'r1', 'r2' ]);
+  });
+
+  it('opens a linked tab once, even if already on it, so a later tab click stays put', () => {
+    vi.useFakeTimers();
+    const component: any = Object.create(TeamsViewComponent.prototype);
+    component.applicantTab = { position: 2 };
+    component.initTab = 'applicantTab';
+    component.tabSelectedIndex = 0;
+
+    component.ngAfterViewChecked();
+    vi.runAllTimers();
+    expect(component.tabSelectedIndex).toBe(2);
+
+    component.tabSelectedIndex = 0;
+    component.ngAfterViewChecked();
+    vi.runAllTimers();
+    expect(component.tabSelectedIndex).toBe(0);
+
+    component.applicantTab = { position: 0 };
+    component.initTab = 'applicantTab';
+    component.ngAfterViewChecked();
+    vi.runAllTimers();
+    expect(component.initTab).toBe('');
+    vi.useRealTimers();
   });
 
   it('notifies members only when a join request is written', () => {
