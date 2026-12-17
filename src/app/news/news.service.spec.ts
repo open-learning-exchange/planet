@@ -90,6 +90,41 @@ describe('NewsService avatar metadata', () => {
   });
 });
 
+describe('NewsService failed loads', () => {
+  const voice = { _id: 'voice-1', user: { _id: 'ann', planetCode: 'community-a', _attachments: { img: { digest: 'md5-snapshot' } } } };
+  const setup = () => {
+    const couchService = { findAll: vi.fn((): any => of([ voice ])), findAttachmentsByIds: vi.fn((): any => of([])) };
+    const messages = { showAlert: vi.fn() };
+    const service = new NewsService(couchService as any, {} as any, {} as any, messages as any, {} as any);
+    const newsUpdated = vi.fn();
+    service.newsUpdated$.subscribe(newsUpdated);
+    return { service, couchService, messages, newsUpdated };
+  };
+
+  it('alerts and emits null, then publishes the next load that works', () => {
+    const { service, couchService, messages, newsUpdated } = setup();
+    couchService.findAll.mockReturnValueOnce(throwError({ status: 500 }));
+
+    service.requestNews();
+    expect(newsUpdated.mock.calls).toEqual([ [ null ] ]);
+    expect(messages.showAlert).toHaveBeenCalledOnce();
+
+    service.requestNews();
+    expect(newsUpdated.mock.calls[1][0].map(item => item._id)).toEqual([ 'voice-1' ]);
+    expect(messages.showAlert).toHaveBeenCalledOnce();
+  });
+
+  it('shows voices with the avatar in the post when the avatar lookup fails', () => {
+    const { service, couchService, messages, newsUpdated } = setup();
+    couchService.findAttachmentsByIds.mockReturnValue(throwError({ status: 500 }));
+
+    service.requestNews();
+
+    expect(newsUpdated.mock.calls[0][0][0]).toMatchObject({ _id: 'voice-1', avatarAttachment: { digest: 'md5-snapshot' } });
+    expect(messages.showAlert).not.toHaveBeenCalled();
+  });
+});
+
 describe('NewsService shared chats', () => {
   it('leaves out chat voices that copied the whole conversation', () => {
     const user = { _id: 'org.couchdb.user:ann', planetCode: 'community-a' };

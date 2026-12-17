@@ -58,6 +58,16 @@ describe('PlanetMarkdownPreviewComponent', () => {
     expect(toggle(fixture)).toBeNull();
   });
 
+  it('asks to expand when a collapsed preview image is clicked', () => {
+    const fixture = render({ content: 'Short description\n\n![photo](resources/1/photo.png)' });
+    const emitted = vi.fn();
+    fixture.componentInstance.expandedChange.subscribe(emitted);
+
+    fixture.nativeElement.querySelector('.minified-image').click();
+
+    expect(emitted).toHaveBeenCalledWith(true);
+  });
+
   it('shows the toggle once a resize reported outside the zone overflows the preview', async () => {
     const fixture = render({ content: 'Short description' });
     fixture.autoDetectChanges();

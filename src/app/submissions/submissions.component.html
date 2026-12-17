@@ -99,9 +99,11 @@
           </button>
         }
         <mat-menu #questionMenu="matMenu">
-          @for (index of chartedQuestions; track index) {
-            <button mat-menu-item (click)="surveyResults.showQuestion(index)" i18n>Question {{index + 1}}</button>
-          }
+          <ng-template matMenuContent>
+            @for (questionChart of surveyResults.questionCharts; track questionChart.index) {
+              <button mat-menu-item (click)="surveyResults.showQuestion(questionChart.index)">{{questionChart.title}}</button>
+            }
+          </ng-template>
         </mat-menu>
       }
       <planet-view-switch class="margin-lr-5" [views]="surveyViews" [value]="surveyView" (valueChange)="showSurveyView($event)"></planet-view-switch>
