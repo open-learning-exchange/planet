@@ -209,7 +209,6 @@ export class ManagerDashboardComponent implements OnInit, OnDestroy {
         displayName: this.planetConfiguration.name
       }
     });
-    // Reset the message when the dialog closes
     this.deleteCommunityDialog.afterClosed().subscribe();
   }
 
