@@ -113,7 +113,6 @@ export class CouchService {
     );
   }
 
-  // A 409 may be this edit having landed already (lost response or retry): then the next revision added these files
   private landedEdit(db: string, doc: any, files: { [name: string]: File }, conflict) {
     return this.get(`${db}/${encodeURIComponent(doc._id)}`).pipe(switchMap((landed: any) => {
       const generation = parseInt(landed._rev, 10);
