@@ -68,7 +68,6 @@ const sanitizePublicQuestion = (question: any) => {
   return publicQuestion;
 };
 
-// Compared instead of _rev, so renaming a survey doesn't refuse forms opened before the rename.
 const getQuestionsVersion = (survey: SurveyDoc) => createHash('sha1').update(JSON.stringify(survey.questions)).digest('hex');
 
 const sanitizePublicSurvey = (survey: SurveyDoc) => ({
