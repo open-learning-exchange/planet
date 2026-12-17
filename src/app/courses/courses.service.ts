@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { Subject, forkJoin, of } from 'rxjs';
+import { EMPTY, Subject, forkJoin, of, throwError } from 'rxjs';
 import { switchMap, map, filter, take, tap, catchError, finalize } from 'rxjs/operators';
 
 import { CouchService } from '@shared/database/couchdb.service';
@@ -35,6 +35,8 @@ export class CoursesService {
   progress: any;
   private courseUpdated = new Subject<{ progress: any, course: any }>();
   courseUpdated$ = this.courseUpdated.asObservable();
+  private courseNotFound = new Subject<string>();
+  courseNotFound$ = this.courseNotFound.asObservable();
   private courseTagsUpdated = new Subject<{ courseId: string, planetField: string, tags: any[] }>();
   private coursesUpdated = new Subject<{ parent: boolean, planetField: string, courses: any[] }>();
   private progressUpdated = new Subject<{ parent: boolean, planetField: string, progress: any[] }>();
@@ -152,7 +154,14 @@ export class CoursesService {
     if (!forceLatest && courseId === this.course._id) {
       obs.push(of(this.course));
     } else {
-      obs.push(this.couchService.get(this.dbName + '/' + courseId, opts));
+      obs.push(this.couchService.get(this.dbName + '/' + courseId, opts).pipe(catchError(error => {
+        if (error.status !== 404) {
+          return throwError(() => error);
+        }
+        this.planetMessageService.showAlert($localize`Course does not exist`);
+        this.courseNotFound.next(courseId);
+        return EMPTY;
+      })));
     }
     obs.push(this.ratingService.getRatings({ itemIds: [ courseId ], type: 'course' }, opts));
     obs.push(this.usersService.usersListener(true).pipe(take(1)));

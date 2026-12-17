@@ -1,4 +1,4 @@
-import { Subject, of, throwError } from 'rxjs';
+import { Subject, config, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { TagsService } from '@shared/forms/tags/tags.service';
@@ -135,7 +135,7 @@ describe('CoursesService', () => {
       getRatings: vi.fn().mockReturnValue(of([])),
       createItemList: vi.fn().mockImplementation((items: any[]) => items.map(item => ({ ...item, rating: {} })))
     } as any,
-    { showMessage: vi.fn() } as any,
+    { showMessage: vi.fn(), showAlert: vi.fn() } as any,
     { configuration: {}, ...stateService } as any,
     new TagsService({} as any, {} as any),
     {} as any,
@@ -187,6 +187,40 @@ describe('CoursesService', () => {
     service.requestCourse({ courseId: 'course-1' });
 
     expect(stateService.requestData).toHaveBeenCalledTimes(2);
+  });
+
+  describe('missing courses', () => {
+    const requestFailing = (failing: 'course' | 'ratings', status: number) => {
+      const service = createService({ couchStateListener: vi.fn().mockReturnValue(of(undefined)), requestData: vi.fn() });
+      const failure = throwError(() => ({ status }));
+      if (failing === 'course') {
+        (service as any).couchService.get.mockReturnValue(failure);
+      } else {
+        (service as any).ratingService.getRatings.mockReturnValue(failure);
+      }
+      const notFound: string[] = [];
+      service.courseNotFound$.subscribe(courseId => notFound.push(courseId));
+      service.requestCourse({ courseId: 'course-1', forceLatest: true });
+      return { notFound, alerts: (service as any).planetMessageService.showAlert.mock.calls };
+    };
+
+    afterEach(() => {
+      config.onUnhandledError = null;
+      vi.useRealTimers();
+    });
+
+    it('reports a 404 on the course itself as a missing course', () => {
+      expect(requestFailing('course', 404)).toEqual({ notFound: [ 'course-1' ], alerts: [ [ 'Course does not exist' ] ] });
+    });
+
+    it.each([ [ 'course', 500 ], [ 'ratings', 404 ] ] as const)('leaves a %s read failing with %s as an error', (failing, status) => {
+      vi.useFakeTimers();
+      config.onUnhandledError = vi.fn();
+
+      expect(requestFailing(failing, status)).toEqual({ notFound: [], alerts: [] });
+      vi.runAllTimers();
+      expect(config.onUnhandledError).toHaveBeenCalledWith({ status });
+    });
   });
 
   describe('canManageCourse', () => {
