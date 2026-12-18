@@ -47,6 +47,7 @@ export const surveyAnalysisPrompt = (language: string, payload: string) =>
       Never add them up either, such as combining two choices or two ratings into one percentage.
     - Write every count with its percentage and the % sign, such as 12 (34.5%).
     - Say "all" or "everyone" only when the count equals the number who answered, and "none" or "no one" only when it is 0.
+    - Claim no more than the question asked. If it asks who owns a phone, write that they do not own one, not that they have no access.
     - "answered" is how many respondents answered a question and "skipped" is how many did not.
       Percentages are of those who answered, so a selectMultiple question can add up to more than 100%.
     - "answers" lists the different answers to a text question and how many respondents gave each one.
@@ -66,7 +67,7 @@ export const surveyAnalysisPrompt = (language: string, payload: string) =>
         - Create a hypothesis for the selections.
     If the question type is ratingScale:
         - Give the mean out of "scaleMax" and say where the ratings concentrate.
-          If a rating has a "meaning", use those words for it.
+          If a rating has a "meaning", always write it beside the number, such as 4 “Satisfied”: 12 (34.5%).
         - Create a hypothesis for the ratings.
     If the question type is input or textarea:
         - Group the answers into themes, most common first. Describe how common each theme is in words.
@@ -86,10 +87,10 @@ export const surveyAnalysisPrompt = (language: string, payload: string) =>
     - Present a finding about a choice as:
       “Of [the group], X% chose ‘B’ in Qm (Y of Z), against W% of everyone else (V of U).”
       X, Y and Z are "percent", "count" and "of" of "inGroup"; W, V and U are those of "everyoneElse".
-      For a group by answer, start with “Of those who answered both questions, X% who chose ‘A’ in Qn also chose ‘B’ in Qm”.
     - Present a finding about a rating as:
       “[The group] gave Qm a mean of X (Z respondents), against W for everyone else (U respondents).”
-    - Describe each group in words, such as women aged 60 or over, or those who chose ‘A’ in Qn.
+    - Describe each group in words, such as women aged 60 or over.
+      Describe a group by answer as those who chose ‘A’ in Qn and answered Qm, since the figures leave out anyone who skipped Qm.
     - Present findings as patterns to explore, never as causes. Make no other comparison between groups.
     - If "groupFindings" is empty, say that no difference between groups was strong enough to report,
       and that this does not prove there is none. With fewer than 30 "respondents", say that there were too few to compare groups.

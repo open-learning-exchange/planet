@@ -3502,7 +3502,7 @@ Other Notes</source>
   Always seek clarification before assuming user intent and frame responses toward empowerment, learning, and teamwork.
   </source>
       </trans-unit>
-      <trans-unit id="3043588986652593968" datatype="html">
+      <trans-unit id="7737072929576384294" datatype="html">
         <source>The following JSON holds the results of a survey, with the answers already counted.
   <x id="PH" equiv-text="payload"/>
 
@@ -3515,6 +3515,7 @@ Other Notes</source>
       Never add them up either, such as combining two choices or two ratings into one percentage.
     - Write every count with its percentage and the % sign, such as 12 (34.5%).
     - Say &quot;all&quot; or &quot;everyone&quot; only when the count equals the number who answered, and &quot;none&quot; or &quot;no one&quot; only when it is 0.
+    - Claim no more than the question asked. If it asks who owns a phone, write that they do not own one, not that they have no access.
     - &quot;answered&quot; is how many respondents answered a question and &quot;skipped&quot; is how many did not.
       Percentages are of those who answered, so a selectMultiple question can add up to more than 100%.
     - &quot;answers&quot; lists the different answers to a text question and how many respondents gave each one.
@@ -3534,7 +3535,7 @@ Other Notes</source>
         - Create a hypothesis for the selections.
     If the question type is ratingScale:
         - Give the mean out of &quot;scaleMax&quot; and say where the ratings concentrate.
-          If a rating has a &quot;meaning&quot;, use those words for it.
+          If a rating has a &quot;meaning&quot;, always write it beside the number, such as 4 “Satisfied”: 12 (34.5%).
         - Create a hypothesis for the ratings.
     If the question type is input or textarea:
         - Group the answers into themes, most common first. Describe how common each theme is in words.
@@ -3554,10 +3555,10 @@ Other Notes</source>
     - Present a finding about a choice as:
       “Of [the group], X% chose ‘B’ in Qm (Y of Z), against W% of everyone else (V of U).”
       X, Y and Z are &quot;percent&quot;, &quot;count&quot; and &quot;of&quot; of &quot;inGroup&quot;; W, V and U are those of &quot;everyoneElse&quot;.
-      For a group by answer, start with “Of those who answered both questions, X% who chose ‘A’ in Qn also chose ‘B’ in Qm”.
     - Present a finding about a rating as:
       “[The group] gave Qm a mean of X (Z respondents), against W for everyone else (U respondents).”
-    - Describe each group in words, such as women aged 60 or over, or those who chose ‘A’ in Qn.
+    - Describe each group in words, such as women aged 60 or over.
+      Describe a group by answer as those who chose ‘A’ in Qn and answered Qm, since the figures leave out anyone who skipped Qm.
     - Present findings as patterns to explore, never as causes. Make no other comparison between groups.
     - If &quot;groupFindings&quot; is empty, say that no difference between groups was strong enough to report,
       and that this does not prove there is none. With fewer than 30 &quot;respondents&quot;, say that there were too few to compare groups.

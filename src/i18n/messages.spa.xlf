@@ -4727,7 +4727,7 @@ Otras notas</target>
   Busca siempre aclaración antes de asumir la intención del usuario y orienta las respuestas hacia el empoderamiento, el aprendizaje y el trabajo en equipo.
   </target>
       </trans-unit>
-      <trans-unit id="3043588986652593968" datatype="html" approved="yes">
+      <trans-unit id="7737072929576384294" datatype="html" approved="yes">
         <source>The following JSON holds the results of a survey, with the answers already counted.
   <x id="PH" equiv-text="payload"/>
 
@@ -4740,6 +4740,7 @@ Otras notas</target>
       Never add them up either, such as combining two choices or two ratings into one percentage.
     - Write every count with its percentage and the % sign, such as 12 (34.5%).
     - Say &quot;all&quot; or &quot;everyone&quot; only when the count equals the number who answered, and &quot;none&quot; or &quot;no one&quot; only when it is 0.
+    - Claim no more than the question asked. If it asks who owns a phone, write that they do not own one, not that they have no access.
     - &quot;answered&quot; is how many respondents answered a question and &quot;skipped&quot; is how many did not.
       Percentages are of those who answered, so a selectMultiple question can add up to more than 100%.
     - &quot;answers&quot; lists the different answers to a text question and how many respondents gave each one.
@@ -4759,7 +4760,7 @@ Otras notas</target>
         - Create a hypothesis for the selections.
     If the question type is ratingScale:
         - Give the mean out of &quot;scaleMax&quot; and say where the ratings concentrate.
-          If a rating has a &quot;meaning&quot;, use those words for it.
+          If a rating has a &quot;meaning&quot;, always write it beside the number, such as 4 “Satisfied”: 12 (34.5%).
         - Create a hypothesis for the ratings.
     If the question type is input or textarea:
         - Group the answers into themes, most common first. Describe how common each theme is in words.
@@ -4779,10 +4780,10 @@ Otras notas</target>
     - Present a finding about a choice as:
       “Of [the group], X% chose ‘B’ in Qm (Y of Z), against W% of everyone else (V of U).”
       X, Y and Z are &quot;percent&quot;, &quot;count&quot; and &quot;of&quot; of &quot;inGroup&quot;; W, V and U are those of &quot;everyoneElse&quot;.
-      For a group by answer, start with “Of those who answered both questions, X% who chose ‘A’ in Qn also chose ‘B’ in Qm”.
     - Present a finding about a rating as:
       “[The group] gave Qm a mean of X (Z respondents), against W for everyone else (U respondents).”
-    - Describe each group in words, such as women aged 60 or over, or those who chose ‘A’ in Qn.
+    - Describe each group in words, such as women aged 60 or over.
+      Describe a group by answer as those who chose ‘A’ in Qn and answered Qm, since the figures leave out anyone who skipped Qm.
     - Present findings as patterns to explore, never as causes. Make no other comparison between groups.
     - If &quot;groupFindings&quot; is empty, say that no difference between groups was strong enough to report,
       and that this does not prove there is none. With fewer than 30 &quot;respondents&quot;, say that there were too few to compare groups.
@@ -4808,6 +4809,7 @@ Otras notas</target>
       Tampoco los sumes, por ejemplo al combinar dos opciones o dos calificaciones en un solo porcentaje.
     - Escribe cada conteo con su porcentaje y el signo %, por ejemplo 12 (34.5%).
     - Di &quot;todos&quot; solo si el conteo es igual al número de quienes respondieron, y &quot;ninguno&quot; o &quot;nadie&quot; solo si es 0.
+    - No afirmes más de lo que la pregunta plantea. Si pregunta quién tiene teléfono propio, escribe que no tienen uno propio, no que no tienen acceso.
     - &quot;answered&quot; es cuántos encuestados respondieron una pregunta y &quot;skipped&quot; es cuántos no la respondieron.
       Los porcentajes son sobre quienes respondieron, así que una pregunta selectMultiple puede sumar más del 100%.
     - &quot;answers&quot; enumera las distintas respuestas a una pregunta de texto y cuántos encuestados dieron cada una.
@@ -4827,7 +4829,7 @@ Otras notas</target>
         - Crea una hipótesis para las selecciones.
     Si el tipo de pregunta es ratingScale:
         - Da el promedio sobre &quot;scaleMax&quot; e indica dónde se concentran las calificaciones.
-          Si una calificación tiene &quot;meaning&quot;, usa esas palabras para nombrarla.
+          Si una calificación tiene &quot;meaning&quot;, escríbelo siempre junto al número, por ejemplo 4 “Satisfecho”: 12 (34.5%).
         - Crea una hipótesis para las calificaciones.
     Si el tipo de pregunta es input o textarea:
         - Agrupa las respuestas en temas, del más al menos común. Describe con palabras qué tan común es cada tema.
@@ -4847,10 +4849,10 @@ Otras notas</target>
     - Presenta un hallazgo sobre una opción así:
       “De [el grupo], el X% eligió ‘B’ en Pm (Y de Z), frente al W% de todos los demás (V de U).”
       X, Y y Z son &quot;percent&quot;, &quot;count&quot; y &quot;of&quot; de &quot;inGroup&quot;; W, V y U son los de &quot;everyoneElse&quot;.
-      En un grupo por respuesta, empieza con “De quienes respondieron ambas preguntas, el X% que eligió ‘A’ en Pn también eligió ‘B’ en Pm”.
     - Presenta un hallazgo sobre una calificación así:
       “[El grupo] dio a Pm un promedio de X (Z encuestados), frente a W de todos los demás (U encuestados).”
-    - Describe cada grupo con palabras, por ejemplo mujeres de 60 años o más, o quienes eligieron ‘A’ en Pn.
+    - Describe cada grupo con palabras, por ejemplo mujeres de 60 años o más.
+      Describe un grupo por respuesta como quienes eligieron ‘A’ en Pn y respondieron Pm, ya que las cifras excluyen a quienes omitieron Pm.
     - Presenta los hallazgos como patrones por explorar, nunca como causas. No hagas ninguna otra comparación entre grupos.
     - Si &quot;groupFindings&quot; está vacío, indica que ninguna diferencia entre grupos fue lo bastante fuerte para reportarla,
       y que eso no demuestra que no haya ninguna. Con menos de 30 &quot;respondents&quot;, indica que hubo muy pocos para comparar grupos.

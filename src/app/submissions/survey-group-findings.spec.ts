@@ -1,5 +1,5 @@
 import { aggregateSurvey } from './survey-aggregates';
-import { groupFindings } from './survey-group-findings';
+import { groupFindings, markCollected } from './survey-group-findings';
 
 describe('survey group findings', () => {
   const select = (...texts: string[]) => ({ body: texts.join('/'), type: 'select', choices: texts.map(text => ({ id: text, text })) });
@@ -58,8 +58,8 @@ describe('survey group findings', () => {
       ...responses(30, { user: { name: 'bob', gender: 'male' } }, 'Phone') ];
     const individual = collected.map((submission, index) => ({ ...submission, user: { ...submission.user, name: `member${index}` } }));
 
-    expect(findings([ phone ], collected)).toEqual([]);
-    expect(findings([ phone ], individual)[0].group).toEqual({ gender: 'female' });
+    expect(findings([ phone ], markCollected(collected))).toEqual([]);
+    expect(findings([ phone ], markCollected(individual))[0].group).toEqual({ gender: 'female' });
   });
 
   it('keeps two teams with the same name apart', () => {
@@ -73,6 +73,13 @@ describe('survey group findings', () => {
   it('leaves out a rating that nearly everyone gave the same', () => {
     expect(findings([ rating ], [
       ...responses(14, { team: 'water' }, '5'), ...responses(1, { team: 'water' }, '1'), ...responses(285, {}, '5')
+    ])).toEqual([]);
+  });
+
+  it('judges how alike the ratings are by the people compared, not by those whose gender is unknown', () => {
+    expect(findings([ rating ], [
+      ...responses(14, { user: { gender: 'female' } }, '5'), ...responses(1, { user: { gender: 'female' } }, '4'),
+      ...responses(270, { user: { gender: 'male' } }, '5'), ...responses(300, {}, '1')
     ])).toEqual([]);
   });
 

@@ -23,7 +23,6 @@ interface Group {
 interface Outcome {
   question: number;
   answer?: string;
-  uncommonShare: number;
   values: (number | null)[];
 }
 
@@ -37,6 +36,7 @@ interface Comparison {
   outcome: Outcome;
   inGroup: Side;
   everyoneElse: Side;
+  uncommon: number;
   evidence: number;
 }
 
@@ -52,15 +52,17 @@ const bothGroups = (one: Group, other: Group): Group => ({
 });
 
 // An account that sent several responses is a collector's, so its age and gender don't describe the respondents
-const respondentsOf = (submissions: any[]): any[] => {
+export const markCollected = (submissions: any[]): any[] => {
   const accounts = submissions.map(({ user, source }) => user.name && `${user.name}@${source}`);
   const responses = new Map<string, number>();
   accounts.forEach(account => responses.set(account, (responses.get(account) ?? 0) + 1));
-  return submissions.map(({ user }, index) => !accounts[index] || responses.get(accounts[index]) === 1 ? user : {});
+  return submissions.map((submission, index) => ({
+    ...submission, isCollected: !!accounts[index] && responses.get(accounts[index]) > 1
+  }));
 };
 
 const peopleGroups = (submissions: any[], teamOf: TeamOf): Group[] => {
-  const respondents = respondentsOf(submissions);
+  const respondents = submissions.map(({ user, isCollected }) => isCollected ? {} : user);
   const ageRangeOf = (respondent, index: number) => {
     const age = ageFromUser(submissions[index].lastUpdateTime, respondent);
     return age === null ? null : ageRanges.find(({ max }) => age <= max).label;
@@ -75,17 +77,16 @@ const peopleGroups = (submissions: any[], teamOf: TeamOf): Group[] => {
   return [ ...ages, ...genders, ...genders.flatMap(gender => ages.map(age => bothGroups(gender, age))), ...teamGroups ];
 };
 
-const outcomesOf = (question, { index, type, answered, counts }: QuestionAggregate, submissions: any[]): Outcome[] => {
-  const uncommonShare = 1 - Math.max(...counts.map(({ count }) => count)) / answered;
+const outcomesOf = (question, { index, type, counts }: QuestionAggregate, submissions: any[]): Outcome[] => {
   if (type === 'ratingScale') {
     const points = counts.map(({ label }) => label);
     const ratings = submissions.map(submission => submission.answers[index]?.value?.toString());
-    return [ { question: index + 1, uncommonShare, values: ratings.map(rating => points.includes(rating) ? Number(rating) : null) } ];
+    return [ { question: index + 1, values: ratings.map(rating => points.includes(rating) ? Number(rating) : null) } ];
   }
   const pick = choicePicker(question);
   const picked = submissions.map(submission => pick(submission.answers[index]));
   return counts.map(({ label }) => ({
-    question: index + 1, answer: label, uncommonShare,
+    question: index + 1, answer: label,
     values: picked.map(labels => labels.length ? Number(labels.includes(label)) : null)
   }));
 };
@@ -109,6 +110,7 @@ const ratingEvidence = (inGroup: Side, everyoneElse: Side, sumOfSquares: number)
 const compare = (group: Group, outcome: Outcome): Comparison => {
   const everyoneElse = { of: 0, total: 0 };
   const inGroup = { of: 0, total: 0 };
+  const counts: Record<number, number> = {};
   let sumOfSquares = 0;
   outcome.values.forEach((value, index) => {
     if (value === null || group.values[index] === null) {
@@ -118,18 +120,18 @@ const compare = (group: Group, outcome: Outcome): Comparison => {
     side.of++;
     side.total += value;
     sumOfSquares += value ** 2;
+    counts[value] = (counts[value] ?? 0) + 1;
   });
+  const uncommon = inGroup.of + everyoneElse.of - Math.max(...Object.values(counts));
   const evidence = outcome.answer ? choiceEvidence(inGroup, everyoneElse) : ratingEvidence(inGroup, everyoneElse, sumOfSquares);
-  return { group, outcome, inGroup, everyoneElse, evidence };
+  return { group, outcome, inGroup, everyoneElse, uncommon, evidence };
 };
 
-const isLargeEnough = ({ outcome, inGroup, everyoneElse }: Comparison) => {
+const isLargeEnough = ({ outcome, inGroup, everyoneElse, uncommon }: Comparison) => {
   const smallerSide = Math.min(inGroup.of, everyoneElse.of);
-  const chose = inGroup.total + everyoneElse.total;
-  const didNotChoose = inGroup.of + everyoneElse.of - chose;
   return smallerSide >= minGroupSize && (outcome.answer ?
-    Math.min(chose, didNotChoose) >= minGroupSize :
-    smallerSide * outcome.uncommonShare >= minExpectedUncommonRatings);
+    uncommon >= minGroupSize :
+    smallerSide * uncommon / (inGroup.of + everyoneElse.of) >= minExpectedUncommonRatings);
 };
 
 const describeSide = ({ total, of }: Side, isChoice: boolean) =>
