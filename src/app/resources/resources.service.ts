@@ -145,12 +145,17 @@ export class ResourcesService {
       this.couchService.get(`${this.dbName}/${resource._id}`),
       this.couchService.findAll('tags', findDocuments({ docType: 'link', db: this.dbName, linkId: resource._id }))
     ]).pipe(
-      switchMap(([ { _rev }, links ]: [ any, any[] ]) => {
+      switchMap(([ landed, links ]: [ any, any[] ]) => {
         // Only this form's own first write leaves the doc at generation 1; a later revision may be another member's edit
-        if (!_rev.startsWith('1-')) {
+        if (!landed._rev.startsWith('1-')) {
           return throwError(() => conflict);
         }
-        return this.writeResource({ ...resource, _rev }, files, transfer).pipe(
+        // CouchDB can answer 500 after storing the write, so the landed doc may already hold these files
+        const holdsFiles = Object.keys(files).length > 0 &&
+          Object.entries<File>(files).every(([ name, file ]) => landed._attachments?.[name]?.length === file.size);
+        const write = holdsFiles ? of({ ok: true, id: landed._id, rev: landed._rev }) :
+          this.writeResource({ ...resource, _rev: landed._rev }, files, transfer);
+        return write.pipe(
           map((resourceRes) => ({ resourceRes, savedTags: links.map((tagLink) => ({ tagId: tagLink.tagId, tagLink })) }))
         );
       })

@@ -49,7 +49,7 @@ export class UploadService {
 
   start({ docId, label, link, bytes, save }: Pick<Upload, 'docId' | 'label' | 'link' | 'bytes' | 'save'>) {
     const id = this.nextId++;
-    const transfer = { onProgress: (loaded: number, total: number) => this.progress(id, loaded, total) };
+    const transfer = { onProgress: (loaded: number, total: number, saving = false) => this.progress(id, loaded, total, saving) };
     this.list.update(list => [ ...list, { id, docId, label, link, bytes, transfer, save, loaded: 0, status: 'waiting', stalled: false } ]);
     this.queue.next(id);
     this.startedUpload.next(docId);
@@ -120,12 +120,13 @@ export class UploadService {
     );
   }
 
-  private progress(id: number, loaded: number, total: number) {
-    const sent = loaded === total;
-    this.patch(id, { loaded, bytes: total, stalled: false, status: sent ? 'saving' : 'uploading' });
-    if (sent) {
+  private progress(id: number, loaded: number, total: number, saving: boolean) {
+    if (saving || loaded === total) {
+      // The gateway starts saving once every byte is out, so Cancel goes then and the saving bar starts at 0
+      this.patch(id, { loaded: saving ? loaded : 0, bytes: total, stalled: false, status: 'saving' });
       clearTimeout(this.stallTimer);
     } else {
+      this.patch(id, { loaded, bytes: total, stalled: false, status: 'uploading' });
       this.watchForStall(id);
     }
   }

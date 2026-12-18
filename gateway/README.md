@@ -46,7 +46,7 @@ To run the gateway tests, install the repository root dependencies first, then r
 - `modules/currency`: exchange rates served through `/api/currency/`
 - `modules/keys`: provider keys, set and removed by managers through `PUT` and `DELETE /api/keys/:service/:name`; `GET /api/keys` says only whether each key is set
 - `modules/public`: scoped public endpoints served through `/api/public/`
-- `modules/uploads`: file saves sent in chunks: `POST /api/uploads` opens one for a multipart doc write, `PATCH /api/uploads/:id` appends a chunk at `Upload-Offset`, `GET /api/uploads/:id` gives the offset or the stored result. After the last chunk the gateway PUTs the body to CouchDB with the member's own session. Partials live under the OS temp dir and go when the upload saves, after a day untouched, or on restart
+- `modules/uploads`: file saves sent in chunks: `POST /api/uploads` opens one for a multipart doc write, `PATCH /api/uploads/:id` appends a chunk at `Upload-Offset`, `GET /api/uploads/:id` gives the offset, the bytes saved so far and, once CouchDB answers, its result. The last chunk is answered at once and the gateway then PUTs the body to CouchDB with the member's own session, since a slow disk can take longer than the proxies allow. Partials live under the OS temp dir and go when the upload saves, after a day untouched, or on restart
 
 The gateway reads the planet configuration at startup and keeps it. Saving on the AI services page calls `POST /api/configuration/reload` (managers only) to read it again. A change made directly in CouchDB, such as in Fauxton, applies only after that call or a gateway restart.
 

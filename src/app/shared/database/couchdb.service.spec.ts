@@ -6,7 +6,7 @@ import { Mock, vi } from 'vitest';
 
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { environment } from '../../../environments/environment';
-import { CouchService, FileTransfer, uploadChunkBytes } from './couchdb.service';
+import { CouchService, FileTransfer, savePollMs, uploadChunkBytes } from './couchdb.service';
 
 const readBinaryString = (blob: Blob) => new Promise<string>((resolve) => {
   const reader = new FileReader();
@@ -66,7 +66,10 @@ describe('CouchService', () => {
     httpMock = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => httpMock.verify());
+  afterEach(() => {
+    vi.useRealTimers();
+    httpMock.verify();
+  });
 
   const uploadsUrl = `${environment.gatewayAddress}/uploads`;
   const saved = { ok: true, id: 'res-1', rev: '1-a' };
@@ -129,7 +132,8 @@ describe('CouchService', () => {
     expect(upload.docId).toBe(sentDoc._id);
   });
 
-  it('sends the body in chunks, reporting the bytes sent across them, and returns CouchDB\'s answer', () => {
+  it('sends the body in chunks, then reports the save until CouchDB answers, across both reporting the bytes', () => {
+    vi.useFakeTimers();
     const big = new File([ new Uint8Array(uploadChunkBytes + 10) ], 'big.mp4', { type: 'video/mp4' });
     const { results, transfer, upload } = startUpload({ _id: 'res-1' }, { 'big.mp4': big });
 
@@ -141,9 +145,59 @@ describe('CouchService', () => {
     const last = expectChunk(uploadChunkBytes);
     expect(last.request.body.size).toBe(upload.length - uploadChunkBytes);
     last.event({ type: HttpEventType.UploadProgress, loaded: 5, total: upload.length - uploadChunkBytes });
-    last.flush({ offset: upload.length, result: { status: 201, body: saved } });
+    last.flush({ offset: upload.length, saving: true, saved: 0 });
+    vi.advanceTimersByTime(savePollMs);
+    httpMock.expectOne({ method: 'GET', url: `${uploadsUrl}/up-1` }).flush({ offset: upload.length, saving: true, saved: 100 });
+    vi.advanceTimersByTime(savePollMs);
+    httpMock.expectOne({ method: 'GET', url: `${uploadsUrl}/up-1` })
+      .flush({ offset: upload.length, saving: false, saved: upload.length, result: { status: 201, body: saved } });
 
-    expect(transfer.onProgress.mock.calls).toEqual([ [ uploadChunkBytes, upload.length ], [ uploadChunkBytes + 5, upload.length ] ]);
+    expect(transfer.onProgress.mock.calls).toEqual([
+      [ uploadChunkBytes, upload.length ], [ uploadChunkBytes + 5, upload.length ], [ 0, upload.length, true ], [ 100, upload.length, true ]
+    ]);
+    expect(results).toEqual([ saved ]);
+  });
+
+  it('keeps checking through failed status checks while the gateway saves, until it forgets the upload', () => {
+    vi.useFakeTimers();
+    const { results, errors, upload } = startUpload({ _id: 'res-1' });
+    expectChunk(0).flush({ offset: upload.length, saving: true, saved: 0 });
+    vi.advanceTimersByTime(savePollMs);
+    httpMock.expectOne({ method: 'GET', url: `${uploadsUrl}/up-1` }).flush({}, { status: 503, statusText: 'Service Unavailable' });
+    vi.advanceTimersByTime(savePollMs);
+    httpMock.expectOne({ method: 'GET', url: `${uploadsUrl}/up-1` }).error(new ProgressEvent('error'));
+    vi.advanceTimersByTime(savePollMs);
+    httpMock.expectOne({ method: 'GET', url: `${uploadsUrl}/up-1` })
+      .flush({ offset: upload.length, saving: false, saved: upload.length, result: { status: 201, body: saved } });
+    expect(results).toEqual([ saved ]);
+
+    const second = startUpload({ _id: 'res-2' });
+    expectChunk(0).flush({ offset: second.upload.length, saving: true, saved: 0 });
+    vi.advanceTimersByTime(savePollMs);
+    httpMock.expectOne({ method: 'GET', url: `${uploadsUrl}/up-1` }).flush({}, { status: 404, statusText: 'Not Found' });
+    expect(second.errors).toEqual([ 404 ]);
+    expect(errors).toEqual([]);
+  });
+
+  it('fails when the save stops without CouchDB\'s answer, and a retry sends the empty chunk that saves again', () => {
+    vi.useFakeTimers();
+    const { errors, transfer, upload } = startUpload({ _id: 'res-1' });
+    expectChunk(0).flush({ offset: upload.length, saving: true, saved: 0 });
+    vi.advanceTimersByTime(savePollMs);
+    httpMock.expectOne({ method: 'GET', url: `${uploadsUrl}/up-1` }).flush({ offset: upload.length, saving: false, saved: 0 });
+    expect(errors.length).toBe(1);
+    const results = [];
+
+    couchService.putDocumentWithFiles('resources', { _id: 'res-1' }, { 'a.pdf': file }, transfer).subscribe(res => results.push(res));
+    httpMock.expectOne({ method: 'GET', url: `${uploadsUrl}/up-1` }).flush({ offset: upload.length, saving: false, saved: 0 });
+    const again = expectChunk(upload.length);
+    expect(again.request.body.size).toBe(0);
+    expect(transfer.onProgress).toHaveBeenLastCalledWith(upload.length, upload.length);
+    again.flush({ offset: upload.length, saving: true, saved: 0 });
+    vi.advanceTimersByTime(savePollMs);
+    httpMock.expectOne({ method: 'GET', url: `${uploadsUrl}/up-1` })
+      .flush({ offset: upload.length, saving: false, saved: upload.length, result: { status: 201, body: saved } });
+
     expect(results).toEqual([ saved ]);
   });
 

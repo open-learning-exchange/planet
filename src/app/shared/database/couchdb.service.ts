@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpHeaders, HttpClient, HttpRequest, HttpEvent, HttpEventType, HttpResponse, HttpErrorResponse } from '@angular/common/http';
-import { Observable, of, empty, throwError, forkJoin } from 'rxjs';
-import { catchError, map, expand, toArray, flatMap, switchMap, tap, filter } from 'rxjs/operators';
+import { Observable, of, empty, throwError, forkJoin, timer } from 'rxjs';
+import { catchError, map, expand, toArray, flatMap, switchMap, tap, filter, retry } from 'rxjs/operators';
 
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { normalizedContentType } from '@shared/utils';
@@ -14,8 +14,12 @@ class DatePlaceholder {}
 // About 8 s at the 0.6 MB/s measured on planet.gt, well under Cloudflare's 120 s
 export const uploadChunkBytes = 5 * 1024 * 1024;
 
+export const savePollMs = 2000;
+// About 30 s of failed status checks, the same wait as an upload's stall warning
+const savePollRetries = 15;
+
 export interface FileTransfer {
-  onProgress: (loaded: number, total: number) => void;
+  onProgress: (loaded: number, total: number, saving?: boolean) => void;
   id?: string;
   body?: Blob;
 }
@@ -27,6 +31,8 @@ interface UploadResult {
 
 interface UploadPosition {
   offset: number;
+  saving: boolean;
+  saved: number;
   result?: UploadResult;
 }
 
@@ -98,7 +104,7 @@ export class CouchService {
     return this.formatHttpReq(this.http.get(url, { ...httpOpts, responseType: 'blob' as const })) as Observable<Blob>;
   }
 
-  // The multipart body goes through the gateway in chunks; the transfer keeps its upload id and body across retries
+  // The transfer keeps the upload id and body, so every retry resumes the same bytes
   putDocumentWithFiles(db: string, doc: any, files: { [name: string]: File }, transfer: FileTransfer) {
     // A gateway restart or the daily sweep forgets the upload, so it starts again from the first byte
     const position: Observable<UploadPosition> = transfer.id ?
@@ -143,16 +149,31 @@ export class CouchService {
       }),
       map(({ id }) => {
         transfer.id = id;
-        return { offset: 0 };
+        return { offset: 0, saving: false, saved: 0 };
       })
     );
   }
 
-  private sendFrom(transfer: FileTransfer, { offset, result }: UploadPosition): Observable<UploadResult> {
+  private sendFrom(transfer: FileTransfer, { offset, saving, saved, result }: UploadPosition): Observable<UploadResult> {
+    const size = transfer.body.size;
     if (result) {
       return of(result);
     }
-    const size = transfer.body.size;
+    if (saving) {
+      transfer.onProgress(saved, size, true);
+      return timer(savePollMs).pipe(
+        // A failed check says nothing about the save, which goes on in the gateway; only a restart (404) forgets it
+        switchMap(() => this.http.get<UploadPosition>(`${this.gatewayUrl}/uploads/${transfer.id}`, { withCredentials: true }).pipe(
+          retry({ count: savePollRetries, delay: error => error.status === 404 ? throwError(() => error) : timer(savePollMs) })
+        )),
+        // Stopping without a result means CouchDB never answered
+        switchMap(next => next.saving || next.result ? this.sendFrom(transfer, next) : throwError(() => new Error('The save stopped')))
+      );
+    }
+    if (offset === size) {
+      // An empty chunk sends no progress events, so the row moves to Saving here
+      transfer.onProgress(size, size);
+    }
     return this.http.patch<UploadPosition>(
       `${this.gatewayUrl}/uploads/${transfer.id}`,
       transfer.body.slice(offset, Math.min(offset + uploadChunkBytes, size)),

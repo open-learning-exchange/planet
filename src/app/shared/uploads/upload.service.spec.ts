@@ -45,7 +45,9 @@ describe('UploadService', () => {
     saves[0].transfer.onProgress(100, 120);
     expect(service.uploads()[0]).toMatchObject({ loaded: 100, bytes: 120, status: 'uploading' });
     saves[0].transfer.onProgress(120, 120);
-    expect(statuses()).toEqual([ 'saving', 'waiting' ]);
+    expect(service.uploads()[0]).toMatchObject({ loaded: 0, status: 'saving' });
+    saves[0].transfer.onProgress(30, 120, true);
+    expect(service.uploads()[0]).toMatchObject({ loaded: 30, bytes: 120, status: 'saving' });
 
     saves[0].result.complete();
     expect(statuses()).toEqual([ 'saved', 'uploading' ]);
