@@ -15,7 +15,6 @@ class DatePlaceholder {}
 export const uploadChunkBytes = 5 * 1024 * 1024;
 
 export const savePollMs = 2000;
-// About 30 s of failed status checks, the same wait as an upload's stall warning
 const savePollRetries = 15;
 
 export interface FileTransfer {
@@ -104,9 +103,7 @@ export class CouchService {
     return this.formatHttpReq(this.http.get(url, { ...httpOpts, responseType: 'blob' as const })) as Observable<Blob>;
   }
 
-  // The transfer keeps the upload id and body, so every retry resumes the same bytes
   putDocumentWithFiles(db: string, doc: any, files: { [name: string]: File }, transfer: FileTransfer) {
-    // A gateway restart or the daily sweep forgets the upload, so it starts again from the first byte
     const position: Observable<UploadPosition> = transfer.id ?
       this.http.get<UploadPosition>(`${this.gatewayUrl}/uploads/${transfer.id}`, { withCredentials: true }).pipe(
         catchError(error => error.status === 404 ? this.startTransfer(db, doc, files, transfer) : throwError(() => error))
@@ -166,7 +163,6 @@ export class CouchService {
         switchMap(() => this.http.get<UploadPosition>(`${this.gatewayUrl}/uploads/${transfer.id}`, { withCredentials: true }).pipe(
           retry({ count: savePollRetries, delay: error => error.status === 404 ? throwError(() => error) : timer(savePollMs) })
         )),
-        // Stopping without a result means CouchDB never answered
         switchMap(next => next.saving || next.result ? this.sendFrom(transfer, next) : throwError(() => new Error('The save stopped')))
       );
     }

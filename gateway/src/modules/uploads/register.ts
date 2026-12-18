@@ -36,7 +36,6 @@ interface Upload {
 const MAX_LENGTH = 1024 * 1024 * 1024;
 const ABANDONED_MS = 24 * 60 * 60 * 1000;
 const SWEEP_MS = 60 * 60 * 1000;
-// A healthy save never sits idle this long
 const STALLED_MS = 2 * 60 * 1000;
 const DB_NAME = /^[a-z][a-z0-9_$()+-]*$/;
 
@@ -74,12 +73,9 @@ const save = async (upload: Upload, path: string, headers: IncomingHttpHeaders) 
 
 const position = ({ offset, saving, saved, result }: Upload) => ({ offset, saving, saved, result });
 
-// The browser sends the multipart body it would have PUT to CouchDB in chunks, each a short request, so a slow link
-// stays under Cloudflare's 120 s limit and a dropped connection resumes from the last chunk stored
 export function registerUploadRoutes(app: Router, dir: string) {
   const uploads = new Map<string, Upload>();
   const partPath = (id: string) => join(dir, id);
-  // A restart loses the records, so partials from before it can never finish
   const ready = rm(dir, { 'recursive': true, 'force': true }).then(() => mkdir(dir, { 'recursive': true }));
 
   setInterval(() => {
@@ -91,7 +87,6 @@ export function registerUploadRoutes(app: Router, dir: string) {
     }
   }, SWEEP_MS).unref();
 
-  // Another member's upload answers as unknown, the same as one that never existed
   const ownUpload = (req: Request<{ id: string }>, res: Response) => {
     const upload = uploads.get(req.params.id);
     if (!upload || upload.owner !== (res.locals.session as SessionInfo).name) {

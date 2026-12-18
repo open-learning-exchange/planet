@@ -59,7 +59,6 @@ export class UploadService {
     return this.list().some(upload => upload.docId === docId && isActive(upload));
   }
 
-  // True once the doc's upload saves, false if it is removed first
   whenSaved(docId: string): Observable<boolean> {
     return this.list().some(upload => upload.docId === docId && upload.status !== 'saved') ?
       merge(
