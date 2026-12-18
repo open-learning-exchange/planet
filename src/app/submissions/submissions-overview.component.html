@@ -56,14 +56,14 @@
             </div>
           }
           @if (scale.ratings.length > shownRatings && !expandedScales.has(scale.scaleMax)) {
-            <button mat-button color="primary" (click)="expandedScales.add(scale.scaleMax)" i18n>Show all {{scale.ratings.length}}</button>
+            <button mat-button color="primary" (click)="expandedScales.add(scale.scaleMax)" i18n>Show All {{scale.ratings.length}}</button>
           }
         </section>
       }
     </div>
   }
   @if (topAnswers.length) {
-    <h2 class="mat-headline-6" i18n>Top answers</h2>
+    <h2 class="mat-headline-6" i18n>Top Answers</h2>
     <div class="overview-answers">
       @for (question of showAllQuestions ? topAnswers : topAnswers.slice(0, shownQuestions); track question.index) {
         <section class="overview-card">
@@ -74,7 +74,7 @@
           @for (answer of question.answers; track answer.label) {
             <div class="overview-row">
               <span>{{answer.label}}</span>
-              <span>{{answer.count}} <span class="overview-note">({{answer.percent}}%)</span></span>
+              <span>{{answer.count}} <span class="overview-note">({{answer.percent | number}}%)</span></span>
               <span class="overview-bar"><span [style.width.%]="answer.percent"></span></span>
             </div>
           }
@@ -82,7 +82,7 @@
       }
     </div>
     @if (topAnswers.length > shownQuestions && !showAllQuestions) {
-      <button mat-stroked-button color="primary" (click)="showAllQuestions = true" i18n>Show all {{topAnswers.length}} questions</button>
+      <button mat-stroked-button color="primary" (click)="showAllQuestions = true" i18n>Show All {{topAnswers.length}} Questions</button>
     }
   }
 }

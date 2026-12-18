@@ -97,6 +97,16 @@ describe('public surveys', () => {
     expect(mocks.insertSubmission).not.toHaveBeenCalled();
   });
 
+  it('rejects a choice answer with an empty selection', async () => {
+    const questionsVersion = await openForm();
+    const res = response();
+
+    await createPublicSurveySubmission(request({ questionsVersion, 'answers': [ [ null ], '4' ] }), res);
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(mocks.insertSubmission).not.toHaveBeenCalled();
+  });
+
   it('fails a submission without writing it when the planet configuration can\'t be read', async () => {
     mocks.getCurrentConfiguration.mockRejectedValue(new HttpError(503, 'The planet configuration could not be read'));
     const res = response();
