@@ -3502,7 +3502,7 @@ Other Notes</source>
   Always seek clarification before assuming user intent and frame responses toward empowerment, learning, and teamwork.
   </source>
       </trans-unit>
-      <trans-unit id="3699382781929461239" datatype="html">
+      <trans-unit id="3043588986652593968" datatype="html">
         <source>The following JSON holds the results of a survey, with the answers already counted.
   <x id="PH" equiv-text="payload"/>
 
@@ -3514,6 +3514,7 @@ Other Notes</source>
       Never round them, estimate them or make up a figure.
       Never add them up either, such as combining two choices or two ratings into one percentage.
     - Write every count with its percentage and the % sign, such as 12 (34.5%).
+    - Say &quot;all&quot; or &quot;everyone&quot; only when the count equals the number who answered, and &quot;none&quot; or &quot;no one&quot; only when it is 0.
     - &quot;answered&quot; is how many respondents answered a question and &quot;skipped&quot; is how many did not.
       Percentages are of those who answered, so a selectMultiple question can add up to more than 100%.
     - &quot;answers&quot; lists the different answers to a text question and how many respondents gave each one.
@@ -3533,6 +3534,7 @@ Other Notes</source>
         - Create a hypothesis for the selections.
     If the question type is ratingScale:
         - Give the mean out of &quot;scaleMax&quot; and say where the ratings concentrate.
+          If a rating has a &quot;meaning&quot;, use those words for it.
         - Create a hypothesis for the ratings.
     If the question type is input or textarea:
         - Group the answers into themes, most common first. Describe how common each theme is in words.
@@ -3541,17 +3543,24 @@ Other Notes</source>
         - Describe the sentiment and the keywords.
         - Highlight any singular but high-impact outlier suggestions, and how actionable the suggestions are.
 
-  2. CORRELATIONS BETWEEN QUESTIONS
-    - &quot;links&quot; lists pairs of choice answers that go together more often than chance explains, strongest first.
-      Its numbers count only the respondents who answered both questions.
-    - Choose the links that tell the reader most, four at most, even if more look interesting.
+  2. HOW GROUPS ANSWERED DIFFERENTLY
+    - &quot;groupFindings&quot; lists where a group answered differently from everyone else by more than chance explains.
+      A group is an age range, a gender, both together, a team, or the respondents who chose an &quot;answer&quot; to a &quot;question&quot;.
+      Differences by age, gender and team come first, then those by answer, each with the strongest first.
+    - &quot;inGroup&quot; and &quot;everyoneElse&quot; count only the respondents who answered the question, not the whole group.
+      For a group by answer they must have answered both questions, and for one by age or gender, theirs must be known.
+    - Choose the findings that tell the reader most, eight at most, even if more look interesting. Prefer surprising ones.
       Skip those that are obvious, where one question follows from the other or where both ask the same thing.
-    - Present each as:
-      “Of those who answered both questions, X% who chose ‘A’ in Qn also chose ‘B’ in Qm (Y/Z), against W% of the others.”
-      X is &quot;percent&quot;, Y is &quot;both&quot;, Z is &quot;chose&quot; and W is &quot;percentOfRest&quot;.
-    - Present links as patterns to explore, never as causes.
-      If &quot;links&quot; is empty, say that no choice answers went together strongly enough to report,
-      and that this does not prove there is no relationship.
+    - Present a finding about a choice as:
+      “Of [the group], X% chose ‘B’ in Qm (Y of Z), against W% of everyone else (V of U).”
+      X, Y and Z are &quot;percent&quot;, &quot;count&quot; and &quot;of&quot; of &quot;inGroup&quot;; W, V and U are those of &quot;everyoneElse&quot;.
+      For a group by answer, start with “Of those who answered both questions, X% who chose ‘A’ in Qn also chose ‘B’ in Qm”.
+    - Present a finding about a rating as:
+      “[The group] gave Qm a mean of X (Z respondents), against W for everyone else (U respondents).”
+    - Describe each group in words, such as women aged 60 or over, or those who chose ‘A’ in Qn.
+    - Present findings as patterns to explore, never as causes. Make no other comparison between groups.
+    - If &quot;groupFindings&quot; is empty, say that no difference between groups was strong enough to report,
+      and that this does not prove there is none. With fewer than 30 &quot;respondents&quot;, say that there were too few to compare groups.
 
   3. RECOMMENDATIONS AND INSIGHTS
     - &quot;scorecards&quot; groups questions in a row rated on the same scale. Point out the weakest results of each group.

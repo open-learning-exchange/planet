@@ -46,6 +46,7 @@ export const surveyAnalysisPrompt = (language: string, payload: string) =>
       Never round them, estimate them or make up a figure.
       Never add them up either, such as combining two choices or two ratings into one percentage.
     - Write every count with its percentage and the % sign, such as 12 (34.5%).
+    - Say "all" or "everyone" only when the count equals the number who answered, and "none" or "no one" only when it is 0.
     - "answered" is how many respondents answered a question and "skipped" is how many did not.
       Percentages are of those who answered, so a selectMultiple question can add up to more than 100%.
     - "answers" lists the different answers to a text question and how many respondents gave each one.
@@ -65,6 +66,7 @@ export const surveyAnalysisPrompt = (language: string, payload: string) =>
         - Create a hypothesis for the selections.
     If the question type is ratingScale:
         - Give the mean out of "scaleMax" and say where the ratings concentrate.
+          If a rating has a "meaning", use those words for it.
         - Create a hypothesis for the ratings.
     If the question type is input or textarea:
         - Group the answers into themes, most common first. Describe how common each theme is in words.
@@ -73,17 +75,24 @@ export const surveyAnalysisPrompt = (language: string, payload: string) =>
         - Describe the sentiment and the keywords.
         - Highlight any singular but high-impact outlier suggestions, and how actionable the suggestions are.
 
-  2. CORRELATIONS BETWEEN QUESTIONS
-    - "links" lists pairs of choice answers that go together more often than chance explains, strongest first.
-      Its numbers count only the respondents who answered both questions.
-    - Choose the links that tell the reader most, four at most, even if more look interesting.
+  2. HOW GROUPS ANSWERED DIFFERENTLY
+    - "groupFindings" lists where a group answered differently from everyone else by more than chance explains.
+      A group is an age range, a gender, both together, a team, or the respondents who chose an "answer" to a "question".
+      Differences by age, gender and team come first, then those by answer, each with the strongest first.
+    - "inGroup" and "everyoneElse" count only the respondents who answered the question, not the whole group.
+      For a group by answer they must have answered both questions, and for one by age or gender, theirs must be known.
+    - Choose the findings that tell the reader most, eight at most, even if more look interesting. Prefer surprising ones.
       Skip those that are obvious, where one question follows from the other or where both ask the same thing.
-    - Present each as:
-      “Of those who answered both questions, X% who chose ‘A’ in Qn also chose ‘B’ in Qm (Y/Z), against W% of the others.”
-      X is "percent", Y is "both", Z is "chose" and W is "percentOfRest".
-    - Present links as patterns to explore, never as causes.
-      If "links" is empty, say that no choice answers went together strongly enough to report,
-      and that this does not prove there is no relationship.
+    - Present a finding about a choice as:
+      “Of [the group], X% chose ‘B’ in Qm (Y of Z), against W% of everyone else (V of U).”
+      X, Y and Z are "percent", "count" and "of" of "inGroup"; W, V and U are those of "everyoneElse".
+      For a group by answer, start with “Of those who answered both questions, X% who chose ‘A’ in Qn also chose ‘B’ in Qm”.
+    - Present a finding about a rating as:
+      “[The group] gave Qm a mean of X (Z respondents), against W for everyone else (U respondents).”
+    - Describe each group in words, such as women aged 60 or over, or those who chose ‘A’ in Qn.
+    - Present findings as patterns to explore, never as causes. Make no other comparison between groups.
+    - If "groupFindings" is empty, say that no difference between groups was strong enough to report,
+      and that this does not prove there is none. With fewer than 30 "respondents", say that there were too few to compare groups.
 
   3. RECOMMENDATIONS AND INSIGHTS
     - "scorecards" groups questions in a row rated on the same scale. Point out the weakest results of each group.
