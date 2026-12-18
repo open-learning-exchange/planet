@@ -485,7 +485,7 @@ body {
     }
   }
 
-  .mat-mdc-dialog-content:has(> :not([hidden]) > .view-full-height, > :not([hidden]) > .space-container > .view-full-height, > :not([hidden]) > .space-container > * > .view-full-height, > planet-resources-viewer :is(iframe, .csv-container)) {
+  .mat-mdc-dialog-content:has(> :not([hidden]) > .view-full-height, > :not([hidden]) > .space-container > .view-full-height, > :not([hidden]) > .space-container > * > .view-full-height, > :not([hidden]) > * > .space-container > .view-full-height, > planet-resources-viewer :is(iframe, .csv-container)) {
     height: 100vh;
   }
 

@@ -12,7 +12,9 @@ describe('ChallengesAnnouncementDialogComponent', () => {
 
   const createComponent = () => {
     const userService = { userChange$: EMPTY };
-    const challengesService = new ChallengesService({} as any, new DialogGuardService({} as any), userService as any);
+    const challengesService = new ChallengesService(
+      {} as any, new DialogGuardService({} as any), userService as any, { configuration: {} } as any
+    );
     const component = new ChallengesAnnouncementDialogComponent({} as any, challengesService, progressService, challenge as any);
     component.ngOnInit();
     return component;
@@ -24,7 +26,7 @@ describe('ChallengesAnnouncementDialogComponent', () => {
       canTakePart: vi.fn().mockReturnValue(true),
       refresh: vi.fn().mockReturnValue(of({ progress: { ...incomplete, earned: 3 }, completedNow: false })),
       userProgress: vi.fn().mockReturnValue(incomplete),
-      groupEarned: vi.fn().mockReturnValue(of(40))
+      groupTotals: vi.fn().mockReturnValue(of({ earned: 40, learners: 3 }))
     };
   });
 
@@ -38,7 +40,7 @@ describe('ChallengesAnnouncementDialogComponent', () => {
 
   it('falls back to empty progress, and sends no reminder, when progress can\'t load', () => {
     progressService.refresh.mockReturnValue(throwError({ status: 500 }));
-    progressService.groupEarned.mockReturnValue(throwError({ status: 500 }));
+    progressService.groupTotals.mockReturnValue(throwError({ status: 500 }));
 
     const component = createComponent();
 
