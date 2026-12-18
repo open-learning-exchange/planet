@@ -39,7 +39,7 @@
       @for (tag of tags; track tag) {
         <mat-list-item (click)="tagChange(tag._id || tag.name)" class="cursor-pointer list-item-spacing">
           <div class="tag-name-and-meta">
-            <mat-checkbox (change)="checkboxChange($event, tag._id || tag.name)" [checked]="isInMap(tag._id || tag.name, selected)" [indeterminate]="isInMap(tag._id || tag.name, indeterminate)"></mat-checkbox>
+            <mat-checkbox [aria-label]="tag.name" (change)="checkboxChange($event, tag._id || tag.name)" [checked]="isInMap(tag._id || tag.name, selected)" [indeterminate]="isInMap(tag._id || tag.name, indeterminate)"></mat-checkbox>
             <span class="ellipsis-text mat-subtitle-2" [matTooltip]="tag.name">{{ tag.name }}</span>
             <span class="tag-meta-container">
               <span class="count">({{ tag.count || 0 }})</span>
@@ -64,7 +64,7 @@
             <mat-list-item (click)="tagChange(subTag._id || subTag.name, { parentTag: tag })" class="cursor-pointer list-item-spacing">
               <mat-icon matListItemIcon>subdirectory_arrow_right</mat-icon>
               <div class="tag-name-and-meta">
-                <mat-checkbox (change)="checkboxChange($event, subTag._id || subTag.name)" [checked]="isInMap(subTag._id || subTag.name, selected)" [indeterminate]="isInMap(subTag._id || subTag.name, indeterminate)"></mat-checkbox>
+                <mat-checkbox [aria-label]="subTag.name" (change)="checkboxChange($event, subTag._id || subTag.name)" [checked]="isInMap(subTag._id || subTag.name, selected)" [indeterminate]="isInMap(subTag._id || subTag.name, indeterminate)"></mat-checkbox>
                 <span class="ellipsis-text mat-subtitle-2" [matTooltip]="subTag.name">{{ subTag.name }}</span>
                 <span class="tag-meta-container"><span class="count">({{ subTag.count || 0 }})</span></span>
               </div>

@@ -113,7 +113,7 @@ export class TagsService {
   }
 
   fillSubTags(tag: any, index: number, tags: any[]) {
-    return { ...tag, subTags: tags.filter(({ attachedTo }) => (attachedTo || []).indexOf(tag._id) > -1) };
+    return { ...tag, subTags: tags.filter(({ attachedTo }) => [ attachedTo ].flat().includes(tag._id)) };
   }
 
   attachTagsToDocs(db: string, docs: any[], tags: any[]) {

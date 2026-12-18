@@ -46,7 +46,7 @@ describe('PlanetTagInputDialogComponent', () => {
   };
 
   const row = (name: string): HTMLElement => Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('mat-list-item'))
-    .find(item => item.querySelector('.ellipsis-text')?.textContent === name);
+    .find(item => item.textContent.includes(name));
 
   it('filters by a collection that has subcollections', () => {
     createComponent('filter');
@@ -70,7 +70,7 @@ describe('PlanetTagInputDialogComponent', () => {
 
   it('adds a collection without its subcollections', () => {
     createComponent('add');
-    row('parent').querySelector<HTMLElement>('mat-checkbox input').click();
+    row('parent').querySelector<HTMLElement>('input[aria-label="parent"]').click();
 
     expect(tagUpdate).toHaveBeenCalledExactlyOnceWith('parent', true, false);
   });
