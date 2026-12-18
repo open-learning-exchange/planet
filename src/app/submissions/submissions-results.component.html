@@ -1,8 +1,11 @@
 @if (!survey) {
   <planet-loading-spinner text="Loading charts..." i18n-text></planet-loading-spinner>
-} @else if (questionCharts.length === 0) {
-  <p class="submissions-results-note" i18n>This survey has no choice or rating scale questions to chart.</p>
 } @else {
+  @if (textQuestions) {
+    <p class="submissions-results-note" i18n>{textQuestions, plural, =1 {1 text question is not charted. Its answers are in the Data tab.} other {{{textQuestions}} text questions are not charted. Their answers are in the Data tab.}}</p>
+  } @else if (questionCharts.length === 0) {
+    <p class="submissions-results-note" i18n>This survey has no choice or rating scale questions to chart.</p>
+  }
   <div class="submissions-results-grid">
     @for (questionChart of questionCharts; track questionChart.index) {
       <section class="submissions-results-question" [id]="'survey-question-card-' + (questionChart.index + 1)">
@@ -16,10 +19,12 @@
           [labels]="questionChart.labels"
           [datasets]="questionChart.datasets"
           [options]="questionChart.options"
-          [clickable]="questionChart.picks.length > 0 && !isFiltered(questionChart.index)"
+          [clickable]="!isFiltered(questionChart.index)"
           (elementClick)="openPickMenu(questionChart, $event)">
         </planet-chart>
-        @if (questionChart.isMultiSelect) {
+        @if (questionChart.answered === 0) {
+          <p class="submissions-results-note">{{questionChart.summary}}</p>
+        } @else if (questionChart.isMultiSelect) {
           <p class="submissions-results-note" i18n>Respondents could pick more than one option, so the percentages can add up to more than 100%.</p>
         }
       </section>

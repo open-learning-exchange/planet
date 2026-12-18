@@ -102,7 +102,7 @@
         <mat-menu #questionMenu="matMenu">
           <ng-template matMenuContent>
             @for (questionChart of surveyResults.questionCharts; track questionChart.index) {
-              <button mat-menu-item (click)="surveyResults.showQuestion(questionChart.index)">{{questionChart.title}}</button>
+              <button mat-menu-item (click)="surveyResults.showQuestion(questionChart.index)">{{questionChart.menuLabel}}</button>
             }
           </ng-template>
         </mat-menu>
