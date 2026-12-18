@@ -15,7 +15,7 @@ import { MatInput } from '@angular/material/input';
 import { MatExpansionPanel, MatExpansionPanelHeader, MatExpansionPanelTitle } from '@angular/material/expansion';
 import { MatSelect } from '@angular/material/select';
 import { MatOption } from '@angular/material/autocomplete';
-import { MatButton } from '@angular/material/button';
+import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatActionList, MatListItem, MatListItemMeta, MatListItemIcon, MatDivider, MatNavList } from '@angular/material/list';
 import { MatCheckbox } from '@angular/material/checkbox';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -86,6 +86,7 @@ export class PlanetTagInputToggleIconComponent {
     MatSelect,
     MatOption,
     MatButton,
+    MatIconButton,
     MatActionList,
     MatListItem,
     forwardRef(() => PlanetTagInputToggleIconComponent),
@@ -184,6 +185,13 @@ export class PlanetTagInputDialogComponent {
     updateTag(tagId);
     if (parentTag && (newState || parentTag.subTags.every(sub => !this.selected.get(sub._id)))) {
       updateTag(parentTag._id);
+    }
+    if (!this.selected.get(tagId)) {
+      const subTags = this.data.tags.find(tag => tag._id === tagId)?.subTags || [];
+      subTags.filter(sub => this.selected.get(sub._id)).forEach(sub => {
+        this.indeterminate.set(sub._id, false);
+        updateTag(sub._id);
+      });
     }
   }
 
