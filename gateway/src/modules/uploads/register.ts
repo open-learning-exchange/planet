@@ -23,6 +23,7 @@ interface Upload {
   docId: string;
   contentType: string;
   length: number;
+  path: string;
   offset: number;
   // CouchDB reads only as fast as it writes, so the bytes fed to it track the save
   saved: number;
@@ -39,13 +40,13 @@ const SWEEP_MS = 60 * 60 * 1000;
 const STALLED_MS = 2 * 60 * 1000;
 const DB_NAME = /^[a-z][a-z0-9_$()+-]*$/;
 
-const putToCouch = async (upload: Upload, path: string, headers: IncomingHttpHeaders): Promise<UploadResult> => {
+const putToCouch = async (upload: Upload, headers: IncomingHttpHeaders): Promise<UploadResult> => {
   const couchRequest = request(`${couchBaseUrl}/${upload.db}/${encodeURIComponent(upload.docId)}`, {
     'method': 'PUT',
     'headers': { ...sessionCredentials(headers), 'content-type': upload.contentType, 'content-length': upload.length }
   });
   couchRequest.setTimeout(STALLED_MS, () => couchRequest.destroy(new Error('CouchDB stopped answering')));
-  const file = createReadStream(path).on('data', (chunk) => {
+  const file = createReadStream(upload.path).on('data', (chunk) => {
     upload.saved += chunk.length;
   });
   const [ [ couchResponse ] ] = await Promise.all([ once(couchRequest, 'response'), pipeline(file, couchRequest) ]);
@@ -53,17 +54,17 @@ const putToCouch = async (upload: Upload, path: string, headers: IncomingHttpHea
 };
 
 // The last chunk doesn't wait for it: a Pi's SD card takes about 140 s for 450 MB, past nginx's 150 s
-const save = async (upload: Upload, path: string, headers: IncomingHttpHeaders) => {
+const save = async (upload: Upload, headers: IncomingHttpHeaders) => {
   upload.saving = true;
   upload.saved = 0;
   try {
-    const result = await putToCouch(upload, path, headers);
+    const result = await putToCouch(upload, headers);
     // CouchDB 2.3.1 can answer 500 after storing the doc, so the file stays for Retry's save, whose 409 tells the browser
     if (result.status >= 500) {
       throw new Error(`CouchDB answered ${result.status}`);
     }
     upload.result = result;
-    await rm(path);
+    await rm(upload.path);
   } catch (error) {
     console.error(`Error saving an upload to ${upload.db}: ${error}`); // eslint-disable-line no-console
   } finally {
@@ -75,14 +76,13 @@ const position = ({ offset, saving, saved, result }: Upload) => ({ offset, savin
 
 export function registerUploadRoutes(app: Router, dir: string) {
   const uploads = new Map<string, Upload>();
-  const partPath = (id: string) => join(dir, id);
   const ready = rm(dir, { 'recursive': true, 'force': true }).then(() => mkdir(dir, { 'recursive': true }));
 
   setInterval(() => {
     for (const [ id, upload ] of uploads) {
       if (!upload.busy && !upload.saving && Date.now() - upload.touched > ABANDONED_MS) {
         uploads.delete(id);
-        rm(partPath(id), { 'force': true }).catch(() => undefined);
+        rm(upload.path, { 'force': true }).catch(() => undefined);
       }
     }
   }, SWEEP_MS).unref();
@@ -108,10 +108,11 @@ export function registerUploadRoutes(app: Router, dir: string) {
     }
     await ready;
     const id = randomBytes(16).toString('hex');
-    await writeFile(partPath(id), '');
+    const path = join(dir, id);
+    await writeFile(path, '');
     const owner = (res.locals.session as SessionInfo).name;
     uploads.set(id, {
-      owner, db, docId, contentType, length, 'offset': 0, 'saved': 0, 'touched': Date.now(), 'busy': false, 'saving': false
+      owner, db, docId, contentType, length, path, 'offset': 0, 'saved': 0, 'touched': Date.now(), 'busy': false, 'saving': false
     });
     res.status(201).json({ id });
   });
@@ -129,8 +130,7 @@ export function registerUploadRoutes(app: Router, dir: string) {
     if (!(Number(req.headers['content-length']) <= upload.length - upload.offset)) {
       throw new HttpError(413, 'A chunk needs a Content-Length that stays within the upload\'s length');
     }
-    const path = partPath(req.params.id);
-    const file = createWriteStream(path, { 'flags': 'a' });
+    const file = createWriteStream(upload.path, { 'flags': 'a' });
     upload.busy = true;
     try {
       await pipeline(req, file);
@@ -139,7 +139,7 @@ export function registerUploadRoutes(app: Router, dir: string) {
       upload.busy = false;
     }
     if (upload.offset === upload.length) {
-      void save(upload, path, req.headers);
+      void save(upload, req.headers);
     }
     res.status(200).json(position(upload));
   });
