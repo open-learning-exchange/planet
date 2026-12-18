@@ -85,7 +85,7 @@ describe('public surveys', () => {
     await createPublicSurveySubmission(request({ questionsVersion, 'answers': [ tap, '4' ], 'user': { 'gender': sent } }), res);
 
     expect(res.status).toHaveBeenCalledWith(201);
-    expect(mocks.insertSubmission.mock.calls[0][0].user.gender).toBe(stored);
+    expect(mocks.insertSubmission.mock.calls[0][0]).toMatchObject({ 'app': 'public-link', 'user': { 'gender': stored } });
   });
 
   it.each([ 'Other', 'nonbinary' ])('rejects the respondent gender "%s"', async (gender) => {

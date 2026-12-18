@@ -194,12 +194,27 @@ describe('SubmissionsComponent', () => {
 
     component.setSurveyFilter({ from: new Date(2026, 10, 10), teamId: '' });
     expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
-      queryParams: { from: '2026-11-10', to: null, team: null, answer: [] },
+      queryParams: { view: null, from: '2026-11-10', to: null, team: null, answer: [] },
       replaceUrl: true
     }));
 
     component.submissionAction({ _id: 'response-1', type: 'survey', status: 'complete' });
     expect(router.navigate).toHaveBeenLastCalledWith(expect.any(Array), expect.objectContaining({ queryParamsHandling: 'preserve' }));
+  });
+
+  it('opens survey results on the overview, and keeps another chosen view in the url', () => {
+    const query = new BehaviorSubject(convertToParamMap({}));
+    const component = createResultsComponent(query);
+    component.ngOnInit();
+    expect(component.surveyView).toBe('overview');
+
+    component.showSurveyView('responses');
+    expect((component as any).router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
+      queryParams: expect.objectContaining({ view: 'responses' })
+    }));
+
+    query.next(convertToParamMap({ view: 'charts' }));
+    expect(component.surveyView).toBe('charts');
   });
 
   it('narrows survey responses to answers from the url, however each app saved them, skipping answers the survey no longer has', () => {
