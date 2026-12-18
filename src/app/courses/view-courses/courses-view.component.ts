@@ -79,6 +79,8 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
   currentUser = this.userService.get();
   planetConfiguration = this.stateService.configuration;
   examText: 'retake' | 'take' = 'take';
+  // Course updates and landed step resources redraw the page, but only opening it counts a visit
+  countActivity = true;
   readonly isMobile = this.deviceInfoService.isMobile;
   courseIcons = courseIcons;
   trackByFn = trackByIndex;
@@ -116,7 +118,10 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
           })
         };
         this.isLoading = false;
-        this.coursesService.courseActivity('visit', course);
+        if (this.countActivity) {
+          this.coursesService.courseActivity('visit', course);
+          this.countActivity = false;
+        }
         this.progress = progress;
         this.isUserEnrolled = this.checkMyCourses(course._id);
         this.canManage = this.coursesService.canManageCourse(this.courseDetail, { readOnly: this.parent });
@@ -153,6 +158,7 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
     this.route.paramMap.pipe(takeUntil(this.onDestroy$)).subscribe((params: ParamMap) => {
       this.courseId = params.get('id');
       this.ratingService.resetRatingInteraction(this.courseId);
+      this.countActivity = true;
       this.coursesService.requestCourse({ courseId: this.courseId, forceLatest: true, parent: this.parent });
     });
   }

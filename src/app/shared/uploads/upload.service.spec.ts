@@ -2,18 +2,19 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, Subject } from 'rxjs';
 import { vi } from 'vitest';
 
+import { FileTransfer } from '@shared/database/couchdb.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { UploadService } from './upload.service';
 
 describe('UploadService', () => {
 
   let service: UploadService;
-  let saves: { onProgress: (loaded: number, total: number) => void, result: Subject<unknown>, unsubscribed: boolean }[];
+  let saves: { transfer: FileTransfer, result: Subject<unknown>, unsubscribed: boolean }[];
 
   const start = (label: string) => service.start({
     docId: label, label, link: '/resources', bytes: 100,
-    save: (onProgress) => new Observable(subscriber => {
-      const save = { onProgress, result: new Subject<unknown>(), unsubscribed: false };
+    save: (transfer) => new Observable(subscriber => {
+      const save = { transfer, result: new Subject<unknown>(), unsubscribed: false };
       saves.push(save);
       const subscription = save.result.subscribe(subscriber);
       return () => {
@@ -41,10 +42,12 @@ describe('UploadService', () => {
     start('b');
     expect(statuses()).toEqual([ 'uploading', 'waiting' ]);
 
-    saves[0].onProgress(100, 120);
+    saves[0].transfer.onProgress(100, 120);
     expect(service.uploads()[0]).toMatchObject({ loaded: 100, bytes: 120, status: 'uploading' });
-    saves[0].onProgress(120, 120);
-    expect(statuses()).toEqual([ 'saving', 'waiting' ]);
+    saves[0].transfer.onProgress(120, 120);
+    expect(service.uploads()[0]).toMatchObject({ loaded: 0, status: 'saving' });
+    saves[0].transfer.onProgress(30, 120, true);
+    expect(service.uploads()[0]).toMatchObject({ loaded: 30, bytes: 120, status: 'saving' });
 
     saves[0].result.complete();
     expect(statuses()).toEqual([ 'saved', 'uploading' ]);
@@ -65,6 +68,7 @@ describe('UploadService', () => {
     saves[1].result.complete();
     expect(statuses()).toEqual([ 'uploading', 'saved' ]);
     expect(saves.length).toBe(3);
+    expect(saves[2].transfer).toBe(saves[0].transfer);
   });
 
   it('cancelling the running upload aborts its save and starts the next', () => {
@@ -80,15 +84,51 @@ describe('UploadService', () => {
   it('says when a doc\'s upload has saved, and that a doc with none is saved already', () => {
     const saved = [];
     start('a');
-    service.whenSaved('a').subscribe(id => saved.push(id));
-    service.whenSaved('other').subscribe(id => saved.push(id));
+    service.whenSaved('a').subscribe(isSaved => saved.push([ 'a', isSaved ]));
+    service.whenSaved('other').subscribe(isSaved => saved.push([ 'other', isSaved ]));
     expect(service.isPending('a')).toBe(true);
-    expect(saved).toEqual([ 'other' ]);
+    expect(saved).toEqual([ [ 'other', true ] ]);
 
     saves[0].result.complete();
 
     expect(service.isPending('a')).toBe(false);
-    expect(saved).toEqual([ 'other', 'a' ]);
+    expect(saved).toEqual([ [ 'other', true ], [ 'a', true ] ]);
+  });
+
+  it('ends the wait for a doc whose failed upload is removed, as not saved', () => {
+    const saved = [];
+    start('a');
+    service.whenSaved('a').subscribe(isSaved => saved.push(isSaved));
+    saves[0].result.error({ status: 0 });
+
+    service.remove(service.uploads()[0].id);
+
+    expect(saved).toEqual([ false ]);
+  });
+
+  it('keeps waiting for a newer upload of the doc when an older failed one is removed', () => {
+    const saved = [];
+    start('a');
+    saves[0].result.error({ status: 0 });
+    start('a');
+    service.whenSaved('a').subscribe(isSaved => saved.push(isSaved));
+
+    service.remove(service.uploads()[0].id);
+    expect(saved).toEqual([]);
+    saves[1].result.complete();
+
+    expect(saved).toEqual([ true ]);
+  });
+
+  it('ends the wait for a doc whose failed upload is cleared, as not saved', () => {
+    const saved = [];
+    start('a');
+    service.whenSaved('a').subscribe(isSaved => saved.push(isSaved));
+    saves[0].result.error({ status: 0 });
+
+    service.clear();
+
+    expect(saved).toEqual([ false ]);
   });
 
   it('flags an upload that sends nothing for 30 seconds, until bytes move again', () => {
@@ -100,7 +140,7 @@ describe('UploadService', () => {
     vi.advanceTimersByTime(1_000);
     expect(service.uploads()[0].stalled).toBe(true);
 
-    saves[0].onProgress(10, 100);
+    saves[0].transfer.onProgress(10, 100);
     expect(service.uploads()[0].stalled).toBe(false);
   });
 

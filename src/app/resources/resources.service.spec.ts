@@ -45,13 +45,13 @@ describe('ResourcesService', () => {
   it('saves an edit that replaces the file as one write carrying the doc and the new file', () => {
     const edit = { _id: 'res-1', _rev: '1-a', filename: 'canción__1.pdf', _attachments: {} };
 
-    const onProgress = vi.fn();
+    const transfer = { onProgress: vi.fn() };
 
     setup(vi.fn().mockReturnValue(of({ ok: true, id: 'res-1', rev: '2-b' })))
-      .updateResource(edit, { 'canción__1.pdf': file }, undefined, onProgress).subscribe();
+      .updateResource(edit, { 'canción__1.pdf': file }, undefined, transfer).subscribe();
 
     expect(couchService.putDocumentWithFiles)
-      .toHaveBeenCalledWith('resources', expect.objectContaining(edit), { 'canción__1.pdf': file }, onProgress);
+      .toHaveBeenCalledWith('resources', expect.objectContaining(edit), { 'canción__1.pdf': file }, transfer);
     expect(couchService.updateDocument).not.toHaveBeenCalled();
   });
 
@@ -87,13 +87,42 @@ describe('ResourcesService', () => {
     couchService.get.mockReturnValue(of({ _id: 'res-1', _rev: '1-a' }));
     couchService.findAll.mockReturnValue(of([ link ]));
 
-    const onProgress = vi.fn();
+    const transfer = { onProgress: vi.fn() };
 
-    service.updateResource(create, { 'canción__1.pdf': file }, { newTags: [ 'math' ], existingTags: undefined }, onProgress).subscribe();
+    service.updateResource(create, { 'canción__1.pdf': file }, { newTags: [ 'math' ], existingTags: undefined }, transfer).subscribe();
 
     expect(put)
-      .toHaveBeenLastCalledWith('resources', expect.objectContaining({ ...create, _rev: '1-a' }), { 'canción__1.pdf': file }, onProgress);
+      .toHaveBeenLastCalledWith('resources', expect.objectContaining({ ...create, _rev: '1-a' }), { 'canción__1.pdf': file }, transfer);
     expect(tagsService.tagBulkDocs).toHaveBeenCalledWith('res-1', 'resources', [ 'math' ], [ { tagId: 'math', tagLink: link } ]);
+  });
+
+  it('keeps a landed create that already holds the file, sending nothing again', () => {
+    const put = vi.fn().mockReturnValue(throwError(() => ({ status: 409 })));
+    const service = setup(put);
+    couchService.get.mockReturnValue(of({ _id: 'res-1', _rev: '1-a', _attachments: { 'canción__1.pdf': { length: file.size } } }));
+    couchService.findAll.mockReturnValue(of([]));
+    let result: any;
+
+    const tags = { newTags: [ 'math' ], existingTags: [] };
+    service.updateResource({ _id: 'res-1', filename: 'canción__1.pdf' }, { 'canción__1.pdf': file }, tags)
+      .subscribe(([ res ]) => result = res);
+
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ ok: true, id: 'res-1', rev: '1-a' });
+    expect(tagsService.tagBulkDocs).toHaveBeenCalledWith('res-1', 'resources', [ 'math' ], []);
+  });
+
+  it('still writes a retried create with no file over its landed attempt, keeping the form\'s later changes', () => {
+    const service = setup(vi.fn());
+    couchService.updateDocument
+      .mockReturnValueOnce(throwError(() => ({ status: 409 })))
+      .mockReturnValueOnce(of({ ok: true, id: 'res-1', rev: '2-b' }));
+    couchService.get.mockReturnValue(of({ _id: 'res-1', _rev: '1-a', title: 'First try' }));
+    couchService.findAll.mockReturnValue(of([]));
+
+    service.updateResource({ _id: 'res-1', title: 'Renamed' }, {}).subscribe();
+
+    expect(couchService.updateDocument).toHaveBeenLastCalledWith('resources', expect.objectContaining({ title: 'Renamed', _rev: '1-a' }));
   });
 
   it('does not replace a landed create that was edited since', () => {
