@@ -16,6 +16,8 @@ import { UserService } from '@shared/auth/user.service';
 import { StateService } from '@shared/state.service';
 import { AuthService } from '@shared/auth/auth.service';
 import { DEFAULT_DEVICE_BREAKPOINTS, SHORT_VIEWPORT_QUERY } from '@shared/ui/device-info.service';
+import { PlanetMessageService } from '@shared/ui/planet-message.service';
+import { UploadService } from '@shared/uploads/upload.service';
 
 import { HomeComponent } from './home.component';
 
@@ -236,6 +238,19 @@ describe('Home', () => {
     expect(parentDelete.observers.length).toBe(1);
     expect(unset).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith([ '/' ], {});
+  });
+
+  it('should keep the member logged in while an upload still needs the session', () => {
+    const { comp, unset } = setupLogout(new Subject<any>(), { user: { name: 'learner' } });
+    const alert = vi.spyOn(TestBed.inject(PlanetMessageService), 'showAlert').mockImplementation(() => {});
+    const uploadService = TestBed.inject(UploadService);
+    uploadService.start({ docId: 'res-1', label: 'video.mp4', link: '/resources', bytes: 100, save: () => new Subject() });
+
+    comp.logoutClick();
+
+    expect(alert).toHaveBeenCalled();
+    expect(unset).not.toHaveBeenCalled();
+    expect(uploadService.uploads().length).toBe(1);
   });
 
   it('should complete logout when the parent session delete fails', () => {

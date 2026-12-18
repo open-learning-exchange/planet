@@ -15,15 +15,23 @@ export interface ChatMessage {
   content: string;
 }
 
+export interface Citation {
+  title: string;
+  startPage?: number;
+  endPage?: number;
+  quote?: string;
+}
+
 export interface ChatItem {
   id: string;
   query: string;
   response: string;
+  citations?: Citation[];
 }
 
-export interface Citation {
-  title?: string;
+export interface ProviderDocument {
   fileId: string;
+  title: string;
 }
 
 /** Request handed to a provider adapter. */
@@ -31,14 +39,19 @@ export interface ProviderChatRequest {
   model: string;
   messages: ChatMessage[];
   instructions?: string;
+  documents?: ProviderDocument[];
   onDelta?: (delta: string) => void;
+  onThinking?: (delta: string) => void;
   vectorStoreIds?: string[];
   jsonSchema?: {
     name: string;
     schema: Record<string, unknown>;
   };
+  oneShot?: boolean;
   signal?: AbortSignal;
 }
+
+export type StreamFrame = { type: 'partial'; response: string } | { type: 'thinking'; text: string };
 
 export interface ProviderChatResult {
   text: string;

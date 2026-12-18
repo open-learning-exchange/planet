@@ -21,6 +21,22 @@ import { CustomValidators } from '../validators/custom-validators';
 import { ValidatorService } from '../validators/validator.service';
 import { memberCompare } from './teams.utils';
 
+export interface TransactionDoc {
+  _id?: string;
+  _rev?: string;
+  docType: 'transaction';
+  teamId: string;
+  teamType: string;
+  teamPlanetCode: string;
+  type: 'credit' | 'debit';
+  amount: number;
+  date: number;
+  description: string;
+  status?: string;
+  receiptImages?: any;
+  _attachments?: any;
+}
+
 const nameField = {
   type: 'textbox',
   name: 'name',
@@ -189,6 +205,10 @@ export class TeamsService {
 
   updateTeam(team: any) {
     return this.couchService.updateDocument(this.dbName, team).pipe(switchMap((res: any) => of({ ...team, _rev: res.rev, _id: res.id })));
+  }
+
+  updateTransaction(transaction: TransactionDoc) {
+    return this.couchService.updateDocumentGateway('/currency/transaction', transaction);
   }
 
   requestToJoinTeam(team, user) {
@@ -440,6 +460,17 @@ export class TeamsService {
         .filter(({ resource }) => resource?.title)
         .sort((a, b) => a.resource.title.localeCompare(b.resource.title))
     ));
+  }
+
+  teamIdsWithMembers() {
+    const membershipSelector = { docType: 'membership', status: { $or: [ { $exists: false }, { $ne: 'archived' } ] } };
+    return forkJoin([
+      this.couchService.findAll(this.dbName, findDocuments(membershipSelector, [ 'teamId' ])),
+      this.couchService.findAll('shelf', findDocuments({ myTeamIds: { $exists: true } }, [ 'myTeamIds' ]))
+    ]).pipe(map(([ memberships, shelves ]: any[]) => new Set<string>([
+      ...memberships.map(membership => membership.teamId),
+      ...shelves.flatMap(shelf => shelf.myTeamIds)
+    ])));
   }
 
   private isTeamEmpty(team) {

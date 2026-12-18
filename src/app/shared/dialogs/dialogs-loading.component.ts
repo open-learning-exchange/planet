@@ -1,6 +1,5 @@
-import { Component } from '@angular/core';
-import { MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
-import { CouchService } from '@shared/database/couchdb.service';
+import { Component, Inject, Signal } from '@angular/core';
+import { MAT_DIALOG_DATA, MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
 
 @Component({
   templateUrl: './dialogs-loading.component.html',
@@ -29,6 +28,6 @@ import { CouchService } from '@shared/database/couchdb.service';
 export class DialogsLoadingComponent {
   constructor(
     public dialogRef: MatDialogRef<DialogsLoadingComponent>,
-    public couchService: CouchService
+    @Inject(MAT_DIALOG_DATA) public data: { status: Signal<string | null> } | null
   ) { }
 }

@@ -57,9 +57,9 @@ describe('OpenAI Responses provider', () => {
           'type': 'output_text',
           'text': 'grounded answer',
           'annotations': [
-            { 'type': 'file_citation', 'file_id': 'file_1' },
-            { 'type': 'file_citation', 'file_id': 'file_1' },
-            { 'type': 'file_citation', 'file_id': 'file_2' }
+            { 'type': 'file_citation', 'file_id': 'file_1', 'filename': 'guide.pdf' },
+            { 'type': 'file_citation', 'file_id': 'file_1', 'filename': 'guide.pdf' },
+            { 'type': 'file_citation', 'file_id': 'file_2', 'filename': 'notes.pdf' }
           ]
         } ]
       } ]
@@ -67,8 +67,8 @@ describe('OpenAI Responses provider', () => {
 
     const result = await openaiChat({ 'responses': { create } } as any, baseRequest());
     expect(result.citations).toEqual([
-      { 'fileId': 'file_1' },
-      { 'fileId': 'file_2' }
+      { 'title': 'guide.pdf' },
+      { 'title': 'notes.pdf' }
     ]);
   });
 
@@ -137,6 +137,46 @@ describe('OpenAI Responses provider', () => {
     expect(client.responses.create.mock.calls[0][0].stream).toEqual(true);
     expect(deltas).toEqual([ 'streamed ', 'answer' ]);
     expect(result).toEqual({ 'text': 'streamed answer', 'citations': [] });
+  });
+
+  it('asks for reasoning summaries when streaming and sends them, and OpenAI\'s keepalives, as thinking', async () => {
+    const events = [
+      { 'type': 'response.reasoning_summary_part.added', 'summary_index': 0 },
+      { 'type': 'response.reasoning_summary_text.delta', 'delta': '**Counting**' },
+      { 'type': 'response.reasoning_summary_part.added', 'summary_index': 1 },
+      { 'type': 'response.reasoning_summary_text.delta', 'delta': '**Checking**' },
+      { 'type': 'keepalive' },
+      { 'type': 'response.output_text.delta', 'delta': 'answer' },
+      { 'type': 'response.completed', 'response': { 'id': 'resp_1' } }
+    ];
+    const create = vi.fn().mockResolvedValue((async function* () {
+      yield* events;
+    })());
+    const thinking: string[] = [];
+
+    const result = await openaiChat({ 'responses': { create } } as any, {
+      ...baseRequest(), 'onDelta': () => undefined, 'onThinking': (delta) => thinking.push(delta)
+    });
+
+    expect(create.mock.calls[0][0].reasoning).toEqual({ 'summary': 'auto' });
+    expect(thinking).toEqual([ '', '**Counting**', '\n\n', '**Checking**', '' ]);
+    expect(result.text).toBe('answer');
+  });
+
+  it.each([
+    '400 Your organization must be verified to generate reasoning summaries.',
+    '400 Unsupported parameter: \'reasoning.summary\' is not supported with this model.'
+  ])('streams without summaries when OpenAI refuses them: %s', async (message) => {
+    const unverified = Object.assign(new Error(message), { 'status': 400 });
+    const create = vi.fn().mockRejectedValueOnce(unverified).mockResolvedValueOnce((async function* () {
+      yield { 'type': 'response.output_text.delta', 'delta': 'answer' };
+      yield { 'type': 'response.completed', 'response': { 'id': 'resp_1' } };
+    })());
+
+    const result = await openaiChat({ 'responses': { create } } as any, { ...baseRequest(), 'onDelta': () => undefined });
+
+    expect(create.mock.calls[1][0].reasoning).toBeUndefined();
+    expect(result.text).toBe('answer');
   });
 
   it('propagates streaming failures', async () => {

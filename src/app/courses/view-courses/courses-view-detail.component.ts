@@ -1,6 +1,8 @@
 import { Component, Input, Inject, OnInit, OnDestroy } from '@angular/core';
 import { Router, ActivatedRoute } from '@angular/router';
-import { MAT_DIALOG_DATA, MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose } from '@angular/material/dialog';
+import {
+  MAT_DIALOG_DATA, MatDialogRef, MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose
+} from '@angular/material/dialog';
 import { Subject } from 'rxjs';
 import { filter, take, takeUntil } from 'rxjs/operators';
 import { DatePipe } from '@angular/common';
@@ -88,6 +90,7 @@ export class CoursesViewDetailDialogComponent implements OnInit, OnDestroy {
     private route: ActivatedRoute,
     private router: Router,
     @Inject(MAT_DIALOG_DATA) public data: any,
+    private dialogRef: MatDialogRef<CoursesViewDetailDialogComponent>,
     private coursesService: CoursesService,
     private dialogsLoadingService: DialogsLoadingService,
     private userService: UserService
@@ -102,6 +105,13 @@ export class CoursesViewDetailDialogComponent implements OnInit, OnDestroy {
       this.isUserEnrolled = this.userService.shelf.courseIds.includes(course._id);
       this.canManage = this.coursesService.canManageCourse(course);
       this.dialogsLoadingService.stop();
+    });
+    this.coursesService.courseNotFound$.pipe(
+      filter(courseId => courseId === this.data.courseId),
+      takeUntil(this.onDestroy$)
+    ).subscribe(() => {
+      this.dialogsLoadingService.stop();
+      this.dialogRef.close();
     });
     this.coursesService.courseTagsListener$().pipe(
       filter(({ courseId }) => courseId === this.courseDetail?._id),

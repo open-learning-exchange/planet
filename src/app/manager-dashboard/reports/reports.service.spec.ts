@@ -10,17 +10,76 @@ describe('ReportsService', () => {
   const time = new Date(2026, 8, 4);
 
   beforeEach(() => {
-    service = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+    service = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any);
   });
 
   it('leaves deleted voices out of the voices created', () => {
-    const couchService = { get: vi.fn(() => of({ rows: [ { doc: { _id: 'kept' } }, { doc: { _id: 'placeholder', deletedDate: 1 } } ] })) };
-    service = new ReportsService(couchService as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+    const couchService = { findAll: vi.fn(() => of([ { _id: 'kept' }, { _id: 'placeholder', deletedDate: 1 } ])) };
+    service = new ReportsService(couchService as any, {} as any, {} as any, {} as any, {} as any);
     const voices = vi.fn();
 
-    service.getVoicesCreated().subscribe(voices);
+    service.getVoicesCreated('village').subscribe(voices);
 
     expect(voices).toHaveBeenCalledWith([ { _id: 'kept' } ]);
+  });
+
+  it('asks only for the voices created on the planet being viewed', () => {
+    const couchService = { findAll: vi.fn(() => of([])) };
+    service = new ReportsService(couchService as any, {} as any, {} as any, {} as any, {} as any);
+
+    service.getVoicesCreated('village').subscribe();
+
+    expect(couchService.findAll).toHaveBeenCalledWith('news', expect.objectContaining({ selector: { createdOn: 'village' } }));
+  });
+
+  it('builds the course progress from one load of the course titles and steps', () => {
+    const views = {
+      enrollment: [ { key: { userId: 'ana', courseId: 'c1' }, value: { min: 1 } } ],
+      completion: [
+        { key: { userId: 'ana', courseId: 'c1' }, value: { count: 2, max: 5 } },
+        { key: { userId: 'ben', courseId: 'c1' }, value: { count: 1, max: 6 } }
+      ],
+      steps: [
+        { key: { userId: 'ana', courseId: 'c1', stepNum: 1 }, value: { max: 4 } },
+        { key: { userId: 'ana', courseId: 'gone', stepNum: 1 }, value: { max: 3 } }
+      ]
+    };
+    const couchService = {
+      get: vi.fn((url: string) => of({ rows: views[url.match(/_view\/(\w+)/)[1]] })),
+      findAll: vi.fn(() => of([ { _id: 'c1', courseTitle: 'Math', steps: [ { exam: {} }, {} ] } ]))
+    };
+    service = new ReportsService(couchService as any, {} as any, {} as any, {} as any, {} as any);
+    const report = vi.fn();
+
+    service.courseProgressReport().subscribe(report);
+
+    expect(report).toHaveBeenCalledWith({
+      courses: [ { _id: 'c1', steps: 2, exams: 1 } ],
+      enrollments: [ { userId: 'ana', courseId: 'c1', time: 1 } ],
+      completions: [ { userId: 'ana', courseId: 'c1', time: 5, stepCount: 2 } ],
+      steps: [
+        { userId: 'ana', courseId: 'c1', stepNum: 1, time: 4, title: 'Math' },
+        { userId: 'ana', courseId: 'gone', stepNum: 1, time: 3, title: '' }
+      ]
+    });
+    expect(couchService.findAll).toHaveBeenCalledTimes(1);
+    expect(couchService.findAll).toHaveBeenCalledWith('courses', expect.objectContaining({ fields: [ '_id', 'courseTitle', 'steps' ] }));
+  });
+
+  it.each([
+    [ 'one planet', { planetCode: 'local', tillDate: 5 }, { createdOn: 'local', time: { $gt: 5 } } ],
+    [ 'every planet on a hub', { domain: 'hub.test' }, { _id: { $gt: null } } ]
+  ])('loads only the fields shown from the admin activities of %s', (_planets, params: any, selector) => {
+    const couchService = { findAll: vi.fn(() => of([])) };
+    service = new ReportsService(couchService as any, {} as any, {} as any, {} as any, {} as any);
+
+    service.getAdminActivities(params).subscribe();
+
+    expect(couchService.findAll).toHaveBeenCalledWith(
+      'admin_activities',
+      expect.objectContaining({ selector, fields: [ 'parentCode', 'createdOn', 'type', 'time' ] }),
+      { domain: params.domain }
+    );
   });
 
   describe('appendGender', () => {

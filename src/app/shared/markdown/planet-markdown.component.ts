@@ -1,4 +1,4 @@
-import { AfterViewChecked, Component, ElementRef, HostListener, Input, OnChanges, OnDestroy, Renderer2,
+import { AfterViewChecked, Component, ElementRef, EventEmitter, HostListener, Input, OnChanges, OnDestroy, Output, Renderer2,
   ViewChild, ViewEncapsulation
 } from '@angular/core';
 
@@ -18,7 +18,7 @@ import { MarkdownProfile, MarkdownRenderService } from './markdown-render.servic
     @if (previewMode && images?.length) {
       <div class="image-gallery">
         @for (image of images; track image) {
-          <img [src]="image" class="minified-image" alt="Preview Image" i18n-alt />
+          <img [src]="image" class="minified-image" alt="Preview Image" i18n-alt (click)="imageClick.emit()" />
         }
       </div>
     }
@@ -34,6 +34,7 @@ export class PlanetMarkdownComponent implements OnChanges, AfterViewChecked, OnD
   @Input() previewMode: boolean;
   @Input() limit = 450;
   @Input() profile: MarkdownProfile = 'default';
+  @Output() imageClick = new EventEmitter<void>();
   couchAddress: string;
   images: string[] = [];
   renderedContent = '';

@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { provideRouter } from '@angular/router';
 import { NEVER, of, Subject, throwError } from 'rxjs';
 
 import { AiChatService } from '@shared/ai/ai-chat.service';
@@ -8,7 +9,7 @@ import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { SearchService } from '@shared/search/search.service';
 import { DeviceInfoService } from '@shared/ui/device-info.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
-import { Conversation } from '../chat.model';
+import { Conversation, SharedChatCopy } from '../chat.model';
 import { ChatSidebarComponent } from './chat-sidebar.component';
 
 describe('ChatSidebarComponent', () => {
@@ -16,16 +17,20 @@ describe('ChatSidebarComponent', () => {
     ({ _id, _rev: '1-a', user: 'member', title: `Chat ${_id}`, conversations: [], createdDate: 1, updatedDate });
 
   let saved: Subject<string>;
+  let continued: Subject<SharedChatCopy>;
   let chatService: Record<string, ReturnType<typeof vi.fn> | object>;
   let showAlert: ReturnType<typeof vi.fn>;
   let loading: { start: ReturnType<typeof vi.fn>, stop: ReturnType<typeof vi.fn> };
 
   const createSidebar = () => {
     saved = new Subject<string>();
+    continued = new Subject<SharedChatCopy>();
     showAlert = vi.fn();
     loading = { start: vi.fn(), stop: vi.fn() };
     chatService = {
       conversationSaved$: saved,
+      sharedChatContinued$: continued,
+      sendNewChatSelectedSignal: vi.fn(),
       toggleAIService$: NEVER,
       listConversations: vi.fn(() => of([ conversation('a', 3), conversation('b', 2) ])),
       getConversation: vi.fn(),
@@ -40,7 +45,8 @@ describe('ChatSidebarComponent', () => {
         { provide: MatDialog, useValue: {} },
         { provide: DialogsLoadingService, useValue: loading },
         { provide: PlanetMessageService, useValue: { showAlert } },
-        { provide: SearchService, useValue: { recordSearch: () => {} } }
+        { provide: SearchService, useValue: { recordSearch: () => {} } },
+        provideRouter([])
       ]
     });
     TestBed.overrideComponent(ChatSidebarComponent, { set: { template: '', imports: [] } });
@@ -48,6 +54,20 @@ describe('ChatSidebarComponent', () => {
     component.ngOnInit();
     return component;
   };
+
+  it('continues a share as a new chat, with nothing selected and no provider held', () => {
+    const component = createSidebar();
+    component.chatWindow = { continueShare: vi.fn() } as any;
+    component.selectedConversation = conversation('a', 3);
+    const copy = { shareId: 'share-1', turns: [ { query: 'Hi', response: 'Hello' } ] };
+
+    continued.next(copy);
+
+    expect(component.selectedConversation).toBeNull();
+    expect(chatService.sendNewChatSelectedSignal).toHaveBeenCalled();
+    expect(chatService.setChatAIProvider).toHaveBeenCalledWith(undefined);
+    expect(component.chatWindow.continueShare).toHaveBeenCalledWith(copy);
+  });
 
   it('reads the history once on open', () => {
     createSidebar();

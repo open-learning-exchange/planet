@@ -19,7 +19,7 @@ const collectCitations = (response: OpenAI.Responses.Response | undefined): Cita
       for (const annotation of part.annotations || []) {
         if (annotation.type === 'file_citation' && !seenFileIds.has(annotation.file_id)) {
           seenFileIds.add(annotation.file_id);
-          citations.push({ 'fileId': annotation.file_id });
+          citations.push({ 'title': annotation.filename });
         }
       }
     }
@@ -63,6 +63,28 @@ const buildParams = (request: ProviderChatRequest): OpenAI.Responses.ResponseCre
     : undefined
 });
 
+async function createStream(client: OpenAI, request: ProviderChatRequest) {
+  const params: OpenAI.Responses.ResponseCreateParamsStreaming = { ...buildParams(request), 'stream': true };
+  try {
+    return await client.responses.create({ ...params, 'reasoning': { 'summary': 'auto' } }, { 'signal': request.signal });
+  } catch (error: any) {
+    if (error?.status !== 400 || !/verif|reasoning/i.test(String(error?.message))) {
+      throw error;
+    }
+    return client.responses.create(params, { 'signal': request.signal });
+  }
+}
+
+const thinkingText = (event: OpenAI.Responses.ResponseStreamEvent): string | undefined => {
+  if (event.type === 'response.reasoning_summary_text.delta') {
+    return event.delta;
+  }
+  if (event.type === 'response.reasoning_summary_part.added') {
+    return event.summary_index > 0 ? '\n\n' : '';
+  }
+  return (event as { type: string }).type === 'keepalive' ? '' : undefined;
+};
+
 /** Run a basic or streaming chat turn through the OpenAI Responses API. */
 export async function openaiChat(client: OpenAI, request: ProviderChatRequest): Promise<ProviderChatResult> {
   if (!request.onDelta) {
@@ -73,12 +95,14 @@ export async function openaiChat(client: OpenAI, request: ProviderChatRequest): 
     };
   }
 
-  const streamingParams: OpenAI.Responses.ResponseCreateParamsStreaming = { ...buildParams(request), 'stream': true };
-  const stream = await client.responses.create(streamingParams, { 'signal': request.signal });
+  const stream = await createStream(client, request);
   let streamedText = '';
   let finalResponse: OpenAI.Responses.Response | undefined;
   for await (const event of stream) {
-    if (event.type === 'response.output_text.delta') {
+    const thinking = thinkingText(event);
+    if (thinking !== undefined) {
+      request.onThinking?.(thinking);
+    } else if (event.type === 'response.output_text.delta') {
       streamedText += event.delta;
       request.onDelta(event.delta);
     } else if (event.type === 'response.completed') {
