@@ -37,16 +37,18 @@
   @if (selectMany) {
     <mat-action-list>
       @for (tag of tags; track tag) {
-        <mat-list-item (click)="tag.subTags.length === 0 ? tagChange(tag._id || tag.name) : toggleSubcollection($event, tag._id)" class="cursor-pointer list-item-spacing">
+        <mat-list-item (click)="tagChange(tag._id || tag.name)" class="cursor-pointer list-item-spacing">
           <div class="tag-name-and-meta">
-            @if (tag.subTags.length > 0) {
-              <planet-tag-input-toggle-icon [isOpen]="subcollectionIsOpen.get(tag._id)"></planet-tag-input-toggle-icon>
-            }
-            @if (tag.subTags.length === 0) {
-              <mat-checkbox (change)="checkboxChange($event, tag._id || tag.name)" [checked]="isInMap(tag._id || tag.name, selected)" [indeterminate]="isInMap(tag._id || tag.name, indeterminate)"></mat-checkbox>
-            }
+            <mat-checkbox (change)="checkboxChange($event, tag._id || tag.name)" [checked]="isInMap(tag._id || tag.name, selected)" [indeterminate]="isInMap(tag._id || tag.name, indeterminate)"></mat-checkbox>
             <span class="ellipsis-text mat-subtitle-2" [matTooltip]="tag.name">{{ tag.name }}</span>
-            <span class="tag-meta-container"><span class="count">({{ tag.count || 0 }})</span></span>
+            <span class="tag-meta-container">
+              <span class="count">({{ tag.count || 0 }})</span>
+              @if (tag.subTags.length > 0) {
+                <button mat-icon-button type="button" [attr.aria-expanded]="!!subcollectionIsOpen.get(tag._id)" i18n-aria-label aria-label="Subcollections" (click)="toggleSubcollection($event, tag._id)">
+                  <planet-tag-input-toggle-icon [isOpen]="subcollectionIsOpen.get(tag._id)"></planet-tag-input-toggle-icon>
+                </button>
+              }
+            </span>
           </div>
           @if (isUserAdmin) {
             <span matListItemMeta>
@@ -83,13 +85,15 @@
     <mat-nav-list>
       <mat-list-item (click)="selectOne('')" i18n>All</mat-list-item>
       @for (tag of tags; track tag) {
-        <mat-list-item class="tag-text" (click)="tag.subTags.length === 0 ? selectOne(tag._id || tag.name) : toggleSubcollection($event, tag._id)" [ngClass]="{ 'mat-body-2': tag.subTags.length > 0 }">
+        <mat-list-item class="tag-text" (click)="selectOne(tag._id || tag.name)" [ngClass]="{ 'mat-body-2': tag.subTags.length > 0 }">
           <div class="tag-name-and-meta">
             <span class="ellipsis-text mat-subtitle-2" [matTooltip]="tag.name">{{ tag.name }}</span>
             <span class="tag-meta-container">
               <span class="count">({{ tag.count || 0 }})</span>
               @if (tag.subTags.length > 0) {
-                <planet-tag-input-toggle-icon [isOpen]="subcollectionIsOpen.get(tag._id)"></planet-tag-input-toggle-icon>
+                <button mat-icon-button type="button" [attr.aria-expanded]="!!subcollectionIsOpen.get(tag._id)" i18n-aria-label aria-label="Subcollections" (click)="toggleSubcollection($event, tag._id)">
+                  <planet-tag-input-toggle-icon [isOpen]="subcollectionIsOpen.get(tag._id)"></planet-tag-input-toggle-icon>
+                </button>
               }
             </span>
           </div>
