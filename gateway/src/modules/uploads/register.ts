@@ -1,0 +1,121 @@
+import { randomBytes } from 'crypto';
+import { once } from 'events';
+import { Request, Response, Router } from 'express';
+import { createReadStream, createWriteStream } from 'fs';
+import { mkdir, rm, stat, writeFile } from 'fs/promises';
+import { IncomingHttpHeaders, request } from 'http';
+import { join } from 'path';
+import { json } from 'stream/consumers';
+import { pipeline } from 'stream/promises';
+
+import { couchBaseUrl } from '../../config/couch.config';
+import { SessionInfo, sessionCredentials } from '../../middleware/auth';
+import { HttpError } from '../../middleware/errors';
+
+interface UploadResult {
+  status: number;
+  body: unknown;
+}
+
+interface Upload {
+  owner: string;
+  db: string;
+  docId: string;
+  contentType: string;
+  length: number;
+  offset: number;
+  touched: number;
+  busy: boolean;
+  result?: UploadResult;
+}
+
+// nginx's client_max_body_size
+const MAX_LENGTH = 1024 * 1024 * 1024;
+const ABANDONED_MS = 24 * 60 * 60 * 1000;
+const SWEEP_MS = 60 * 60 * 1000;
+const DB_NAME = /^[a-z][a-z0-9_$()+-]*$/;
+
+const putToCouch = async (upload: Upload, path: string, headers: IncomingHttpHeaders): Promise<UploadResult> => {
+  const couchRequest = request(`${couchBaseUrl}/${upload.db}/${encodeURIComponent(upload.docId)}`, {
+    'method': 'PUT',
+    'headers': { ...sessionCredentials(headers), 'content-type': upload.contentType, 'content-length': upload.length }
+  });
+  const [ [ couchResponse ] ] = await Promise.all([ once(couchRequest, 'response'), pipeline(createReadStream(path), couchRequest) ]);
+  return { 'status': couchResponse.statusCode, 'body': await json(couchResponse) };
+};
+
+// The browser sends the multipart body it would have PUT to CouchDB in chunks, each a short request, so a slow link
+// stays under Cloudflare's 120 s limit and a dropped connection resumes from the last chunk stored
+export function registerUploadRoutes(app: Router, dir: string) {
+  const uploads = new Map<string, Upload>();
+  const partPath = (id: string) => join(dir, id);
+  // A restart loses the records, so partials from before it can never finish
+  const ready = rm(dir, { 'recursive': true, 'force': true }).then(() => mkdir(dir, { 'recursive': true }));
+
+  setInterval(() => {
+    for (const [ id, upload ] of uploads) {
+      if (!upload.busy && Date.now() - upload.touched > ABANDONED_MS) {
+        uploads.delete(id);
+        rm(partPath(id), { 'force': true }).catch(() => undefined);
+      }
+    }
+  }, SWEEP_MS).unref();
+
+  // Another member's upload answers as unknown, the same as one that never existed
+  const ownUpload = (req: Request<{ id: string }>, res: Response) => {
+    const upload = uploads.get(req.params.id);
+    if (!upload || upload.owner !== (res.locals.session as SessionInfo).name) {
+      throw new HttpError(404, 'Unknown upload');
+    }
+    upload.touched = Date.now();
+    return upload;
+  };
+
+  app.post('/uploads', async (req: Request, res: Response) => {
+    const { db, docId, contentType, length } = req.body ?? {};
+    if (
+      // A dot segment would turn the PUT into a database or server URL
+      typeof db !== 'string' || !DB_NAME.test(db) || typeof docId !== 'string' || [ '', '.', '..' ].includes(docId) ||
+      typeof contentType !== 'string' || !contentType.startsWith('multipart/related;') ||
+      !Number.isInteger(length) || length < 1 || length > MAX_LENGTH
+    ) {
+      throw new HttpError(400, 'An upload needs a db, a docId, a multipart/related contentType and a length up to 1 GB');
+    }
+    await ready;
+    const id = randomBytes(16).toString('hex');
+    await writeFile(partPath(id), '');
+    const owner = (res.locals.session as SessionInfo).name;
+    uploads.set(id, { owner, db, docId, contentType, length, 'offset': 0, 'touched': Date.now(), 'busy': false });
+    res.status(201).json({ id });
+  });
+
+  app.get('/uploads/:id', (req: Request<{ id: string }>, res: Response) => {
+    const { offset, result } = ownUpload(req, res);
+    res.status(200).json({ offset, result });
+  });
+
+  // An empty chunk at the full length saves again, after CouchDB couldn't be reached
+  app.patch('/uploads/:id', async (req: Request<{ id: string }>, res: Response) => {
+    const upload = ownUpload(req, res);
+    if (upload.busy || upload.result || Number(req.headers['upload-offset']) !== upload.offset) {
+      throw new HttpError(412, `The upload is at ${upload.offset} bytes`);
+    }
+    if (!(Number(req.headers['content-length']) <= upload.length - upload.offset)) {
+      throw new HttpError(413, 'A chunk needs a Content-Length that stays within the upload\'s length');
+    }
+    const path = partPath(req.params.id);
+    upload.busy = true;
+    try {
+      await pipeline(req, createWriteStream(path, { 'flags': 'a' })).finally(async () => {
+        upload.offset = (await stat(path)).size;
+      });
+      if (upload.offset === upload.length) {
+        upload.result = await putToCouch(upload, path, req.headers);
+        await rm(path);
+      }
+    } finally {
+      upload.busy = false;
+    }
+    res.status(200).json({ 'offset': upload.offset, 'result': upload.result });
+  });
+}

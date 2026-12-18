@@ -1,7 +1,8 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { EMPTY, Observable, Subject, of } from 'rxjs';
-import { catchError, concatMap, filter, finalize, take, takeUntil, tap } from 'rxjs/operators';
+import { EMPTY, Observable, Subject, merge, of } from 'rxjs';
+import { catchError, concatMap, filter, finalize, map, take, takeUntil, tap } from 'rxjs/operators';
 
+import { FileTransfer } from '@shared/database/couchdb.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 
 export type UploadStatus = 'waiting' | 'uploading' | 'saving' | 'failed' | 'saved';
@@ -15,7 +16,8 @@ export interface Upload {
   loaded: number;
   status: UploadStatus;
   stalled: boolean;
-  save: (onProgress: (loaded: number, total: number) => void) => Observable<unknown>;
+  transfer: FileTransfer;
+  save: (transfer: FileTransfer) => Observable<unknown>;
 }
 
 export const stallSeconds = 30;
@@ -35,6 +37,7 @@ export class UploadService {
   saved$ = this.savedUpload.asObservable();
   private queue = new Subject<number>();
   private cancelled = new Subject<number>();
+  private removedUpload = new Subject<string>();
   private nextId = 0;
   private stallTimer: ReturnType<typeof setTimeout>;
   private wakeLock: WakeLockSentinel | null = null;
@@ -46,7 +49,8 @@ export class UploadService {
 
   start({ docId, label, link, bytes, save }: Pick<Upload, 'docId' | 'label' | 'link' | 'bytes' | 'save'>) {
     const id = this.nextId++;
-    this.list.update(list => [ ...list, { id, docId, label, link, bytes, save, loaded: 0, status: 'waiting', stalled: false } ]);
+    const transfer = { onProgress: (loaded: number, total: number) => this.progress(id, loaded, total) };
+    this.list.update(list => [ ...list, { id, docId, label, link, bytes, transfer, save, loaded: 0, status: 'waiting', stalled: false } ]);
     this.queue.next(id);
     this.startedUpload.next(docId);
   }
@@ -55,10 +59,14 @@ export class UploadService {
     return this.list().some(upload => upload.docId === docId && isActive(upload));
   }
 
-  whenSaved(docId: string) {
+  // True once the doc's upload saves, false if it is removed first
+  whenSaved(docId: string): Observable<boolean> {
     return this.list().some(upload => upload.docId === docId && upload.status !== 'saved') ?
-      this.saved$.pipe(filter(savedId => savedId === docId), take(1)) :
-      of(docId);
+      merge(
+        this.saved$.pipe(filter(savedId => savedId === docId), map(() => true)),
+        this.removedUpload.pipe(filter(removedId => removedId === docId), map(() => false))
+      ).pipe(take(1)) :
+      of(true);
   }
 
   retry(id: number) {
@@ -67,12 +75,19 @@ export class UploadService {
   }
 
   remove(id: number) {
-    this.list.update(list => list.filter(upload => upload.id !== id));
+    const upload = this.list().find(item => item.id === id);
+    this.list.update(list => list.filter(item => item.id !== id));
     this.cancelled.next(id);
+    // A newer upload of the same doc keeps its wait going
+    if (upload.status !== 'saved' && !this.list().some(item => item.docId === upload.docId && item.status !== 'saved')) {
+      this.removedUpload.next(upload.docId);
+    }
   }
 
   clear() {
+    const unsaved = this.list().filter(upload => upload.status !== 'saved');
     this.list.set([]);
+    unsaved.forEach(upload => this.removedUpload.next(upload.docId));
   }
 
   private run(id: number) {
@@ -83,7 +98,7 @@ export class UploadService {
     this.patch(id, { status: 'uploading' });
     this.holdWakeLock();
     this.watchForStall(id);
-    return upload.save((loaded, total) => this.progress(id, loaded, total)).pipe(
+    return upload.save(upload.transfer).pipe(
       tap({
         complete: () => {
           this.patch(id, { status: 'saved' });

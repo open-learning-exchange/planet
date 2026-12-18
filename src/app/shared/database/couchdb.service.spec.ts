@@ -2,11 +2,11 @@ import { TestBed } from '@angular/core/testing';
 import { HttpEventType, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { Mock, vi } from 'vitest';
 
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { environment } from '../../../environments/environment';
-import { CouchService } from './couchdb.service';
+import { CouchService, FileTransfer, uploadChunkBytes } from './couchdb.service';
 
 const readBinaryString = (blob: Blob) => new Promise<string>((resolve) => {
   const reader = new FileReader();
@@ -68,19 +68,40 @@ describe('CouchService', () => {
 
   afterEach(() => httpMock.verify());
 
-  const putWithFile = async (doc, files: { [name: string]: File } = { 'a.pdf': file }) => {
-    couchService.putDocumentWithFiles('resources', doc, files).subscribe();
+  const uploadsUrl = `${environment.gatewayAddress}/uploads`;
+  const saved = { ok: true, id: 'res-1', rev: '1-a' };
+  const newTransfer = (): FileTransfer & { onProgress: Mock<FileTransfer['onProgress']> } => ({ onProgress: vi.fn() });
+
+  const startUpload = (doc, files: { [name: string]: File } = { 'a.pdf': file }, transfer = newTransfer()) => {
+    const results = [];
+    const errors = [];
+    couchService.putDocumentWithFiles('resources', doc, files, transfer)
+      .subscribe({ next: res => results.push(res), error: error => errors.push(error.status) });
     httpMock.expectOne(request => request.url.endsWith('/time')).flush(1000);
-    const put = httpMock.expectOne(request => request.method === 'PUT');
-    const boundary = put.request.headers.get('Content-Type').match(/^multipart\/related; boundary="(.+)"$/)[1];
-    const [ , docPart, ...fileParts ] = (await readBinaryString(put.request.body)).split(`--${boundary}`);
-    return { url: put.request.url, sentDoc: JSON.parse(docPart.split('\r\n\r\n')[1]), fileParts };
+    const create = httpMock.expectOne({ method: 'POST', url: uploadsUrl });
+    create.flush({ id: 'up-1' });
+    return { results, errors, transfer, upload: create.request.body };
   };
 
-  it('puts the doc, listing its file as follows, ahead of the file\'s bytes in one multipart request', async () => {
-    const { url, sentDoc, fileParts } = await putWithFile({ _id: 'res-1', _rev: '1-a', _attachments: {} });
+  const expectChunk = (offset: number) => {
+    const patch = httpMock.expectOne({ method: 'PATCH', url: `${uploadsUrl}/up-1` });
+    expect(patch.request.headers.get('Upload-Offset')).toBe(`${offset}`);
+    return patch;
+  };
 
-    expect(url).toBe(`${environment.couchAddress}/resources/res-1`);
+  const putWithFile = async (doc, files?: { [name: string]: File }) => {
+    const { upload } = startUpload(doc, files);
+    const boundary = upload.contentType.match(/^multipart\/related; boundary="(.+)"$/)[1];
+    const patch = expectChunk(0);
+    const [ , docPart, ...fileParts ] = (await readBinaryString(patch.request.body)).split(`--${boundary}`);
+    patch.flush({ offset: upload.length, result: { status: 201, body: saved } });
+    return { upload, sentDoc: JSON.parse(docPart.split('\r\n\r\n')[1]), fileParts };
+  };
+
+  it('sends the doc, listing its file as follows, ahead of the file\'s bytes in one multipart body', async () => {
+    const { upload, sentDoc, fileParts } = await putWithFile({ _id: 'res-1', _rev: '1-a', _attachments: {} });
+
+    expect(upload).toMatchObject({ db: 'resources', docId: 'res-1' });
     expect(sentDoc).toEqual({
       _id: 'res-1', _rev: '1-a', _attachments: { 'a.pdf': { follows: true, content_type: 'application/pdf', length: 4 } }
     });
@@ -101,65 +122,77 @@ describe('CouchService', () => {
     expect(fileParts).toEqual([ '\r\n\r\n\xff\x00\x0d\r\n', '\r\n\r\n\x89\xfe\xff\x0a\r\n', '--' ]);
   });
 
-  it('puts a new doc under one generated id, the same in the URL and the body', async () => {
-    const { url, sentDoc } = await putWithFile({ title: 'A' });
+  it('writes a new doc under one generated id, the same in the upload and the body', async () => {
+    const { upload, sentDoc } = await putWithFile({ title: 'A' });
 
     expect(sentDoc._id).toMatch(/^[0-9a-f]{32}$/);
-    expect(url).toBe(`${environment.couchAddress}/resources/${sentDoc._id}`);
+    expect(upload.docId).toBe(sentDoc._id);
   });
 
-  it('reports the bytes sent while uploading and returns only the response body', () => {
+  it('sends the body in chunks, reporting the bytes sent across them, and returns CouchDB\'s answer', () => {
+    const big = new File([ new Uint8Array(uploadChunkBytes + 10) ], 'big.mp4', { type: 'video/mp4' });
+    const { results, transfer, upload } = startUpload({ _id: 'res-1' }, { 'big.mp4': big });
+
+    const first = expectChunk(0);
+    expect(first.request.body.size).toBe(uploadChunkBytes);
+    expect(first.request.reportProgress).toBe(true);
+    first.event({ type: HttpEventType.UploadProgress, loaded: uploadChunkBytes, total: uploadChunkBytes });
+    first.flush({ offset: uploadChunkBytes });
+    const last = expectChunk(uploadChunkBytes);
+    expect(last.request.body.size).toBe(upload.length - uploadChunkBytes);
+    last.event({ type: HttpEventType.UploadProgress, loaded: 5, total: upload.length - uploadChunkBytes });
+    last.flush({ offset: upload.length, result: { status: 201, body: saved } });
+
+    expect(transfer.onProgress.mock.calls).toEqual([ [ uploadChunkBytes, upload.length ], [ uploadChunkBytes + 5, upload.length ] ]);
+    expect(results).toEqual([ saved ]);
+  });
+
+  it('keeps the upload after a dropped connection, and a retry sends only what the gateway lacks', () => {
+    const { errors, transfer, upload } = startUpload({ _id: 'res-1' });
+    expectChunk(0).error(new ProgressEvent('error'));
+    expect(errors).toEqual([ 0 ]);
     const results = [];
-    const progress = [];
-    couchService.putDocumentWithFiles('resources', { _id: 'res-1' }, { 'a.pdf': file }, (loaded, total) => progress.push([ loaded, total ]))
+
+    couchService.putDocumentWithFiles('resources', { _id: 'res-1' }, { 'a.pdf': file }, transfer).subscribe(res => results.push(res));
+    httpMock.expectOne({ method: 'GET', url: `${uploadsUrl}/up-1` }).flush({ offset: 100 });
+    const rest = expectChunk(100);
+    expect(rest.request.body.size).toBe(upload.length - 100);
+    rest.flush({ offset: upload.length, result: { status: 201, body: saved } });
+
+    expect(results).toEqual([ saved ]);
+  });
+
+  it('returns the stored answer to a retry whose save landed with its response lost, sending nothing again', () => {
+    const transfer = { ...newTransfer(), id: 'up-1', body: new Blob([ 'body' ]) };
+    const results = [];
+
+    couchService.putDocumentWithFiles('resources', { _id: 'res-1', _rev: '2-a' }, { 'a.pdf': file }, transfer)
       .subscribe(res => results.push(res));
-    httpMock.expectOne(request => request.url.endsWith('/time')).flush(1000);
-    const put = httpMock.expectOne(request => request.method === 'PUT');
-    expect(put.request.reportProgress).toBe(true);
+    httpMock.expectOne({ method: 'GET', url: `${uploadsUrl}/up-1` }).flush({ offset: 4, result: { status: 201, body: saved } });
 
-    put.event({ type: HttpEventType.UploadProgress, loaded: 0, total: 300 });
-    put.event({ type: HttpEventType.UploadProgress, loaded: 300, total: 300 });
-    put.flush({ ok: true, id: 'res-1', rev: '1-a' });
-
-    expect(progress).toEqual([ [ 0, 300 ], [ 300, 300 ] ]);
-    expect(results).toEqual([ { ok: true, id: 'res-1', rev: '1-a' } ]);
+    expect(results).toEqual([ saved ]);
   });
 
-  const conflict = (landed) => {
+  it('passes CouchDB\'s refusal on as an error, and a retry starts a new upload', () => {
+    const { errors, transfer } = startUpload({ _id: 'res-1' });
+    expectChunk(0).flush({ offset: 100, result: { status: 409, body: { error: 'conflict' } } });
+
+    expect(errors).toEqual([ 409 ]);
+    expect(transfer.id).toBeUndefined();
+  });
+
+  it('starts a new upload on a retry once the gateway no longer knows the old one', () => {
+    const transfer = { ...newTransfer(), id: 'up-0', body: new Blob([ 'body' ]) };
     const results = [];
-    const errors = [];
-    couchService.putDocumentWithFiles('resources', { _id: 'res-1', _rev: '2-a' }, { 'a.pdf': file })
-      .subscribe({ next: res => results.push(res), error: error => errors.push(error.status) });
+
+    couchService.putDocumentWithFiles('resources', { _id: 'res-1' }, { 'a.pdf': file }, transfer).subscribe(res => results.push(res));
+    httpMock.expectOne({ method: 'GET', url: `${uploadsUrl}/up-0` }).flush({}, { status: 404, statusText: 'Not Found' });
     httpMock.expectOne(request => request.url.endsWith('/time')).flush(1000);
-    httpMock.expectOne(request => request.method === 'PUT').flush({ error: 'conflict' }, { status: 409, statusText: 'Conflict' });
-    httpMock.expectOne(request => request.method === 'GET' && request.url.endsWith('/resources/res-1')).flush(landed);
-    return { results, errors };
-  };
+    httpMock.expectOne({ method: 'POST', url: uploadsUrl }).flush({ id: 'up-1' });
+    expectChunk(0).flush({ offset: 100, result: { status: 201, body: saved } });
 
-  it('takes an edit\'s conflict as its own landed write when the next revision holds its files from that revision', () => {
-    const landed = { _id: 'res-1', _rev: '3-b', _attachments: { 'a.pdf': { stub: true, length: 4, revpos: 3 } } };
-    const { results, errors } = conflict(landed);
-
-    expect(results).toEqual([ { ok: true, id: 'res-1', rev: '3-b' } ]);
-    expect(errors).toEqual([]);
-  });
-
-  it('keeps the conflict when the next revision is another member\'s edit', () => {
-    const edited = { _id: 'res-1', _rev: '3-b', _attachments: { 'a.pdf': { stub: true, length: 4, revpos: 2 } } };
-    const { results, errors } = conflict(edited);
-
-    expect(results).toEqual([]);
-    expect(errors).toEqual([ 409 ]);
-  });
-
-  it('hands a create\'s conflict to the caller without reading the doc', () => {
-    const errors = [];
-    couchService.putDocumentWithFiles('resources', { _id: 'res-1' }, { 'a.pdf': file })
-      .subscribe({ error: error => errors.push(error.status) });
-    httpMock.expectOne(request => request.url.endsWith('/time')).flush(1000);
-    httpMock.expectOne(request => request.method === 'PUT').flush({ error: 'conflict' }, { status: 409, statusText: 'Conflict' });
-
-    expect(errors).toEqual([ 409 ]);
+    expect(results).toEqual([ saved ]);
+    expect(transfer.id).toBe('up-1');
   });
 
   it('returns the bulk docs response without failing', () => {

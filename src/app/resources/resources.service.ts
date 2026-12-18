@@ -7,7 +7,7 @@ import { UserService } from '@shared/auth/user.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { StateService } from '@shared/state.service';
 import { TagsService } from '@shared/forms/tags/tags.service';
-import { CouchService } from '@shared/database/couchdb.service';
+import { CouchService, FileTransfer } from '@shared/database/couchdb.service';
 import { findDocuments } from '@shared/database/mango-queries';
 
 import { UsersService } from '../users/users.service';
@@ -117,13 +117,13 @@ export class ResourcesService {
     }));
   }
 
-  updateResource(resourceInfo, files, { newTags, existingTags } = { newTags: [], existingTags: [] }, onProgress?) {
+  updateResource(resourceInfo, files, { newTags, existingTags } = { newTags: [], existingTags: [] }, transfer?: FileTransfer) {
     const resource = { createdDate: this.couchService.datePlaceholder, ...resourceInfo };
-    return this.writeResource(resource, files, onProgress).pipe(
+    return this.writeResource(resource, files, transfer).pipe(
       map((resourceRes) => ({ resourceRes, savedTags: existingTags })),
       // A 409 on a create means an earlier attempt from this form landed
       catchError((error) => error.status === 409 && !resource._rev ?
-        this.replaceLandedCreate(resource, files, error, onProgress) :
+        this.replaceLandedCreate(resource, files, error, transfer) :
         throwError(() => error)
       ),
       switchMap(({ resourceRes, savedTags }) => forkJoin([
@@ -134,13 +134,13 @@ export class ResourcesService {
     );
   }
 
-  private writeResource(resource, files, onProgress?) {
+  private writeResource(resource, files, transfer?: FileTransfer) {
     return Object.keys(files).length ?
-      this.couchService.putDocumentWithFiles(this.dbName, resource, files, onProgress) :
+      this.couchService.putDocumentWithFiles(this.dbName, resource, files, transfer) :
       this.couchService.updateDocument(this.dbName, resource);
   }
 
-  private replaceLandedCreate(resource, files, conflict, onProgress?) {
+  private replaceLandedCreate(resource, files, conflict, transfer?: FileTransfer) {
     return forkJoin([
       this.couchService.get(`${this.dbName}/${resource._id}`),
       this.couchService.findAll('tags', findDocuments({ docType: 'link', db: this.dbName, linkId: resource._id }))
@@ -150,7 +150,7 @@ export class ResourcesService {
         if (!_rev.startsWith('1-')) {
           return throwError(() => conflict);
         }
-        return this.writeResource({ ...resource, _rev }, files, onProgress).pipe(
+        return this.writeResource({ ...resource, _rev }, files, transfer).pipe(
           map((resourceRes) => ({ resourceRes, savedTags: links.map((tagLink) => ({ tagId: tagLink.tagId, tagLink })) }))
         );
       })

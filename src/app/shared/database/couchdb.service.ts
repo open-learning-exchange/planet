@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpHeaders, HttpClient, HttpRequest, HttpEvent, HttpEventType, HttpResponse } from '@angular/common/http';
+import { HttpHeaders, HttpClient, HttpRequest, HttpEvent, HttpEventType, HttpResponse, HttpErrorResponse } from '@angular/common/http';
 import { Observable, of, empty, throwError, forkJoin } from 'rxjs';
 import { catchError, map, expand, toArray, flatMap, switchMap, tap, filter } from 'rxjs/operators';
 
@@ -10,6 +10,25 @@ import { environment } from '../../../environments/environment';
 import { findDocuments } from './mango-queries';
 
 class DatePlaceholder {}
+
+// About 8 s at the 0.6 MB/s measured on planet.gt, well under Cloudflare's 120 s
+export const uploadChunkBytes = 5 * 1024 * 1024;
+
+export interface FileTransfer {
+  onProgress: (loaded: number, total: number) => void;
+  id?: string;
+  body?: Blob;
+}
+
+interface UploadResult {
+  status: number;
+  body: any;
+}
+
+interface UploadPosition {
+  offset: number;
+  result?: UploadResult;
+}
 
 @Injectable({
   providedIn: 'root'
@@ -79,7 +98,28 @@ export class CouchService {
     return this.formatHttpReq(this.http.get(url, { ...httpOpts, responseType: 'blob' as const })) as Observable<Blob>;
   }
 
-  putDocumentWithFiles(db: string, doc: any, files: { [name: string]: File }, onProgress = (loaded: number, total: number) => {}) {
+  // The multipart body goes through the gateway in chunks; the transfer keeps its upload id and body across retries
+  putDocumentWithFiles(db: string, doc: any, files: { [name: string]: File }, transfer: FileTransfer) {
+    // A gateway restart or the daily sweep forgets the upload, so it starts again from the first byte
+    const position: Observable<UploadPosition> = transfer.id ?
+      this.http.get<UploadPosition>(`${this.gatewayUrl}/uploads/${transfer.id}`, { withCredentials: true }).pipe(
+        catchError(error => error.status === 404 ? this.startTransfer(db, doc, files, transfer) : throwError(() => error))
+      ) :
+      this.startTransfer(db, doc, files, transfer);
+    return this.formatHttpReq(position.pipe(
+      switchMap(start => this.sendFrom(transfer, start)),
+      switchMap(({ status, body }) => {
+        if (status < 300) {
+          return of(body);
+        }
+        // CouchDB refused the write, so the stored bytes are spent and a retry starts a new upload
+        transfer.id = undefined;
+        return throwError(() => new HttpErrorResponse({ status, error: body }));
+      })
+    ));
+  }
+
+  private startTransfer(db: string, doc: any, files: { [name: string]: File }, transfer: FileTransfer) {
     const boundary = this.randomId();
     return this.currentTime().pipe(
       switchMap((date) => {
@@ -91,38 +131,44 @@ export class CouchService {
         };
         const docWithFiles = { ...this.fillInDateFields(doc, date), _id: doc._id || this.randomId(), _attachments };
         // CouchDB pairs the file parts with the follows entries in the order the JSON lists them
-        const body = new Blob([
+        transfer.body = new Blob([
           `--${boundary}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(docWithFiles)}\r\n`,
           ...Object.keys(_attachments).filter(name => Object.hasOwn(files, name))
             .flatMap(name => [ `--${boundary}\r\n\r\n`, files[name], '\r\n' ]),
           `--${boundary}--`
         ]);
-        const headers = { 'Content-Type': `multipart/related; boundary="${boundary}"` };
-        const opts = this.setOpts({ headers, observe: 'events', reportProgress: true });
-        return this.couchDBReq('put', `${db}/${encodeURIComponent(docWithFiles._id)}`, opts, body).pipe(
-          tap((event: HttpEvent<any>) => {
-            if (event.type === HttpEventType.UploadProgress) {
-              onProgress(event.loaded, event.total);
-            }
-          }),
-          filter((event: HttpEvent<any>): event is HttpResponse<any> => event.type === HttpEventType.Response),
-          map(response => response.body),
-          catchError(error => error.status === 409 && doc._rev ? this.landedEdit(db, docWithFiles, files, error) : throwError(() => error))
-        );
+        const contentType = `multipart/related; boundary="${boundary}"`;
+        const upload = { db, docId: docWithFiles._id, contentType, length: transfer.body.size };
+        return this.http.post<{ id: string }>(`${this.gatewayUrl}/uploads`, upload, this.defaultOpts);
+      }),
+      map(({ id }) => {
+        transfer.id = id;
+        return { offset: 0 };
       })
     );
   }
 
-  private landedEdit(db: string, doc: any, files: { [name: string]: File }, conflict) {
-    return this.get(`${db}/${encodeURIComponent(doc._id)}`).pipe(switchMap((landed: any) => {
-      const generation = parseInt(landed._rev, 10);
-      const holdsFiles = Object.entries(files).every(([ name, file ]) =>
-        landed._attachments?.[name]?.length === file.size && landed._attachments[name].revpos === generation
-      );
-      return generation === parseInt(doc._rev, 10) + 1 && holdsFiles ?
-        of({ ok: true, id: landed._id, rev: landed._rev }) :
-        throwError(() => conflict);
-    }));
+  private sendFrom(transfer: FileTransfer, { offset, result }: UploadPosition): Observable<UploadResult> {
+    if (result) {
+      return of(result);
+    }
+    const size = transfer.body.size;
+    return this.http.patch<UploadPosition>(
+      `${this.gatewayUrl}/uploads/${transfer.id}`,
+      transfer.body.slice(offset, Math.min(offset + uploadChunkBytes, size)),
+      {
+        headers: { 'Content-Type': 'application/offset+octet-stream', 'Upload-Offset': `${offset}` },
+        withCredentials: true, observe: 'events', reportProgress: true
+      }
+    ).pipe(
+      tap((event: HttpEvent<UploadPosition>) => {
+        if (event.type === HttpEventType.UploadProgress) {
+          transfer.onProgress(offset + event.loaded, size);
+        }
+      }),
+      filter((event): event is HttpResponse<UploadPosition> => event.type === HttpEventType.Response),
+      switchMap(response => this.sendFrom(transfer, response.body))
+    );
   }
 
   randomId() {
