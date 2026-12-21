@@ -90,6 +90,15 @@ describe('PlanetTagInputDialogComponent', () => {
     expect(tagUpdate.mock.calls).toEqual([ [ 'parent_a', true, false ], [ 'parent', true, false ] ]);
   });
 
+  it('keeps the collection when a search hides its other selected subcollections', () => {
+    createComponent('add', [ 'parent', 'parent_a', 'parent_b' ]);
+    component.updateFilter('sub a');
+    fixture.detectChanges();
+    row('sub a').click();
+
+    expect(tagUpdate).toHaveBeenCalledExactlyOnceWith('parent_a', false, false);
+  });
+
   it('removes the selected subcollections with their collection', () => {
     createComponent('add', [ 'parent', { tagId: 'parent_a', indeterminate: true } ]);
     row('parent').click();

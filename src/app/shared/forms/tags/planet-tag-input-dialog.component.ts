@@ -184,7 +184,8 @@ export class PlanetTagInputDialogComponent {
       this.data.tagUpdate(id, this.selected.get(id), tagOne);
     };
     updateTag(tagId);
-    if (parentTag && (newState || parentTag.subTags.every(sub => !this.selected.get(sub._id)))) {
+    const siblings = parentTag && this.data.tags.find(tag => tag._id === parentTag._id).subTags;
+    if (parentTag && (newState || siblings.every(sub => !this.selected.get(sub._id)))) {
       updateTag(parentTag._id);
     }
     if (!this.selected.get(tagId)) {
