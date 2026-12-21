@@ -36,7 +36,7 @@ import { CustomValidators } from '../../validators/custom-validators';
 import { ValidatorService } from '../../validators/validator.service';
 import * as constants from '../courses.constants';
 import { CoursesService } from '../courses.service';
-import { stepNumberMap } from '../courses.utils';
+import { stepNumberMap, stepOrderSignature } from '../courses.utils';
 import { CoursesStepComponent } from './courses-step.component';
 
 interface CourseFormModel {
@@ -73,7 +73,7 @@ export class CoursesAddComponent implements OnInit, OnDestroy {
   private isSaved = false;
   private stepsChange$ = new Subject<any[]>();
   private initialState = '';
-  private stepOriginRev: string | null = null;
+  private stepOriginSignature: string | null = null;
   #steps = [];
   existingCoverAttachments: ExistingAttachment[] = [];
   private coverState: AttachmentInputState = { retained: [], removed: [], added: [] };
@@ -106,7 +106,11 @@ export class CoursesAddComponent implements OnInit, OnDestroy {
       images: [ ...(step.description?.images ?? []), ...(step.images || []) ],
       passingRequired: !!step.passingRequired
     }));
-    this.coursesService.course = { form: this.courseForm.value, steps: this.#steps };
+    this.coursesService.course = {
+      form: this.courseForm.value,
+      steps: this.#steps,
+      stepOriginSignature: this.stepOriginSignature
+    };
     this.stepsChange$.next(value);
   }
 
@@ -159,16 +163,19 @@ export class CoursesAddComponent implements OnInit, OnDestroy {
       const initialSteps = this.pageType === 'Edit' && draft === undefined ?
         this.tagStepOrigins(saved.steps) :
         doc.steps;
-      this.stepOriginRev = this.pageType !== 'Edit' ?
+      this.stepOriginSignature = this.pageType !== 'Edit' ?
         null :
         draft === undefined ?
-          (saved._rev || null) :
-          (typeof draft.stepOriginRev === 'string' ? draft.stepOriginRev : null);
+          stepOrderSignature(saved.steps) :
+          (typeof draft.stepOriginSignature === 'string' ? draft.stepOriginSignature : null);
       this.setInitialTags(tags, this.documentInfo, draft);
       this.setFormAndSteps({ form: doc, steps: initialSteps, tags: doc.tags, initialTags: this.coursesService.course.initialTags });
       this.setInitialState();
       if (continued) {
         // Baseline is the stored course or draft, so an unchanged return writes no draft
+        this.stepOriginSignature = typeof continuedCourse.stepOriginSignature === 'string' ?
+          continuedCourse.stepOriginSignature :
+          null;
         this.setFormAndSteps(continuedCourse);
         this.existingCoverAttachments = continuedCoverState.retained;
         this.coverUploadComponent.addFiles(continuedCoverState.added.map(({ file }) => file));
@@ -266,7 +273,7 @@ export class CoursesAddComponent implements OnInit, OnDestroy {
         return;
       }
       const course = this.convertMarkdownImagesText({ ...value, images: this.images }, steps);
-      this.coursesService.course = { form: course, steps: course.steps, tags };
+      this.coursesService.course = { form: course, steps: course.steps, tags, stepOriginSignature: this.stepOriginSignature };
       const currentState = JSON.stringify({
         form: this.courseForm.value,
         steps: this.stripStepOrigins(this.steps),
@@ -277,7 +284,7 @@ export class CoursesAddComponent implements OnInit, OnDestroy {
           ...course,
           tags: this.tags.value,
           initialTags: this.coursesService.course.initialTags,
-          ...(this.stepOriginRev ? { stepOriginRev: this.stepOriginRev } : {})
+          ...(this.stepOriginSignature !== null ? { stepOriginSignature: this.stepOriginSignature } : {})
         }, this.courseId);
         this.draftExists = true;
         this.setInitialState();
@@ -347,7 +354,9 @@ export class CoursesAddComponent implements OnInit, OnDestroy {
     if (courseInfo.createdDate.constructor === Object) {
       courseInfo.createdDate = this.couchService.datePlaceholder;
     }
-    const stepMap = this.stepOriginRev && this.stepOriginRev === this.savedCourse?._rev ? stepNumberMap(this.steps) : null;
+    const stepMap = this.stepOriginSignature !== null && this.stepOriginSignature === stepOrderSignature(this.savedCourse?.steps) ?
+      stepNumberMap(this.steps) :
+      null;
     const oldStepCount = this.savedCourse?.steps?.length || 0;
     const newCourse: any = {
       ...this.convertMarkdownImagesText({ ...courseInfo, images: this.images }, this.stripStepOrigins(this.steps)),
@@ -458,7 +467,7 @@ export class CoursesAddComponent implements OnInit, OnDestroy {
   private executeDeleteDraft() {
     this.coverUploadComponent?.clear();
     if (this.savedCourse) {
-      this.stepOriginRev = this.savedCourse._rev || null;
+      this.stepOriginSignature = stepOrderSignature(this.savedCourse.steps);
       this.setFormAndSteps({
         form: this.savedCourse,
         steps: this.tagStepOrigins(this.savedCourse.steps || []),
@@ -466,7 +475,7 @@ export class CoursesAddComponent implements OnInit, OnDestroy {
       });
       this.setExistingCover(this.savedCourse);
     } else {
-      this.stepOriginRev = null;
+      this.stepOriginSignature = null;
       this.setFormAndSteps({
         form: { courseTitle: '', description: '', languageOfInstruction: '', gradeLevel: '', subjectLevel: '' },
         steps: [],

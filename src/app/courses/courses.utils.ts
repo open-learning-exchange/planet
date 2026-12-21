@@ -45,6 +45,14 @@ export const stepLocked = (steps: any[], progress: any[], stepIndex: number) => 
   return blocking > -1 && stepIndex > blocking;
 };
 
+export const stepOrderSignature = (steps: any[] = []): string =>
+  JSON.stringify((steps || []).map(step => [
+    step?.stepTitle ?? '',
+    step?.description?.text ?? step?.description ?? '',
+    step?.exam?._id ?? '',
+    step?.survey?._id ?? ''
+  ]));
+
 export const stepNumberMap = (steps: any[]): Map<number, number> => {
   const map = new Map<number, number>();
   (steps || []).forEach((step, index) => {

@@ -1,4 +1,4 @@
-import { remapCourseProgressDocs, stepNumberMap, surveyButtonText } from './courses.utils';
+import { remapCourseProgressDocs, stepNumberMap, stepOrderSignature, surveyButtonText } from './courses.utils';
 
 describe('surveyButtonText', () => {
   const response = (status: string, answers: any[] = [], rev = '2-b') => ({ parentId: 's1@c1', parent: { _rev: rev }, status, answers });
@@ -49,5 +49,16 @@ describe('remapCourseProgressDocs', () => {
     expect(remapCourseProgressDocs(docs, stepMap, 3)).toEqual([
       { _id: 'p2', stepNum: 3, passed: false, updatedDate: 2000 }
     ]);
+  });
+});
+
+describe('stepOrderSignature', () => {
+  it('stays equal across exam revision edits and changes when step order changes', () => {
+    const stepA = { stepTitle: 'Step A', description: 'Intro', exam: { _id: 'exam-1', _rev: '1-a' } };
+    const stepB = { stepTitle: 'Step B', description: '', survey: { _id: 'survey-1' } };
+    const editedA = { ...stepA, exam: { _id: 'exam-1', _rev: '2-b', questions: [ { body: 'Q' } ] } };
+
+    expect(stepOrderSignature([ editedA, stepB ])).toBe(stepOrderSignature([ stepA, stepB ]));
+    expect(stepOrderSignature([ stepB, stepA ])).not.toBe(stepOrderSignature([ stepA, stepB ]));
   });
 });
