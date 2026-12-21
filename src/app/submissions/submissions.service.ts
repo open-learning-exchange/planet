@@ -1,7 +1,7 @@
 import { Inject, Injectable, LOCALE_ID } from '@angular/core';
 import { formatDate as formatLocaleDate } from '@angular/common';
-import { Observable, Subject, of, firstValueFrom, forkJoin, lastValueFrom } from 'rxjs';
-import { filter, finalize, map, switchMap, tap } from 'rxjs/operators';
+import { Observable, Subject, of, firstValueFrom, forkJoin } from 'rxjs';
+import { map, switchMap } from 'rxjs/operators';
 import type { ChartConfiguration } from 'chart.js';
 
 import { findDocuments } from '@shared/database/mango-queries';
@@ -13,8 +13,6 @@ import { ageFromUser, dedupeShelfReduce, normalizeMarkdownWhitespace, toProperCa
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { DialogFormValueMap } from '@shared/dialogs/dialogs-form.service';
-import { AiChatService } from '@shared/ai/ai-chat.service';
-import { surveyAnalysisPrompt } from '@shared/ai/ai-prompts.constants';
 import { loadChart, createChartCanvas, registerablesByType, renderNoDataPlaceholder } from '@shared/charts/chart.utils';
 import { valueLabelsPlugin } from '@shared/charts/chart-value-labels';
 import { PdfService } from '@shared/export/pdf.service';
@@ -23,11 +21,12 @@ import { getGenderLabel } from '@shared/demographics/gender.constants';
 
 import { CoursesService } from '../courses/courses.service';
 import { attemptPasses, questionMarks } from '../courses/courses.utils';
+import { questionLabel } from '../exams/exams.utils';
 import { ManagerService } from '../manager-dashboard/manager.service';
 import { attachNamesToPlanets, codeToPlanetName, fullLabel } from '../manager-dashboard/reports/reports.utils';
 import { environment } from '../../environments/environment';
 import { aggregateSurvey, isChartable, percent } from './survey-aggregates';
-import { surveyAnalysisPayload } from './survey-analysis';
+import { SurveyAnalysis, isOutdated, questionAnalyses } from './survey-analysis.service';
 import { SurveyChart, questionChart } from './survey-charts';
 
 export interface SurveyPdfOptions extends DialogFormValueMap {
@@ -62,7 +61,6 @@ export class SubmissionsService {
     private planetMessageService: PlanetMessageService,
     private dialogsLoadingService: DialogsLoadingService,
     private managerService: ManagerService,
-    private chatService: AiChatService,
     private pdfService: PdfService,
     private markdownRenderer: MarkdownRenderService,
     @Inject(LOCALE_ID) private localeId: string
@@ -432,18 +430,31 @@ export class SubmissionsService {
     }
   }
 
-  async buildAnalysisSection(exam, updatedSubmissions, docContent) {
-    const analysisPayload = await this.analyseResponses(exam, updatedSubmissions);
+  buildAnalysisSection(survey, saved: SurveyAnalysis, submissions: any[], docContent) {
+    const { responses, completedAt, analysis } = saved;
+    const { summary, correlations, recommendations } = analysis;
+    const questions = questionAnalyses(survey.questions, analysis).map(({ index, question, analysis: text }) => [
+      `### ${index + 1}: ${questionLabel(this.markdownRenderer, question.body)}`, text ?? `*${$localize`No analysis for this question.`}*`
+    ]);
+    const analysed = $localize`Responses analysed: ${responses}:responses:, on ${fullLabel(completedAt, this.localeId)}:date:`;
+    const changed = $localize` (the responses have changed since; ${submissions.length}:shown: shown now)`;
+    const markdown = [
+      `*${analysed}${isOutdated(saved, submissions) ? changed : ''}*`,
+      `## ${$localize`Summary`}`, summary,
+      `## ${$localize`Questions`}`, ...questions.flat(),
+      `## ${$localize`Relationships between answers`}`, correlations,
+      `## ${$localize`Recommendations and insights`}`, recommendations
+    ].join('\n\n');
     this.setHeader(docContent, $localize`AI Analysis`);
     docContent.push({
-      html: this.markdownRenderer.render(normalizeMarkdownWhitespace(analysisPayload.chat), '', 'chat'),
+      html: this.markdownRenderer.render(normalizeMarkdownWhitespace(markdown), '', 'chat'),
       margin: [ 0, 10, 0, 10 ]
     });
   }
 
   async exportSurveyPdf(
     survey, submissions: any[], { includeCharts, includeResponses, includeAnalysis }: SurveyPdfOptions, filterLabel: string,
-    teamNames: Map<string, string>
+    teamNames: Map<string, string>, analysis?: SurveyAnalysis
   ) {
     try {
       const docContent: any[] = [
@@ -456,8 +467,8 @@ export class SubmissionsService {
       if (includeCharts) {
         await this.buildChartSection(survey, submissions, docContent);
       }
-      if (includeAnalysis) {
-        await this.buildAnalysisSection(survey, submissions, docContent);
+      if (includeAnalysis && analysis) {
+        this.buildAnalysisSection(survey, analysis, submissions, docContent);
       }
       if (includeResponses) {
         const planets = attachNamesToPlanets(await firstValueFrom(this.managerService.getChildPlanets(true)));
@@ -549,28 +560,4 @@ export class SubmissionsService {
     }
   }
 
-  async analyseResponses(survey: any, submissions: any[]) {
-    let response;
-    try {
-      const language = new Intl.DisplayNames(this.localeId, { type: 'language' }).of(this.localeId);
-      const payload = JSON.stringify(surveyAnalysisPayload(survey, submissions));
-      const status = this.dialogsLoadingService.status;
-      const final = await lastValueFrom(this.chatService.streamPrompt({
-        content: surveyAnalysisPrompt(language, payload),
-        save: false
-      }).pipe(
-        tap(message => status.set(message.type === 'thinking' ? $localize`AI is thinking...` : $localize`AI is writing...`)),
-        finalize(() => status.set(null)),
-        filter(message => message.type === 'final')
-      ));
-      response = { chat: final.completionText };
-
-      this.planetMessageService.showMessage($localize`AI analysis completed successfully.`);
-    } catch (error) {
-      const message = $localize`Error analyzing responses: ${error.message}`;
-      this.planetMessageService.showAlert(message);
-      response = { chat: message };
-    }
-    return response;
-  }
 }

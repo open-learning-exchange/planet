@@ -129,6 +129,9 @@
         (filterAnswer)="filterAnswer($event)"></planet-submissions-results>
     } @else if (surveyView === 'data') {
       <planet-submissions-data [survey]="survey" [submissions]="submissions.filteredData" [teamNames]="teamNames"></planet-submissions-data>
+    } @else if (surveyView === 'analysis') {
+      <planet-submissions-analysis [surveyId]="surveyId" [survey]="survey" [submissions]="submissions.filteredData" [filter]="analysisFilter"
+        (showChart)="showAnalysisChart($event)"></planet-submissions-analysis>
     }
     <mat-table #table class="card-mode" [class.min-width-table]="!isDialog" [class.hidden]="surveyView !== 'responses'"
       [class.no-name-column]="!displayedColumns.includes('name')" [dataSource]="submissions" matSort [matSortDisableClear]="true">

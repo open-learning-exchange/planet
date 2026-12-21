@@ -5,13 +5,11 @@
       <div [ngClass]="{ 'checkbox-wrapper': field.type === 'checkbox' || field.type === 'toggle' || field.type === 'markdown' }">
         <!--checkbox field-->
         @if (field.type === 'checkbox') {
-          <mat-checkbox
-            formControlName="{{field.name}}"
-            [disabled]="field.disabled"
-            [matTooltip]="field.tooltip || ''"
-            [matTooltipDisabled]="!field.tooltip">
-            {{field.placeholder}}
-          </mat-checkbox>
+          <span [matTooltip]="field.tooltip || ''" [matTooltipDisabled]="!field.tooltip">
+            <mat-checkbox formControlName="{{field.name}}" [disabled]="field.disabled">
+              {{field.placeholder}}
+            </mat-checkbox>
+          </span>
         }
         <!-- input field -->
         @if (field.type === 'textbox' && !field.suggestions?.length) {

@@ -7,14 +7,16 @@ import { findDocuments } from '@shared/database/mango-queries';
 import { SubmissionsComponent, surveyResultFields } from './submissions.component';
 
 describe('SubmissionsComponent', () => {
+  const userService = { isBetaEnabled: () => false };
   const createComponent = () => new SubmissionsComponent(
     {} as any,
     { snapshot: { paramMap: { get: vi.fn().mockReturnValue(null) } } } as any,
     {} as any,
-    {} as any,
+    userService as any,
     {} as any,
     { configuration: {} } as any,
     { start: vi.fn() } as any,
+    {} as any,
     {} as any,
     {} as any,
     {} as any,
@@ -31,9 +33,9 @@ describe('SubmissionsComponent', () => {
       post: vi.fn().mockReturnValue(of({ docs: [ { parent: sentSurvey } ] }))
     };
     const component = new SubmissionsComponent(
-      {} as any, { snapshot: { paramMap: convertToParamMap({ surveyId: 'nation-survey' }) } } as any, {} as any, {} as any,
-      {} as any, { configuration: {} } as any, { start: vi.fn() } as any, couchService as any, {} as any, {} as any, {} as any,
-      {} as any, {} as any, {} as any
+      {} as any, { snapshot: { paramMap: convertToParamMap({ surveyId: 'nation-survey' }) } } as any, {} as any, userService as any,
+      {} as any, { configuration: {} } as any, { start: vi.fn() } as any, couchService as any, {} as any, {} as any,
+      {} as any, {} as any, {} as any, {} as any, {} as any
     );
 
     (component as any).loadSurvey();
@@ -110,11 +112,12 @@ describe('SubmissionsComponent', () => {
       queryParamMap
     } as any,
     { submissionsUpdated$: new Subject(), updateSubmissions: vi.fn(), questionTitle: () => '' } as any,
-    {} as any,
+    userService as any,
     { requestCourses: vi.fn(), coursesListener$: () => new Subject() } as any,
     { configuration: {} } as any,
     { start: vi.fn() } as any,
     { get: () => new Subject(), findAll: () => new Subject() } as any,
+    {} as any,
     {} as any,
     {} as any,
     {} as any,
@@ -258,11 +261,12 @@ describe('SubmissionsComponent', () => {
         queryParamMap: new BehaviorSubject(convertToParamMap({ team: 'team-b' }))
       } as any,
       { submissionsUpdated$, updateSubmissions, submissionName: () => 'Collector' } as any,
-      {} as any,
+      userService as any,
       { requestCourses: vi.fn(), coursesListener$: () => courses$ } as any,
       { configuration: {} } as any,
       { start: vi.fn(), stop: vi.fn() } as any,
       { get: () => new Subject(), findAll } as any,
+      {} as any,
       {} as any,
       {} as any,
       {} as any,

@@ -1,4 +1,6 @@
-import { Component, OnInit, ViewChild, AfterViewChecked, OnDestroy, Input, Output, EventEmitter } from '@angular/core';
+import {
+  Component, OnInit, ViewChild, AfterViewChecked, OnDestroy, Input, Output, EventEmitter, Injector, afterNextRender
+} from '@angular/core';
 import { MatPaginator } from '@angular/material/paginator';
 import { MatSort, MatSortHeader } from '@angular/material/sort';
 import {
@@ -6,8 +8,8 @@ import {
   MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, MatNoDataRow
 } from '@angular/material/table';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
-import { catchError, map, take, takeUntil } from 'rxjs/operators';
-import { Subject, Subscription, zip } from 'rxjs';
+import { catchError, map, takeUntil } from 'rxjs/operators';
+import { Subject, Subscription, of, zip } from 'rxjs';
 import { NgClass, DatePipe, KeyValuePipe } from '@angular/common';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconButton, MatButton } from '@angular/material/button';
@@ -26,7 +28,6 @@ import {
   composeFilterFunctions, filterDropdowns, dropdownsFill, filterSpecificFieldsByWord, filterSpecificFieldsHybrid
 } from '@shared/tables/table.helpers';
 import { appSourceLabel } from '@shared/android/app-source';
-import { AiChatService } from '@shared/ai/ai-chat.service';
 import { UserService } from '@shared/auth/user.service';
 import { CouchService } from '@shared/database/couchdb.service';
 import { findDocuments } from '@shared/database/mango-queries';
@@ -46,6 +47,8 @@ import { formatDate, parseDate } from '@shared/utils';
 import { SubmissionsService, SurveyPdfOptions, submissionTeamId } from './submissions.service';
 import { AnswerPick, SubmissionsResultsComponent } from './submissions-results.component';
 import { SubmissionsDataComponent } from './submissions-data.component';
+import { SubmissionsAnalysisComponent } from './submissions-analysis.component';
+import { SurveyAnalysisService, isOutdated } from './survey-analysis.service';
 import { AnswerFilter, AnswerQuestion, SurveyAnswerFiltersComponent } from './survey-answer-filters.component';
 import { chartableQuestionIndexes, choiceOptions, choicePicker } from './survey-aggregates';
 import { CoursesService } from '../courses/courses.service';
@@ -132,6 +135,7 @@ export const surveyResultFields = [
     MatDateRangePicker,
     SubmissionsResultsComponent,
     SubmissionsDataComponent,
+    SubmissionsAnalysisComponent,
     SurveyAnswerFiltersComponent,
     SearchFieldComponent
   ]
@@ -165,11 +169,12 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   activeFilters: ActiveFilter[] = [];
   defaultType = 'exam';
   surveyId: string | null = null;
-  surveyView: 'responses' | 'charts' | 'data' = 'responses';
+  surveyView: 'responses' | 'charts' | 'data' | 'analysis' = 'responses';
   readonly surveyViews: ViewSwitchOption<SubmissionsComponent['surveyView']>[] = [
     { value: 'responses', label: $localize`Responses`, icon: 'view_list' },
     { value: 'charts', label: $localize`Charts`, icon: 'insert_chart' },
-    { value: 'data', label: $localize`Data`, icon: 'grid_on' }
+    { value: 'data', label: $localize`Data`, icon: 'grid_on' },
+    ...(this.userService.isBetaEnabled() ? [ { value: 'analysis' as const, label: $localize`Analysis`, icon: 'lightbulb_outline' } ] : [])
   ];
   readonly isMobile = this.deviceInfoService.isMobile;
   surveyFilter: { from: Date | null, to: Date | null, teamId: string } = { from: null, to: null, teamId: '' };
@@ -196,10 +201,11 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
     private couchService: CouchService,
     private planetMessageService: PlanetMessageService,
     private dialogsFormService: DialogsFormService,
-    private chatService: AiChatService,
     private fb: NonNullableFormBuilder,
     private csvService: CsvService,
-    private deviceInfoService: DeviceInfoService
+    private deviceInfoService: DeviceInfoService,
+    private surveyAnalysisService: SurveyAnalysisService,
+    private injector: Injector
   ) {
     this.dialogsLoadingService.start();
     this.surveyId = this.route.snapshot.paramMap.get('surveyId');
@@ -413,18 +419,29 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
     this.submissions.filter = this.submissions.filter || ' ';
     this.setActiveFilters();
     if (this.surveyId) {
-      const { from, to, teamId } = this.surveyFilter;
-      this.router.navigate([], {
-        relativeTo: this.route,
-        queryParams: {
-          from: from ? formatDate(from) : null,
-          to: to ? formatDate(to) : null,
-          team: teamId || null,
-          answer: this.surveyAnswers.flatMap(({ question, choiceIds }) => choiceIds.map(choiceId => `${question + 1}:${choiceId}`))
-        },
-        replaceUrl: true
-      });
+      this.router.navigate([], { relativeTo: this.route, queryParams: this.surveyQueryParams(), replaceUrl: true });
     }
+  }
+
+  private surveyQueryParams() {
+    const { from, to, teamId } = this.surveyFilter;
+    return {
+      from: from ? formatDate(from) : null,
+      to: to ? formatDate(to) : null,
+      team: teamId || null,
+      answer: this.surveyAnswers.flatMap(({ question, choiceIds }) => choiceIds.map(choiceId => `${question + 1}:${choiceId}`))
+    };
+  }
+
+  // What the analysis is saved under: the results page's filter, search included, as a query string.
+  // A team's page counts only its own responses, so it gets its own key apart from the manager's page.
+  get analysisFilter() {
+    const { answer, ...params } = this.surveyQueryParams();
+    const query = new URLSearchParams();
+    const entries = { scope: this.routeTeamId ? 'team' : null, ...params, search: this.searchValue || null };
+    Object.entries(entries).filter(([ , value ]) => value).forEach(([ key, value ]) => query.set(key, value));
+    answer.forEach(value => query.append('answer', value));
+    return query.toString();
   }
 
   setAnswerFilter(question: number, choiceIds: string[]) {
@@ -524,6 +541,11 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
     }
   }
 
+  showAnalysisChart(index: number) {
+    this.showSurveyView('charts');
+    afterNextRender(() => this.surveyResults?.showQuestion(index), { injector: this.injector });
+  }
+
   downloadCsv() {
     const { columns, rows } = this.submissionsService.surveyTable(this.survey, this.submissions.filteredData, this.teamNames);
     this.csvService.downloadTable({
@@ -534,8 +556,12 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   }
 
   exportPdf() {
-    this.chatService.listAIProviders().pipe(take(1)).subscribe(providers => {
-      const chatDisabled = providers.length === 0;
+    const analysisRequest = this.userService.isBetaEnabled() ?
+      this.surveyAnalysisService.get(this.surveyId, this.analysisFilter).pipe(catchError(() => of(undefined))) :
+      of(undefined);
+    analysisRequest.subscribe(saved => {
+      const analysis = saved?.analysis && saved;
+      const outdated = isOutdated(analysis, this.submissions.filteredData);
       const hasCharts = this.chartedQuestions.length > 0;
       this.dialogsFormService.openDialogsForm<SurveyPdfOptions>(
         $localize`Export PDF`,
@@ -544,14 +570,16 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
           { name: 'includeResponses', placeholder: $localize`Include every response, one section each`, type: 'checkbox' },
           {
             name: 'includeAnalysis',
-            placeholder: $localize`Include AI Analysis (can take several minutes on a large survey)`,
+            placeholder: $localize`Include AI Analysis`,
             type: 'checkbox',
             planetBeta: true,
-            disabled: chatDisabled,
-            tooltip: chatDisabled && $localize`AI analysis is disabled, contact community admin`
+            disabled: !analysis,
+            tooltip: !analysis ?
+              $localize`Run the AI analysis of these responses in the Analysis tab first` :
+              outdated && $localize`The responses have changed since this analysis ran`
           }
         ],
-        this.fb.group({ includeCharts: hasCharts, includeResponses: false, includeAnalysis: false }),
+        this.fb.group({ includeCharts: hasCharts, includeResponses: false, includeAnalysis: !!analysis && !outdated }),
         {
           autoFocus: true,
           onSubmit: (options: SurveyPdfOptions, _form, dialogRef) => {
@@ -560,7 +588,9 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
               ...this.activeFilters.map(filter => filter.label),
               ...(this.searchValue ? [ $localize`Search: ${this.searchValue}:search:` ] : [])
             ].join(' · ');
-            this.submissionsService.exportSurveyPdf(this.survey, this.submissions.filteredData, options, filterLabel, this.teamNames);
+            this.submissionsService.exportSurveyPdf(
+              this.survey, this.submissions.filteredData, options, filterLabel, this.teamNames, analysis
+            );
           }
         }
       );
