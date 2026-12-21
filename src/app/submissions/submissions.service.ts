@@ -439,6 +439,11 @@ export class SubmissionsService {
       html: this.markdownRenderer.render(normalizeMarkdownWhitespace(analysisPayload.chat), '', 'chat'),
       margin: [ 0, 10, 0, 10 ]
     });
+    if (analysisPayload.truncated) {
+      docContent.push({
+        text: $localize`The AI reached its length limit, so this reply is cut off.`, italics: true, margin: [ 0, 0, 0, 10 ]
+      });
+    }
   }
 
   async exportSurveyPdf(
@@ -563,7 +568,7 @@ export class SubmissionsService {
         finalize(() => status.set(null)),
         filter(message => message.type === 'final')
       ));
-      response = { chat: final.completionText };
+      response = { chat: final.completionText, truncated: final.truncated };
 
       this.planetMessageService.showMessage($localize`AI analysis completed successfully.`);
     } catch (error) {
