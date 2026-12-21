@@ -54,25 +54,7 @@ export class CoursesViewDetailComponent {
 }
 
 @Component({
-  template: `
-    @if (courseDetail) {
-      <h3 mat-dialog-title>{{courseDetail.courseTitle}}</h3>
-      <mat-dialog-content>
-        @if (isUserEnrolled && courseDetail.steps?.length) {
-          <div class="course-progress">
-            <span i18n>myProgress:</span>
-            <planet-courses-progress-bar [course]="courseDetail" [courseProgress]="progress" [canManage]="canManage">
-            </planet-courses-progress-bar>
-          </div>
-        }
-        <planet-courses-detail [courseDetail]="courseDetail"></planet-courses-detail>
-      </mat-dialog-content>
-      <mat-dialog-actions>
-        <button mat-dialog-close mat-raised-button i18n>Close</button>
-        <button mat-dialog-close mat-raised-button color="primary" (click)="routeToCourses(courseDetail._id)" i18n>View Course</button>
-      </mat-dialog-actions>
-    }
-    `,
+  templateUrl: './courses-view-detail-dialog.component.html',
   imports: [
     MatDialogTitle, CdkScrollable, MatDialogContent, CoursesViewDetailComponent, CoursesProgressBarComponent,
     MatDialogActions, MatButton, MatDialogClose
