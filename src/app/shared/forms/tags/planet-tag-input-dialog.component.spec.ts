@@ -31,7 +31,7 @@ describe('PlanetTagInputDialogComponent', () => {
           tags, startingTags, mode, selectMany: mode === 'add', db: 'resources', tagUpdate, initTags: vi.fn(), reset: vi.fn()
         } },
         { provide: UserService, useValue: { get: () => ({}), userChange$: of({}), doesUserHaveRole: () => false } },
-        { provide: TagsService, useValue: {} },
+        { provide: TagsService, useValue: { filterTags: TagsService.prototype.filterTags } },
         { provide: ValidatorService, useValue: {} },
         { provide: PlanetMessageService, useValue: {} },
         { provide: DialogsFormService, useValue: {} },
@@ -66,6 +66,14 @@ describe('PlanetTagInputDialogComponent', () => {
     expect(row('sub a')).toBeDefined();
     expect(tagUpdate).not.toHaveBeenCalled();
     expect(dialogRef.close).not.toHaveBeenCalled();
+  });
+
+  it('opens a collection listed for its matching subcollections', () => {
+    createComponent('filter');
+    component.updateFilter('sub');
+    fixture.detectChanges();
+
+    expect(row('sub a')).toBeDefined();
   });
 
   it('adds a collection without its subcollections', () => {

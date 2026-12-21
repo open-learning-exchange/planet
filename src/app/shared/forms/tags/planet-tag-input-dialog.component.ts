@@ -29,6 +29,7 @@ import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { DialogsPromptComponent } from '@shared/dialogs/dialogs-prompt.component';
 import { AuthorizedRolesDirective } from '@shared/auth/authorized-roles.directive';
 import { SearchFieldComponent } from '@shared/search/search-field.component';
+import { fuzzyWordMatch } from '@shared/search/fuzzy-search';
 
 import { TagsService } from './tags.service';
 import { ValidatorService } from '../../../validators/validator.service';
@@ -198,6 +199,8 @@ export class PlanetTagInputDialogComponent {
   updateFilter(value) {
     this.filterValue = value;
     this.tags = this.filterTags(value);
+    const listedForSubTags = value ? this.tags.filter(tag => !fuzzyWordMatch(value, tag.name ?? '')) : [];
+    this.subcollectionIsOpen = new Map(listedForSubTags.map(tag => [ tag._id, true ]));
   }
 
   filterTags(value) {
