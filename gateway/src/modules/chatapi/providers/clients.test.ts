@@ -18,11 +18,11 @@ describe('provider clients', () => {
 
   it('lists every AI provider, configured only with both a key and a model', async () => {
     expect(await listProviders()).toEqual([
-      { 'name': 'openai', 'label': 'OpenAI', 'configured': false },
-      { 'name': 'perplexity', 'label': 'Perplexity', 'configured': false },
-      { 'name': 'deepseek', 'label': 'DeepSeek', 'configured': true },
-      { 'name': 'gemini', 'label': 'Gemini', 'configured': false },
-      { 'name': 'anthropic', 'label': 'Claude', 'configured': false }
+      { 'name': 'openai', 'label': 'OpenAI', 'configured': false, 'capabilities': { 'structuredOutput': true } },
+      { 'name': 'perplexity', 'label': 'Perplexity', 'configured': false, 'capabilities': { 'structuredOutput': false } },
+      { 'name': 'deepseek', 'label': 'DeepSeek', 'configured': true, 'capabilities': { 'structuredOutput': false } },
+      { 'name': 'gemini', 'label': 'Gemini', 'configured': false, 'capabilities': { 'structuredOutput': false } },
+      { 'name': 'anthropic', 'label': 'Claude', 'configured': false, 'capabilities': { 'structuredOutput': true } }
     ]);
   });
 

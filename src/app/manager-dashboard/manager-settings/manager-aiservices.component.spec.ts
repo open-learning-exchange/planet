@@ -16,8 +16,8 @@ import { ManagerAIServicesComponent } from './manager-aiservices.component';
 
 describe('ManagerAIServicesComponent', () => {
   const providers = [
-    { name: 'openai', label: 'OpenAI', configured: true },
-    { name: 'deepseek', label: 'DeepSeek', configured: false }
+    { name: 'openai', label: 'OpenAI', configured: true, capabilities: { structuredOutput: true } },
+    { name: 'deepseek', label: 'DeepSeek', configured: false, capabilities: { structuredOutput: false } }
   ];
   const configurationService = { getKeyStatus: vi.fn(), patchLocalConfiguration: vi.fn(), reloadGatewayConfiguration: vi.fn() };
   const aiChatService = { providerDiscovery$: new BehaviorSubject<ProviderDiscovery>({ state: 'loading' }), refreshAIProviders: vi.fn() };

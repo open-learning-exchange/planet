@@ -9,6 +9,7 @@ import { registerChatApiRoutes, registerChatApiWebSocket } from './modules/chata
 import { registerPublicRoutes } from './modules/public/register';
 import { registerCurrencyRoutes } from './modules/currency/register';
 import { registerKeyRoutes } from './modules/keys/register';
+import { registerSurveyRoutes } from './modules/surveys/register';
 import { getConfiguration, reloadConfiguration } from './services/config.service';
 import { getKeys } from './services/keys.service';
 
@@ -45,6 +46,7 @@ registerPublicRoutes(api);
 registerChatApiWebSocket(wss);
 registerCurrencyRoutes(api);
 registerKeyRoutes(api);
+registerSurveyRoutes(api);
 app.use('/api', api);
 server.on('upgrade', authenticateUpgrade(wss));
 

@@ -1,0 +1,98 @@
+@if (!survey || state === 'loading') {
+  <planet-loading-spinner text="Loading analysis..." i18n-text></planet-loading-spinner>
+} @else {
+  <div class="survey-analysis-status">
+    @switch (state) {
+      @case ('none') {
+        <p i18n>No AI analysis of these responses yet. It is saved here for everyone who can see these results.</p>
+      }
+      @case ('running') {
+        <planet-loading-spinner text="AI is analysing the responses..." i18n-text></planet-loading-spinner>
+        <p i18n>Started at {{analysis.startedAt | date: 'shortTime'}} by {{analysis.startedBy}}. You can leave this page: the analysis is saved when it finishes.</p>
+      }
+      @case ('failed') {
+        <p class="survey-analysis-warning" i18n>The last analysis failed: {{analysis.error}}</p>
+      }
+      @case ('unavailable') {
+        <p class="survey-analysis-warning" i18n>The AI analysis could not be loaded.</p>
+      }
+    }
+    @if (analysis?.analysis) {
+      <p class="survey-analysis-meta" i18n>
+        {analysis.responses, plural, =1 {1 response} other {{{analysis.responses}} responses}} analysed on {{analysis.completedAt | date: 'medium'}} by {{analysis.analysedBy}} with {{analysis.model}}
+      </p>
+      @if (outdated) {
+        <p class="survey-analysis-warning" i18n>The responses have changed since this analysis ran: {submissions.length, plural, =1 {1 response} other {{{submissions.length}} responses}} are shown now.</p>
+      }
+    }
+    @if (state === 'none' || state === 'failed' || state === 'outdated') {
+      @if (!providers) {
+      } @else if (providers.length === 0) {
+        <p i18n>Survey analysis needs OpenAI or Claude. Contact the community admin.</p>
+      } @else {
+        <div class="survey-analysis-run">
+          @if (providers.length > 1) {
+            <mat-form-field>
+              <mat-label i18n>AI provider</mat-label>
+              <mat-select [(ngModel)]="provider">
+                @for (option of providers; track option.name) {
+                  <mat-option [value]="option">{{option.label}}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          }
+          <button mat-raised-button color="primary" [disabled]="isStarting || !submissions.length" (click)="run()">
+            <mat-icon>lightbulb_outline</mat-icon>
+            @if (analysis?.analysis) {
+              <span i18n>Run again</span>
+            } @else {
+              <span i18n>Run AI analysis</span>
+            }
+          </button>
+        </div>
+      }
+    }
+  </div>
+  @if (analysis?.analysis; as result) {
+    <section class="survey-analysis-section">
+      <h2 class="mat-title-medium" i18n>Summary</h2>
+      <planet-markdown profile="chat" [content]="result.summary"></planet-markdown>
+    </section>
+    <section class="survey-analysis-section">
+      <h2 class="mat-title-medium" i18n>Questions</h2>
+      <mat-accordion class="survey-analysis-questions" displayMode="flat" multi>
+        @for (question of questions; track question.index) {
+          <mat-expansion-panel [id]="'survey-analysis-question-' + (question.index + 1)">
+            <mat-expansion-panel-header>
+              <mat-panel-title>
+                <span class="survey-analysis-question-number">{{question.index + 1}}</span>
+                <span class="survey-analysis-question-text">
+                  <span>{{question.title}}</span>
+                  <span class="survey-analysis-question-gist">{{question.gist}}</span>
+                </span>
+              </mat-panel-title>
+            </mat-expansion-panel-header>
+            <ng-template matExpansionPanelContent>
+              @if (question.analysis) {
+                <planet-markdown profile="chat" [content]="question.analysis"></planet-markdown>
+              } @else {
+                <p class="survey-analysis-meta" i18n>No analysis for this question.</p>
+              }
+              @if (question.hasChart) {
+                <button mat-button (click)="showChart.emit(question.index)"><mat-icon>insert_chart</mat-icon><span i18n>Show chart</span></button>
+              }
+            </ng-template>
+          </mat-expansion-panel>
+        }
+      </mat-accordion>
+    </section>
+    <section class="survey-analysis-section">
+      <h2 class="mat-title-medium" i18n>Relationships between answers</h2>
+      <planet-markdown profile="chat" [content]="result.correlations"></planet-markdown>
+    </section>
+    <section class="survey-analysis-section">
+      <h2 class="mat-title-medium" i18n>Recommendations and insights</h2>
+      <planet-markdown profile="chat" [content]="result.recommendations"></planet-markdown>
+    </section>
+  }
+}

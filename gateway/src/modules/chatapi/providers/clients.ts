@@ -24,7 +24,10 @@ async function providerSettings() {
 
 export async function listProviders(): Promise<ProviderStatus[]> {
   const { configured } = await providerSettings();
-  return PROVIDER_NAMES.map((name) => ({ name, 'label': PROVIDER_REGISTRY[name].label, 'configured': configured(name) }));
+  return PROVIDER_NAMES.map((name) => {
+    const { label, capabilities } = PROVIDER_REGISTRY[name];
+    return { name, label, 'configured': configured(name), capabilities };
+  });
 }
 
 export async function providerClient(aiProvider?: AIProvider): Promise<ProviderClient> {

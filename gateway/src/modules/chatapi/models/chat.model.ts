@@ -8,6 +8,7 @@ export interface ProviderStatus {
   name: ProviderName;
   label: string;
   configured: boolean;
+  capabilities: { structuredOutput: boolean };
 }
 
 export interface ChatMessage {

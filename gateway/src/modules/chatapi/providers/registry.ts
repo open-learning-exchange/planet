@@ -20,7 +20,7 @@ const providerRegistry = {
     'label': 'Gemini', 'api': 'chat-completions', 'baseURL': 'https://generativelanguage.googleapis.com/v1beta/openai/',
     'silentThinking': true, 'capabilities': { 'structuredOutput': false }
   },
-  'anthropic': { 'label': 'Claude', 'api': 'messages', 'capabilities': { 'structuredOutput': false } }
+  'anthropic': { 'label': 'Claude', 'api': 'messages', 'capabilities': { 'structuredOutput': true } }
 } as const;
 
 export type ProviderName = keyof typeof providerRegistry;

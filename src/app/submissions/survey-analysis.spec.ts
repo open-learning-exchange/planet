@@ -1,4 +1,4 @@
-import { surveyAnalysisPayload } from './survey-analysis';
+import { SurveyAnalysis, questionAnalyses, surveyAnalysisPayload, surveyAnalysisState } from './survey-analysis';
 
 describe('survey analysis payload', () => {
   const payloadOf = (questions: any[], submissions: any[]) =>
@@ -74,5 +74,42 @@ describe('survey analysis payload', () => {
 
     expect(linksOf([ ...responses(14, 'Yes', 'Own'), ...responses(20, 'No', 'None'), ...responses(5, 'No', 'Own') ])).toEqual([]);
     expect(linksOf([ ...responses(20, 'Yes', 'Own'), ...responses(20, 'No', 'None') ])).toEqual([]);
+  });
+});
+
+describe('saved survey analysis', () => {
+  it('lines up the analysis with every question of the survey, whatever entries the model returned', () => {
+    const questions = [ { body: 'One' }, { body: 'Two' }, { body: 'Three' } ];
+    const result = {
+      summary: '', correlations: '', recommendations: '', questions: [ { number: 3, analysis: 'Third' }, { number: 1, analysis: 'First' } ]
+    };
+
+    expect(questionAnalyses(questions, result).map(({ index, analysis }) => [ index, analysis ]))
+      .toEqual([ [ 0, 'First' ], [ 1, undefined ], [ 2, 'Third' ] ]);
+  });
+
+  describe('the state of a saved analysis', () => {
+    const submissions = [ { lastUpdateTime: 40 }, { lastUpdateTime: 70 } ];
+    const done = { status: 'done', responses: 2, lastSubmissionTime: 70, analysis: {} } as SurveyAnalysis;
+
+    it('is current while the responses shown are the ones analysed', () => {
+      expect(surveyAnalysisState(done, submissions)).toBe('current');
+    });
+
+    it('is out of date once a response is added, removed or edited', () => {
+      expect(surveyAnalysisState(done, [ ...submissions, { lastUpdateTime: 20 } ])).toBe('outdated');
+      expect(surveyAnalysisState(done, submissions.slice(0, 1))).toBe('outdated');
+      expect(surveyAnalysisState(done, [ submissions[0], { lastUpdateTime: 90 } ])).toBe('outdated');
+    });
+
+    it('shows a run going or failed, over the analysis it keeps', () => {
+      expect(surveyAnalysisState({ ...done, status: 'running' }, submissions)).toBe('running');
+      expect(surveyAnalysisState({ ...done, status: 'failed' }, submissions)).toBe('failed');
+    });
+
+    it('says when there is none yet', () => {
+      expect(surveyAnalysisState(undefined, submissions)).toBe('none');
+      expect(surveyAnalysisState({ ...done, analysis: undefined }, submissions)).toBe('none');
+    });
   });
 });

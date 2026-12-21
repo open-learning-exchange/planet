@@ -88,7 +88,7 @@
           </span>
         }
       </div>
-      @if (surveyView === 'charts' && chartedQuestions.length) {
+      @if ((surveyView === 'charts' && chartedQuestions.length) || (surveyView === 'analysis' && surveyAnalysis?.questions.length > 0)) {
         @if (isMobile()) {
           <button mat-icon-button [matMenuTriggerFor]="questionMenu" aria-label="Jump to question" i18n-aria-label matTooltip="Jump to question" i18n-matTooltip>
             <mat-icon>format_list_numbered</mat-icon>
@@ -101,8 +101,14 @@
         }
         <mat-menu #questionMenu="matMenu">
           <ng-template matMenuContent>
-            @for (questionChart of surveyResults.questionCharts; track questionChart.index) {
-              <button mat-menu-item (click)="surveyResults.showQuestion(questionChart.index)">{{questionChart.title}}</button>
+            @if (surveyView === 'charts') {
+              @for (questionChart of surveyResults.questionCharts; track questionChart.index) {
+                <button mat-menu-item (click)="surveyResults.showQuestion(questionChart.index)">{{questionChart.title}}</button>
+              }
+            } @else {
+              @for (question of surveyAnalysis.questions; track question.index) {
+                <button mat-menu-item (click)="surveyAnalysis.showQuestion(question.index)">{{question.index + 1}}: {{question.title}}</button>
+              }
             }
           </ng-template>
         </mat-menu>
@@ -129,6 +135,9 @@
         (filterAnswer)="filterAnswer($event)"></planet-submissions-results>
     } @else if (surveyView === 'data') {
       <planet-submissions-data [survey]="survey" [submissions]="submissions.filteredData" [teamNames]="teamNames"></planet-submissions-data>
+    } @else if (surveyView === 'analysis') {
+      <planet-submissions-analysis [surveyId]="surveyId" [survey]="survey" [submissions]="submissions.filteredData" [filter]="analysisFilter"
+        (showChart)="showAnalysisChart($event)"></planet-submissions-analysis>
     }
     <mat-table #table class="card-mode" [class.min-width-table]="!isDialog" [class.hidden]="surveyView !== 'responses'"
       [class.no-name-column]="!displayedColumns.includes('name')" [dataSource]="submissions" matSort [matSortDisableClear]="true">

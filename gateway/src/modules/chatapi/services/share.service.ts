@@ -57,11 +57,11 @@ export async function stopSharing(shareId: string, session: SessionInfo): Promis
   return true;
 }
 
-async function memberTeamIds(session: SessionInfo): Promise<Set<string>> {
+export async function memberTeamIds(session: SessionInfo): Promise<Set<string>> {
   const { code } = await getConfiguration();
   const { docs } = await teamsDB.find({
     // Both membership shapes `getTeamsByUser` accepts
-    'selector': { 'docType': 'membership', '$or': [
+    'selector': { 'docType': 'membership', 'status': { '$or': [ { '$exists': false }, { '$ne': 'archived' } ] }, '$or': [
       { 'userId': `org.couchdb.user:${session.name}`, 'userPlanetCode': code },
       { 'userId': `org.couchdb.user:${session.name}@${code}` }
     ] },

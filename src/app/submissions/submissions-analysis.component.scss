@@ -1,0 +1,84 @@
+@use '../variables' as v;
+
+:host {
+  display: block;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1rem;
+}
+
+.survey-analysis-status,
+.survey-analysis-section {
+  max-width: 60rem;
+  margin: 0 auto 1.5rem;
+}
+
+.survey-analysis-run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.survey-analysis-meta {
+  color: v.$grey-text;
+}
+
+.survey-analysis-warning {
+  color: v.$warn;
+}
+
+.survey-analysis-questions {
+  --mat-expansion-container-elevation-shadow: none;
+  --mat-expansion-container-shape: 0;
+  --mat-expansion-header-collapsed-state-height: auto;
+  --mat-expansion-header-expanded-state-height: auto;
+}
+
+mat-expansion-panel {
+  border-top: 1px solid v.$medium-grey;
+  scroll-margin-top: 1rem;
+}
+
+mat-expansion-panel-header {
+  min-height: 3.5rem;
+  padding-block: 0.5rem;
+}
+
+mat-panel-title {
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.survey-analysis-question-number {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: v.$primary-dark;
+  color: v.$primary-text;
+}
+
+.survey-analysis-question-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.survey-analysis-question-gist {
+  overflow: hidden;
+  color: v.$grey-text;
+  font-weight: normal;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mat-expanded .survey-analysis-question-gist {
+  display: none;
+}

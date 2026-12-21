@@ -29,6 +29,9 @@ const configurationDB = db.use('configurations');
 const examsDB = db.use('exams');
 const keysDB = db.use('keys');
 const submissionsDB = db.use('submissions');
+const surveyAnalysesDB = db.use('survey_analyses');
 const teamsDB = db.use('teams');
 
-export { chatDB, configurationDB, couchAdminHeaders, couchBaseUrl, examsDB, keysDB, resourceDB, submissionsDB, teamsDB };
+export {
+  chatDB, configurationDB, couchAdminHeaders, couchBaseUrl, examsDB, keysDB, resourceDB, submissionsDB, surveyAnalysesDB, teamsDB
+};

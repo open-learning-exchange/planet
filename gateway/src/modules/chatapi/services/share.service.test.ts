@@ -93,7 +93,7 @@ describe('chat shares', () => {
     expect(await sharePreviews([ 'share-t' ], brian)).toHaveProperty('share-t.live', true);
     expect(await sharePreviews([ 'share-t' ], brian)).toEqual({});
     expect(mocks.findTeams).toHaveBeenCalledWith(expect.objectContaining({
-      'selector': { 'docType': 'membership', '$or': [
+      'selector': { 'docType': 'membership', 'status': { '$or': [ { '$exists': false }, { '$ne': 'archived' } ] }, '$or': [
         { 'userId': 'org.couchdb.user:brian', 'userPlanetCode': 'planet-a' },
         { 'userId': 'org.couchdb.user:brian@planet-a' }
       ] }

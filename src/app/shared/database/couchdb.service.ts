@@ -66,6 +66,10 @@ export class CouchService {
     return this.formatHttpReq(this.http.post(`${this.gatewayUrl}${url}`, data, this.defaultOpts));
   }
 
+  gatewayGet(url: string, params: Record<string, string> = {}): Observable<any> {
+    return this.formatHttpReq(this.http.get(`${this.gatewayUrl}${url}`, { ...this.defaultOpts, params }));
+  }
+
   get(db: string, opts?: any): Observable<any> {
     return this.couchDBReq('get', db, this.setOpts(opts));
   }
