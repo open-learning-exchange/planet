@@ -48,7 +48,7 @@ import { SubmissionsService, SurveyPdfOptions, submissionTeamId } from './submis
 import { AnswerPick, SubmissionsResultsComponent } from './submissions-results.component';
 import { SubmissionsDataComponent } from './submissions-data.component';
 import { SubmissionsAnalysisComponent } from './submissions-analysis.component';
-import { SurveyAnalysisService, isOutdated } from './survey-analysis.service';
+import { isOutdated } from './survey-analysis';
 import { AnswerFilter, AnswerQuestion, SurveyAnswerFiltersComponent } from './survey-answer-filters.component';
 import { chartableQuestionIndexes, choiceOptions, choicePicker } from './survey-aggregates';
 import { CoursesService } from '../courses/courses.service';
@@ -154,6 +154,7 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   @ViewChild(MatSort) sort: MatSort;
   @ViewChild(SubmissionsDataComponent) dataView: SubmissionsDataComponent;
   @ViewChild(SubmissionsResultsComponent) surveyResults: SubmissionsResultsComponent;
+  @ViewChild(SubmissionsAnalysisComponent) surveyAnalysis: SubmissionsAnalysisComponent;
   submissions = new MatTableDataSource();
   onDestroy$ = new Subject<void>();
   statusOptions: any = [
@@ -204,7 +205,6 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
     private fb: NonNullableFormBuilder,
     private csvService: CsvService,
     private deviceInfoService: DeviceInfoService,
-    private surveyAnalysisService: SurveyAnalysisService,
     private injector: Injector
   ) {
     this.dialogsLoadingService.start();
@@ -433,8 +433,6 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
     };
   }
 
-  // What the analysis is saved under: the results page's filter, search included, as a query string.
-  // A team's page counts only its own responses, so it gets its own key apart from the manager's page.
   get analysisFilter() {
     const { answer, ...params } = this.surveyQueryParams();
     const query = new URLSearchParams();
@@ -556,12 +554,17 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   }
 
   exportPdf() {
+    const submissions = this.submissions.filteredData;
+    const filterLabel = [
+      ...this.activeFilters.map(filter => filter.label),
+      ...(this.searchValue ? [ $localize`Search: ${this.searchValue}:search:` ] : [])
+    ].join(' · ');
     const analysisRequest = this.userService.isBetaEnabled() ?
-      this.surveyAnalysisService.get(this.surveyId, this.analysisFilter).pipe(catchError(() => of(undefined))) :
+      this.submissionsService.getSurveyAnalysis(this.surveyId, this.analysisFilter).pipe(catchError(() => of(undefined))) :
       of(undefined);
     analysisRequest.subscribe(saved => {
       const analysis = saved?.analysis && saved;
-      const outdated = isOutdated(analysis, this.submissions.filteredData);
+      const outdated = isOutdated(analysis, submissions);
       const hasCharts = this.chartedQuestions.length > 0;
       this.dialogsFormService.openDialogsForm<SurveyPdfOptions>(
         $localize`Export PDF`,
@@ -584,13 +587,7 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
           autoFocus: true,
           onSubmit: (options: SurveyPdfOptions, _form, dialogRef) => {
             dialogRef.close();
-            const filterLabel = [
-              ...this.activeFilters.map(filter => filter.label),
-              ...(this.searchValue ? [ $localize`Search: ${this.searchValue}:search:` ] : [])
-            ].join(' · ');
-            this.submissionsService.exportSurveyPdf(
-              this.survey, this.submissions.filteredData, options, filterLabel, this.teamNames, analysis
-            );
+            this.submissionsService.exportSurveyPdf(this.survey, submissions, options, filterLabel, this.teamNames, analysis);
           }
         }
       );

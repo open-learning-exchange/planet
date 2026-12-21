@@ -34,7 +34,7 @@ interface SurveyAnalysis {
   model?: string;
 }
 
-const MAX_FILTER_LENGTH = 2000;
+const MAX_FILTER_LENGTH = 5000;
 
 const markdown = { 'type': 'string' };
 const ANALYSIS_SCHEMA = {
@@ -82,8 +82,6 @@ function checkRequest({ responses, lastSubmissionTime, content }: AnalysisReques
   }
 }
 
-// The gateway reads and saves as CouchDB admin, so it checks what the results page's routes allow:
-// managers, or the survey's team on its own page, which counts only the team's responses
 async function checkAccess(surveyId: string, filter: string, session: SessionInfo) {
   if (isManager(session)) {
     return;
@@ -118,11 +116,9 @@ function parseAnalysis(text: string) {
   }
 }
 
-// A failed run keeps the last finished analysis, so the page and the PDF still have it
 async function runAnalysis(provider: ProviderClient, request: AnalysisRequest, running: SurveyAnalysis) {
   try {
     const content = request.content as string;
-    // Streamed so the deadline restarts while the model writes; nobody is listening, the result is saved
     const { text } = await aiChat([ { 'role': 'user', content } ], provider, '', '', () => undefined, true, ANALYSIS_SCHEMA);
     await update(running._id, {
       'status': 'done', 'error': undefined, 'analysis': parseAnalysis(text), 'responses': request.responses as number,
@@ -143,7 +139,6 @@ export async function getSurveyAnalysis(surveyId: string, filter: unknown, sessi
   if (!analysis) {
     throw new HttpError(404, 'No AI analysis of these responses yet');
   }
-  // Runs live in this process: one still marked running here was cut off by a restart
   return analysis.status === 'running' && !runs.has(analysis._id) ?
     { ...analysis, 'status': 'failed', 'error': 'The gateway restarted before the analysis finished' } :
     analysis;

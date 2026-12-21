@@ -28,32 +28,27 @@
   color: v.$warn;
 }
 
-.survey-analysis-section-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
+.survey-analysis-questions {
+  --mat-expansion-container-elevation-shadow: none;
+  --mat-expansion-container-shape: 0;
+  --mat-expansion-header-collapsed-state-height: auto;
+  --mat-expansion-header-expanded-state-height: auto;
 }
 
-.survey-analysis-question {
+mat-expansion-panel {
   border-top: 1px solid v.$medium-grey;
   scroll-margin-top: 1rem;
 }
 
-.survey-analysis-question-toggle {
-  display: flex;
+mat-expansion-panel-header {
+  min-height: 3.5rem;
+  padding-block: 0.5rem;
+}
+
+mat-panel-title {
   align-items: center;
   gap: 0.75rem;
-  width: 100%;
-  min-height: 3.5rem;
-  padding: 0.5rem 0.25rem;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
+  min-width: 0;
 }
 
 .survey-analysis-question-number {
@@ -66,7 +61,6 @@
   border-radius: 50%;
   background: v.$primary-dark;
   color: v.$primary-text;
-  font-weight: 500;
 }
 
 .survey-analysis-question-text {
@@ -77,17 +71,14 @@
   gap: 0.125rem;
 }
 
-.survey-analysis-question-title {
-  font-weight: 500;
-}
-
 .survey-analysis-question-gist {
   overflow: hidden;
   color: v.$grey-text;
+  font-weight: normal;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.survey-analysis-question-body {
-  padding: 0 0.25rem 0.75rem 3rem;
+.mat-expanded .survey-analysis-question-gist {
+  display: none;
 }

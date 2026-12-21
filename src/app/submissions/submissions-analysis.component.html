@@ -27,8 +27,6 @@
     }
     @if (state === 'none' || state === 'failed' || state === 'outdated') {
       @if (!providers) {
-      } @else if (providersFailed) {
-        <p i18n>The AI providers could not be loaded. Try again later.</p>
       } @else if (providers.length === 0) {
         <p i18n>Survey analysis needs OpenAI or Claude. Contact the community admin.</p>
       } @else {
@@ -61,35 +59,20 @@
       <planet-markdown profile="chat" [content]="result.summary"></planet-markdown>
     </section>
     <section class="survey-analysis-section">
-      <div class="survey-analysis-section-header">
-        <h2 class="mat-title-medium" i18n>Questions</h2>
-        <button mat-button [matMenuTriggerFor]="questionMenu" [matMenuTriggerRestoreFocus]="false">
-          <ng-container i18n>Jump to question</ng-container>
-          <mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
-        </button>
-        <mat-menu #questionMenu="matMenu">
-          <ng-template matMenuContent>
-            @for (question of questions; track question.index) {
-              <button mat-menu-item (click)="showQuestion(question.index)">{{question.index + 1}}: {{question.title}}</button>
-            }
-          </ng-template>
-        </mat-menu>
-      </div>
-      @for (question of questions; track question.index) {
-        <div class="survey-analysis-question" [id]="'survey-analysis-question-' + (question.index + 1)">
-          <button type="button" class="survey-analysis-question-toggle" [attr.aria-expanded]="open.has(question.index)"
-            (click)="toggle(question.index)">
-            <span class="survey-analysis-question-number">{{question.index + 1}}</span>
-            <span class="survey-analysis-question-text">
-              <span class="survey-analysis-question-title">{{question.title}}</span>
-              @if (!open.has(question.index)) {
-                <span class="survey-analysis-question-gist">{{question.gist}}</span>
-              }
-            </span>
-            <mat-icon>{{open.has(question.index) ? 'expand_less' : 'expand_more'}}</mat-icon>
-          </button>
-          @if (open.has(question.index)) {
-            <div class="survey-analysis-question-body">
+      <h2 class="mat-title-medium" i18n>Questions</h2>
+      <mat-accordion class="survey-analysis-questions" displayMode="flat" multi>
+        @for (question of questions; track question.index) {
+          <mat-expansion-panel [id]="'survey-analysis-question-' + (question.index + 1)">
+            <mat-expansion-panel-header>
+              <mat-panel-title>
+                <span class="survey-analysis-question-number">{{question.index + 1}}</span>
+                <span class="survey-analysis-question-text">
+                  <span>{{question.title}}</span>
+                  <span class="survey-analysis-question-gist">{{question.gist}}</span>
+                </span>
+              </mat-panel-title>
+            </mat-expansion-panel-header>
+            <ng-template matExpansionPanelContent>
               @if (question.analysis) {
                 <planet-markdown profile="chat" [content]="question.analysis"></planet-markdown>
               } @else {
@@ -98,10 +81,10 @@
               @if (question.hasChart) {
                 <button mat-button (click)="showChart.emit(question.index)"><mat-icon>insert_chart</mat-icon><span i18n>Show chart</span></button>
               }
-            </div>
-          }
-        </div>
-      }
+            </ng-template>
+          </mat-expansion-panel>
+        }
+      </mat-accordion>
     </section>
     <section class="survey-analysis-section">
       <h2 class="mat-title-medium" i18n>Relationships between answers</h2>

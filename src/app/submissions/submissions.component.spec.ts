@@ -22,7 +22,6 @@ describe('SubmissionsComponent', () => {
     {} as any,
     {} as any,
     {} as any,
-    {} as any,
     {} as any
   );
 
@@ -35,7 +34,7 @@ describe('SubmissionsComponent', () => {
     const component = new SubmissionsComponent(
       {} as any, { snapshot: { paramMap: convertToParamMap({ surveyId: 'nation-survey' }) } } as any, {} as any, userService as any,
       {} as any, { configuration: {} } as any, { start: vi.fn() } as any, couchService as any, {} as any, {} as any,
-      {} as any, {} as any, {} as any, {} as any, {} as any
+      {} as any, {} as any, {} as any, {} as any
     );
 
     (component as any).loadSurvey();
@@ -117,7 +116,6 @@ describe('SubmissionsComponent', () => {
     { configuration: {} } as any,
     { start: vi.fn() } as any,
     { get: () => new Subject(), findAll: () => new Subject() } as any,
-    {} as any,
     {} as any,
     {} as any,
     {} as any,
@@ -266,7 +264,6 @@ describe('SubmissionsComponent', () => {
       { configuration: {} } as any,
       { start: vi.fn(), stop: vi.fn() } as any,
       { get: () => new Subject(), findAll } as any,
-      {} as any,
       {} as any,
       {} as any,
       {} as any,

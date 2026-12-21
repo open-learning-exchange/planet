@@ -1,15 +1,17 @@
 import {
-  Component, ElementRef, EventEmitter, Injector, Input, OnChanges, OnDestroy, OnInit, Output, SimpleChanges, afterNextRender
+  Component, ElementRef, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output, QueryList, SimpleChanges, ViewChildren
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
-import { MatMenu, MatMenuContent, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
+import {
+  MatAccordion, MatExpansionPanel, MatExpansionPanelContent, MatExpansionPanelHeader, MatExpansionPanelTitle
+} from '@angular/material/expansion';
 import { MatOption, MatSelect } from '@angular/material/select';
 import { EMPTY, Subscription, throwError, timer } from 'rxjs';
-import { catchError, exhaustMap, filter, finalize, takeWhile } from 'rxjs/operators';
+import { catchError, exhaustMap, finalize, takeWhile } from 'rxjs/operators';
 
 import { AiChatService } from '@shared/ai/ai-chat.service';
 import { MarkdownRenderService } from '@shared/markdown/markdown-render.service';
@@ -21,9 +23,9 @@ import { AIProvider } from '../chat/chat.model';
 import { questionLabel } from '../exams/exams.utils';
 import { chartableQuestionIndexes } from './survey-aggregates';
 import {
-  SurveyAnalysis, SurveyAnalysisService, SurveyAnalysisState, analysisGist, canAnalyseSurveys, isOutdated, questionAnalyses,
-  surveyAnalysisState
-} from './survey-analysis.service';
+  SurveyAnalysis, SurveyAnalysisState, canAnalyseSurveys, isOutdated, questionAnalyses, surveyAnalysisState
+} from './survey-analysis';
+import { SubmissionsService } from './submissions.service';
 
 const pollMs = 5000;
 
@@ -32,8 +34,8 @@ const pollMs = 5000;
   templateUrl: './submissions-analysis.component.html',
   styleUrls: [ './submissions-analysis.component.scss' ],
   imports: [
-    DatePipe, FormsModule, MatButton, MatFormField, MatLabel, MatIcon, MatMenu, MatMenuContent, MatMenuItem, MatMenuTrigger,
-    MatOption, MatSelect,
+    DatePipe, FormsModule, MatAccordion, MatButton, MatExpansionPanel, MatExpansionPanelContent, MatExpansionPanelHeader,
+    MatExpansionPanelTitle, MatFormField, MatLabel, MatIcon, MatOption, MatSelect,
     PlanetMarkdownComponent, PlanetLoadingSpinnerComponent
   ]
 })
@@ -44,40 +46,28 @@ export class SubmissionsAnalysisComponent implements OnInit, OnChanges, OnDestro
   @Input() submissions: any[] = [];
   @Input() filter = '';
   @Output() showChart = new EventEmitter<number>();
+  @ViewChildren(MatExpansionPanel) panels: QueryList<MatExpansionPanel>;
   analysis: SurveyAnalysis | undefined;
   state: SurveyAnalysisState | 'loading' | 'unavailable' = 'loading';
   outdated = false;
   providers: AIProvider[] | undefined;
-  providersFailed = false;
   provider: AIProvider;
   questions: { index: number, title: string, analysis: string | undefined, gist: string, hasChart: boolean }[] = [];
-  open = new Set<number>();
   isStarting = false;
   private request: Subscription;
   private providersRequest: Subscription;
 
   constructor(
     private elementRef: ElementRef<HTMLElement>,
-    private injector: Injector,
     private aiChatService: AiChatService,
     private planetMessageService: PlanetMessageService,
     private markdownRenderService: MarkdownRenderService,
-    private surveyAnalysisService: SurveyAnalysisService
+    private submissionsService: SubmissionsService
   ) {}
 
   ngOnInit() {
-    let retried = false;
-    const discovered = this.aiChatService.providerDiscovery$.pipe(filter(({ state }) => state !== 'loading'));
-    this.providersRequest = discovered.subscribe(discovery => {
-      // Discovery is shared and keeps a failure, so the tab asks once more for itself
-      if (discovery.state === 'failed' && !retried) {
-        retried = true;
-        this.aiChatService.refreshAIProviders();
-        return;
-      }
-      this.providersFailed = discovery.state === 'failed';
-      const providers = discovery.state === 'loaded' ? discovery.providers : [];
-      this.providers = providers.filter(provider => provider.configured && canAnalyseSurveys(provider));
+    this.providersRequest = this.aiChatService.listAIProviders().subscribe(providers => {
+      this.providers = providers.filter(canAnalyseSurveys);
       this.provider = this.providers.find(({ name }) => name === this.provider?.name) ?? this.providers[0];
     });
   }
@@ -102,9 +92,8 @@ export class SubmissionsAnalysisComponent implements OnInit, OnChanges, OnDestro
   run() {
     this.isStarting = true;
     this.request?.unsubscribe();
-    this.request = this.surveyAnalysisService.start(this.surveyId, this.filter, this.survey, this.submissions, this.provider).pipe(
-      finalize(() => this.isStarting = false)
-    ).subscribe({
+    const start = this.submissionsService.startSurveyAnalysis(this.surveyId, this.filter, this.survey, this.submissions, this.provider);
+    this.request = start.pipe(finalize(() => this.isStarting = false)).subscribe({
       next: () => this.load(),
       error: response => response.status === 409 ?
         this.load() :
@@ -112,24 +101,15 @@ export class SubmissionsAnalysisComponent implements OnInit, OnChanges, OnDestro
     });
   }
 
-  toggle(index: number) {
-    if (!this.open.delete(index)) {
-      this.open.add(index);
-    }
-  }
-
   showQuestion(index: number) {
-    this.open.add(index);
-    afterNextRender(() => {
-      this.elementRef.nativeElement.querySelector(`#survey-analysis-question-${index + 1}`)?.scrollIntoView();
-    }, { injector: this.injector });
+    this.panels.get(index).open();
+    this.elementRef.nativeElement.querySelector(`#survey-analysis-question-${index + 1}`).scrollIntoView();
   }
 
-  // Polls only while a run is going, whoever started it; a read the network or gateway dropped waits for the next one
   private load() {
     this.request?.unsubscribe();
     this.state = 'loading';
-    const read = () => this.surveyAnalysisService.get(this.surveyId, this.filter).pipe(
+    const read = () => this.submissionsService.getSurveyAnalysis(this.surveyId, this.filter).pipe(
       catchError(error => error.status === 0 || error.status >= 500 ? EMPTY : throwError(() => error))
     );
     this.request = timer(0, pollMs).pipe(
@@ -141,7 +121,11 @@ export class SubmissionsAnalysisComponent implements OnInit, OnChanges, OnDestro
         this.setQuestions();
         this.setState();
       },
-      error: () => this.state = 'unavailable'
+      error: () => {
+        this.analysis = undefined;
+        this.questions = [];
+        this.state = 'unavailable';
+      }
     });
   }
 
@@ -161,7 +145,9 @@ export class SubmissionsAnalysisComponent implements OnInit, OnChanges, OnDestro
       index,
       title: questionLabel(this.markdownRenderService, question.body),
       analysis,
-      gist: analysis ? analysisGist(analysis) : $localize`No analysis for this question.`,
+      gist: analysis ?
+        this.markdownRenderService.toPlainText(analysis).split(/\n|(?<=[.!?])\s/)[0] :
+        $localize`No analysis for this question.`,
       hasChart: charted.has(index)
     }));
   }

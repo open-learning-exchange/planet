@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, defer, Observable, ReplaySubject, Subject, Subscription } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { filter, map } from 'rxjs/operators';
 
 import { environment } from '../../../environments/environment';
 import {
@@ -54,6 +54,7 @@ import {
       }
       return this.providerDiscovery$;
     }).pipe(
+      filter((discovery) => discovery.state !== 'loading'),
       map((discovery) => discovery.state === 'loaded' ? discovery.providers.filter(({ configured }) => configured) : [])
     );
   }

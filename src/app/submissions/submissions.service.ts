@@ -1,7 +1,7 @@
 import { Inject, Injectable, LOCALE_ID } from '@angular/core';
 import { formatDate as formatLocaleDate } from '@angular/common';
-import { Observable, Subject, of, firstValueFrom, forkJoin } from 'rxjs';
-import { map, switchMap } from 'rxjs/operators';
+import { Observable, Subject, of, firstValueFrom, forkJoin, throwError } from 'rxjs';
+import { catchError, map, switchMap } from 'rxjs/operators';
 import type { ChartConfiguration } from 'chart.js';
 
 import { findDocuments } from '@shared/database/mango-queries';
@@ -18,7 +18,9 @@ import { valueLabelsPlugin } from '@shared/charts/chart-value-labels';
 import { PdfService } from '@shared/export/pdf.service';
 import { MarkdownRenderService } from '@shared/markdown/markdown-render.service';
 import { getGenderLabel } from '@shared/demographics/gender.constants';
+import { surveyAnalysisPrompt } from '@shared/ai/ai-prompts.constants';
 
+import { AIProvider } from '../chat/chat.model';
 import { CoursesService } from '../courses/courses.service';
 import { attemptPasses, questionMarks } from '../courses/courses.utils';
 import { questionLabel } from '../exams/exams.utils';
@@ -26,7 +28,7 @@ import { ManagerService } from '../manager-dashboard/manager.service';
 import { attachNamesToPlanets, codeToPlanetName, fullLabel } from '../manager-dashboard/reports/reports.utils';
 import { environment } from '../../environments/environment';
 import { aggregateSurvey, isChartable, percent } from './survey-aggregates';
-import { SurveyAnalysis, isOutdated, questionAnalyses } from './survey-analysis.service';
+import { SurveyAnalysis, isOutdated, lastSubmissionTime, questionAnalyses, surveyAnalysisPayload } from './survey-analysis';
 import { SurveyChart, questionChart } from './survey-charts';
 
 export interface SurveyPdfOptions extends DialogFormValueMap {
@@ -449,6 +451,23 @@ export class SubmissionsService {
     docContent.push({
       html: this.markdownRenderer.render(normalizeMarkdownWhitespace(markdown), '', 'chat'),
       margin: [ 0, 10, 0, 10 ]
+    });
+  }
+
+  getSurveyAnalysis(surveyId: string, filter: string): Observable<SurveyAnalysis | undefined> {
+    return this.couchService.gatewayGet(`/surveys/${encodeURIComponent(surveyId)}/analysis`, { filter }).pipe(
+      catchError(error => error.status === 404 ? of(undefined) : throwError(() => error))
+    );
+  }
+
+  startSurveyAnalysis(surveyId: string, filter: string, survey, submissions: any[], aiProvider: AIProvider): Observable<SurveyAnalysis> {
+    const language = new Intl.DisplayNames(this.localeId, { type: 'language' }).of(this.localeId);
+    return this.couchService.gatewayPost(`/surveys/${encodeURIComponent(surveyId)}/analysis`, {
+      filter,
+      responses: submissions.length,
+      lastSubmissionTime: lastSubmissionTime(submissions),
+      content: surveyAnalysisPrompt(language, JSON.stringify(surveyAnalysisPayload(survey, submissions))),
+      aiProvider: { name: aiProvider.name }
     });
   }
 
