@@ -1,0 +1,140 @@
+import { randomBytes } from 'crypto';
+import { once } from 'events';
+import { Request, Response } from 'express';
+import { createReadStream, createWriteStream } from 'fs';
+import { mkdir, rm, writeFile } from 'fs/promises';
+import { IncomingHttpHeaders, request } from 'http';
+import { join } from 'path';
+import { json } from 'stream/consumers';
+import { pipeline } from 'stream/promises';
+
+import { couchBaseUrl } from '../../../config/couch.config';
+import { SessionInfo, sessionCredentials } from '../../../middleware/auth';
+import { HttpError } from '../../../middleware/errors';
+
+interface UploadResult {
+  status: number;
+  body: unknown;
+}
+
+interface Upload {
+  owner: string;
+  db: string;
+  docId: string;
+  contentType: string;
+  length: number;
+  path: string;
+  offset: number;
+  saved: number;
+  touched: number;
+  busy: boolean;
+  saving: boolean;
+  result?: UploadResult;
+}
+
+const MAX_LENGTH = 1024 * 1024 * 1024;
+const ABANDONED_MS = 24 * 60 * 60 * 1000;
+const SWEEP_MS = 60 * 60 * 1000;
+const STALLED_MS = 2 * 60 * 1000;
+const DB_NAME = /^[a-z][a-z0-9_$()+-]*$/;
+
+const putToCouch = async (upload: Upload, headers: IncomingHttpHeaders): Promise<UploadResult> => {
+  const couchRequest = request(`${couchBaseUrl}/${upload.db}/${encodeURIComponent(upload.docId)}`, {
+    'method': 'PUT',
+    'headers': { ...sessionCredentials(headers), 'content-type': upload.contentType, 'content-length': upload.length }
+  });
+  couchRequest.setTimeout(STALLED_MS, () => couchRequest.destroy(new Error('CouchDB stopped answering')));
+  const file = createReadStream(upload.path).on('data', (chunk) => {
+    upload.saved += chunk.length;
+  });
+  const [ [ couchResponse ] ] = await Promise.all([ once(couchRequest, 'response'), pipeline(file, couchRequest) ]);
+  return { 'status': couchResponse.statusCode, 'body': await json(couchResponse) };
+};
+
+const save = async (upload: Upload, headers: IncomingHttpHeaders) => {
+  upload.saving = true;
+  upload.saved = 0;
+  try {
+    const result = await putToCouch(upload, headers);
+    if (result.status >= 500) {
+      throw new Error(`CouchDB answered ${result.status}`);
+    }
+    upload.result = result;
+    await rm(upload.path);
+  } catch (error) {
+    console.error(`Error saving an upload to ${upload.db}: ${error}`); // eslint-disable-line no-console
+  } finally {
+    upload.saving = false;
+  }
+};
+
+const position = ({ offset, saving, saved, result }: Upload) => ({ offset, saving, saved, result });
+
+export const uploadStore = (dir: string) => {
+  const uploads = new Map<string, Upload>();
+  const ready = rm(dir, { 'recursive': true, 'force': true }).then(() => mkdir(dir, { 'recursive': true }));
+
+  setInterval(() => {
+    for (const [ id, upload ] of uploads) {
+      if (!upload.busy && !upload.saving && Date.now() - upload.touched > ABANDONED_MS) {
+        uploads.delete(id);
+        rm(upload.path, { 'force': true }).catch(() => undefined);
+      }
+    }
+  }, SWEEP_MS).unref();
+
+  const ownUpload = (req: Request<{ id: string }>, res: Response) => {
+    const upload = uploads.get(req.params.id);
+    if (!upload || upload.owner !== (res.locals.session as SessionInfo).name) {
+      throw new HttpError(404, 'Unknown upload');
+    }
+    upload.touched = Date.now();
+    return upload;
+  };
+
+  return {
+    'create': async (req: Request, res: Response) => {
+      const { db, docId, contentType, length } = req.body ?? {};
+      if (
+        typeof db !== 'string' || !DB_NAME.test(db) || typeof docId !== 'string' || [ '', '.', '..' ].includes(docId) ||
+        typeof contentType !== 'string' || !contentType.startsWith('multipart/related;') ||
+        !Number.isInteger(length) || length < 1 || length > MAX_LENGTH
+      ) {
+        throw new HttpError(400, 'An upload needs a db, a docId, a multipart/related contentType and a length up to 1 GB');
+      }
+      await ready;
+      const id = randomBytes(16).toString('hex');
+      const path = join(dir, id);
+      await writeFile(path, '');
+      const owner = (res.locals.session as SessionInfo).name;
+      uploads.set(id, {
+        owner, db, docId, contentType, length, path, 'offset': 0, 'saved': 0, 'touched': Date.now(), 'busy': false, 'saving': false
+      });
+      res.status(201).json({ id });
+    },
+    'position': (req: Request<{ id: string }>, res: Response) => {
+      res.status(200).json(position(ownUpload(req, res)));
+    },
+    'append': async (req: Request<{ id: string }>, res: Response) => {
+      const upload = ownUpload(req, res);
+      if (upload.busy || upload.saving || upload.result || Number(req.headers['upload-offset']) !== upload.offset) {
+        throw new HttpError(412, `The upload is at ${upload.offset} bytes`);
+      }
+      if (!(Number(req.headers['content-length']) <= upload.length - upload.offset)) {
+        throw new HttpError(413, 'A chunk needs a Content-Length that stays within the upload\'s length');
+      }
+      const file = createWriteStream(upload.path, { 'flags': 'a' });
+      upload.busy = true;
+      try {
+        await pipeline(req, file);
+      } finally {
+        upload.offset += file.bytesWritten;
+        upload.busy = false;
+      }
+      if (upload.offset === upload.length) {
+        void save(upload, req.headers);
+      }
+      res.status(200).json(position(upload));
+    }
+  };
+};
