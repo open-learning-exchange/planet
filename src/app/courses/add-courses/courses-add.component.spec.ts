@@ -411,4 +411,79 @@ describe('CoursesAddComponent', () => {
     expect(component.existingCoverAttachments[0].name).toBe('saved-cover.png');
     expect(component.courseForm.pristine).toBe(true);
   });
+
+  it('remaps course progress and strips originStepNum when saving reordered steps', async () => {
+    const saved = {
+      _id: 'course-1',
+      _rev: '1-a',
+      courseTitle: 'Course',
+      description: 'Description',
+      steps: [
+        { stepTitle: 'Step A', description: '', resources: [], images: [] },
+        { stepTitle: 'Step B', description: '', resources: [], images: [] },
+        { stepTitle: 'Step C', description: '', resources: [], images: [] }
+      ]
+    };
+    const couchService = TestBed.inject(CouchService);
+    const coursesService = TestBed.inject(CoursesService);
+    vi.spyOn(coursesService, 'getDraft').mockReturnValue(undefined);
+    vi.spyOn(couchService, 'get').mockReturnValue(of(saved));
+    vi.spyOn(TestBed.inject(StateService), 'getCouchState').mockReturnValue(of([]));
+    const updateDoc = vi.spyOn(couchService, 'updateDocument').mockReturnValue(of({ id: 'course-1', rev: '2-b' }));
+    vi.spyOn(couchService, 'bulkDocs').mockReturnValue(of([]));
+    const remapProgress = vi.spyOn(coursesService, 'remapCourseProgress').mockReturnValue(of([]));
+    vi.spyOn(component, 'courseChangeComplete').mockImplementation(() => undefined);
+
+    component.courseId = 'course-1';
+    component.ngOnInit();
+    component.steps = [ component.steps[2], component.steps[0], component.steps[1] ];
+    component.updateCourse(component.courseForm.getRawValue());
+
+    await vi.waitFor(() => expect(remapProgress).toHaveBeenCalledOnce());
+    const savedDoc = updateDoc.mock.calls[0][1] as any;
+    expect(savedDoc.steps.map((s: any) => s.stepTitle)).toEqual([ 'Step C', 'Step A', 'Step B' ]);
+    expect(savedDoc.steps.every((s: any) => !('originStepNum' in s))).toBe(true);
+    expect(remapProgress).toHaveBeenCalledWith('course-1', new Map([ [ 3, 1 ], [ 1, 2 ], [ 2, 3 ] ]), 3);
+  });
+
+  it('skips remapping course progress when saving a draft tagged from an older course revision', async () => {
+    const saved = {
+      _id: 'course-1',
+      _rev: '2-b',
+      courseTitle: 'Course',
+      description: 'Description',
+      steps: [
+        { stepTitle: 'Step B', description: '', resources: [], images: [] },
+        { stepTitle: 'Step A', description: '', resources: [], images: [] }
+      ]
+    };
+    const staleDraft = {
+      courseTitle: 'Course',
+      description: 'Description',
+      stepOriginRev: '1-a',
+      steps: [
+        { stepTitle: 'Step B', description: '', resources: [], images: [], originStepNum: 2 },
+        { stepTitle: 'Step A', description: '', resources: [], images: [], originStepNum: 1 }
+      ],
+      tags: []
+    };
+    const couchService = TestBed.inject(CouchService);
+    const coursesService = TestBed.inject(CoursesService);
+    vi.spyOn(coursesService, 'getDraft').mockReturnValue(staleDraft);
+    vi.spyOn(couchService, 'get').mockReturnValue(of(saved));
+    vi.spyOn(TestBed.inject(StateService), 'getCouchState').mockReturnValue(of([]));
+    const updateDoc = vi.spyOn(couchService, 'updateDocument').mockReturnValue(of({ id: 'course-1', rev: '3-c' }));
+    vi.spyOn(couchService, 'bulkDocs').mockReturnValue(of([]));
+    const remapProgress = vi.spyOn(coursesService, 'remapCourseProgress').mockReturnValue(of([]));
+    const complete = vi.spyOn(component, 'courseChangeComplete').mockImplementation(() => undefined);
+
+    component.courseId = 'course-1';
+    component.ngOnInit();
+    component.updateCourse(component.courseForm.getRawValue());
+
+    await vi.waitFor(() => expect(complete).toHaveBeenCalledOnce());
+    const savedDoc = updateDoc.mock.calls[0][1] as any;
+    expect(savedDoc.steps.every((s: any) => !('originStepNum' in s))).toBe(true);
+    expect(remapProgress).not.toHaveBeenCalled();
+  });
 });

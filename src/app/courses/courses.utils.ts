@@ -44,3 +44,31 @@ export const stepLocked = (steps: any[], progress: any[], stepIndex: number) => 
   const blocking = blockingStepIndex(steps, progress);
   return blocking > -1 && stepIndex > blocking;
 };
+
+export const stepNumberMap = (steps: any[]): Map<number, number> => {
+  const map = new Map<number, number>();
+  (steps || []).forEach((step, index) => {
+    if (Number.isInteger(step?.originStepNum) && step.originStepNum >= 1) {
+      map.set(step.originStepNum, index + 1);
+    }
+  });
+  return map;
+};
+
+export const remapCourseProgressDocs = (
+  progressDocs: any[],
+  stepMap: Map<number, number>,
+  oldStepCount: number
+): any[] =>
+  progressDocs.reduce((updates: any[], doc: any) => {
+    if (!Number.isInteger(doc.stepNum) || doc.stepNum < 1 || doc.stepNum > oldStepCount) {
+      return updates;
+    }
+    const newStepNum = stepMap.get(doc.stepNum);
+    if (newStepNum === undefined) {
+      updates.push({ ...doc, _deleted: true });
+    } else if (newStepNum !== doc.stepNum) {
+      updates.push({ ...doc, stepNum: newStepNum });
+    }
+    return updates;
+  }, []);
