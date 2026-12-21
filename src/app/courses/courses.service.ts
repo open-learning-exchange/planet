@@ -268,7 +268,6 @@ export class CoursesService {
       return of(new Map<string, any>());
     }
     const opts = { domain: parent ? this.stateService.configuration.parentDomain : '' };
-    // A step's new resource can still be uploading, so the library is read again once it lands
     return merge(of(undefined), this.uploadService.saved$.pipe(filter(docId => ids.includes(docId)))).pipe(
       switchMap(() => this.couchService.post('resources/_find', findDocuments({ _id: { $in: ids } }, 0, 0, ids.length), opts).pipe(
         map(({ docs }: { docs: any[] }) => new Map<string, any>(docs.map(doc => [ doc._id, doc ]))),

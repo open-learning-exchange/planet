@@ -11,7 +11,6 @@ import { findDocuments } from './mango-queries';
 
 class DatePlaceholder {}
 
-// About 8 s at the 0.6 MB/s measured on planet.gt, well under Cloudflare's 120 s
 export const uploadChunkBytes = 5 * 1024 * 1024;
 
 export const savePollMs = 2000;
@@ -105,7 +104,7 @@ export class CouchService {
 
   putDocumentWithFiles(db: string, doc: any, files: { [name: string]: File }, transfer: FileTransfer) {
     const position: Observable<UploadPosition> = transfer.id ?
-      this.http.get<UploadPosition>(`${this.gatewayUrl}/uploads/${transfer.id}`, { withCredentials: true }).pipe(
+      this.uploadPosition(transfer.id).pipe(
         catchError(error => error.status === 404 ? this.startTransfer(db, doc, files, transfer) : throwError(() => error))
       ) :
       this.startTransfer(db, doc, files, transfer);
@@ -115,11 +114,28 @@ export class CouchService {
         if (status < 300) {
           return of(body);
         }
-        // CouchDB refused the write, so the stored bytes are spent and a retry starts a new upload
         transfer.id = undefined;
         return throwError(() => new HttpErrorResponse({ status, error: body }));
       })
-    ));
+    )).pipe(
+      catchError(error => error.status === 409 ? this.landedEdit(db, doc, files, error) : throwError(() => error))
+    );
+  }
+
+  private landedEdit(db: string, doc: any, files: { [name: string]: File }, conflict) {
+    return this.get(`${db}/${encodeURIComponent(doc._id)}`).pipe(switchMap((landed: any) => {
+      const generation = parseInt(landed._rev, 10);
+      const holdsFiles = Object.entries(files).every(([ name, file ]) =>
+        landed._attachments?.[name]?.length === file.size && landed._attachments[name].revpos === generation
+      );
+      return generation === parseInt(doc._rev ?? '0', 10) + 1 && holdsFiles ?
+        of({ ok: true, id: landed._id, rev: landed._rev }) :
+        throwError(() => conflict);
+    }));
+  }
+
+  private uploadPosition(id: string) {
+    return this.http.get<UploadPosition>(`${this.gatewayUrl}/uploads/${id}`, { withCredentials: true });
   }
 
   private startTransfer(db: string, doc: any, files: { [name: string]: File }, transfer: FileTransfer) {
@@ -159,15 +175,13 @@ export class CouchService {
     if (saving) {
       transfer.onProgress(saved, size, true);
       return timer(savePollMs).pipe(
-        // A failed check says nothing about the save, which goes on in the gateway; only a restart (404) forgets it
-        switchMap(() => this.http.get<UploadPosition>(`${this.gatewayUrl}/uploads/${transfer.id}`, { withCredentials: true }).pipe(
+        switchMap(() => this.uploadPosition(transfer.id).pipe(
           retry({ count: savePollRetries, delay: error => error.status === 404 ? throwError(() => error) : timer(savePollMs) })
         )),
         switchMap(next => next.saving || next.result ? this.sendFrom(transfer, next) : throwError(() => new Error('The save stopped')))
       );
     }
     if (offset === size) {
-      // An empty chunk sends no progress events, so the row moves to Saving here
       transfer.onProgress(size, size);
     }
     return this.http.patch<UploadPosition>(

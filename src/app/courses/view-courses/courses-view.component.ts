@@ -79,7 +79,6 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
   currentUser = this.userService.get();
   planetConfiguration = this.stateService.configuration;
   examText: 'retake' | 'take' = 'take';
-  // Course updates and landed step resources redraw the page, but only opening it counts a visit
   countActivity = true;
   readonly isMobile = this.deviceInfoService.isMobile;
   courseIcons = courseIcons;

@@ -25,7 +25,6 @@ interface Upload {
   length: number;
   path: string;
   offset: number;
-  // CouchDB reads only as fast as it writes, so the bytes fed to it track the save
   saved: number;
   touched: number;
   busy: boolean;
@@ -33,7 +32,6 @@ interface Upload {
   result?: UploadResult;
 }
 
-// nginx's client_max_body_size
 const MAX_LENGTH = 1024 * 1024 * 1024;
 const ABANDONED_MS = 24 * 60 * 60 * 1000;
 const SWEEP_MS = 60 * 60 * 1000;
@@ -53,13 +51,11 @@ const putToCouch = async (upload: Upload, headers: IncomingHttpHeaders): Promise
   return { 'status': couchResponse.statusCode, 'body': await json(couchResponse) };
 };
 
-// The last chunk doesn't wait for it: a Pi's SD card takes about 140 s for 450 MB, past nginx's 150 s
 const save = async (upload: Upload, headers: IncomingHttpHeaders) => {
   upload.saving = true;
   upload.saved = 0;
   try {
     const result = await putToCouch(upload, headers);
-    // CouchDB 2.3.1 can answer 500 after storing the doc, so the file stays for Retry's save, whose 409 tells the browser
     if (result.status >= 500) {
       throw new Error(`CouchDB answered ${result.status}`);
     }
@@ -99,7 +95,6 @@ export function registerUploadRoutes(app: Router, dir: string) {
   app.post('/uploads', async (req: Request, res: Response) => {
     const { db, docId, contentType, length } = req.body ?? {};
     if (
-      // A dot segment would turn the PUT into a database or server URL
       typeof db !== 'string' || !DB_NAME.test(db) || typeof docId !== 'string' || [ '', '.', '..' ].includes(docId) ||
       typeof contentType !== 'string' || !contentType.startsWith('multipart/related;') ||
       !Number.isInteger(length) || length < 1 || length > MAX_LENGTH
@@ -121,7 +116,6 @@ export function registerUploadRoutes(app: Router, dir: string) {
     res.status(200).json(position(ownUpload(req, res)));
   });
 
-  // An empty chunk at the full length starts the save again, after one that ended without CouchDB's answer
   app.patch('/uploads/:id', async (req: Request<{ id: string }>, res: Response) => {
     const upload = ownUpload(req, res);
     if (upload.busy || upload.saving || upload.result || Number(req.headers['upload-offset']) !== upload.offset) {

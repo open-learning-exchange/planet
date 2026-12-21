@@ -227,10 +227,34 @@ describe('CouchService', () => {
     expect(results).toEqual([ saved ]);
   });
 
-  it('passes CouchDB\'s refusal on as an error, and a retry starts a new upload', () => {
-    const { errors, transfer } = startUpload({ _id: 'res-1' });
+  const conflict = (doc, landed) => {
+    const upload = startUpload(doc);
     expectChunk(0).flush({ offset: 100, result: { status: 409, body: { error: 'conflict' } } });
+    httpMock.expectOne(request => request.method === 'GET' && request.url.endsWith('/resources/res-1')).flush(landed);
+    return upload;
+  };
 
+  it('takes a create\'s conflict as its own landed write when the first revision holds its files', () => {
+    const landed = { _id: 'res-1', _rev: '1-b', _attachments: { 'a.pdf': { stub: true, length: 4, revpos: 1 } } };
+    const { results, errors } = conflict({ _id: 'res-1' }, landed);
+
+    expect(results).toEqual([ { ok: true, id: 'res-1', rev: '1-b' } ]);
+    expect(errors).toEqual([]);
+  });
+
+  it('takes an edit\'s conflict as its own landed write when the next revision holds its files from that revision', () => {
+    const landed = { _id: 'res-1', _rev: '3-b', _attachments: { 'a.pdf': { stub: true, length: 4, revpos: 3 } } };
+    const { results, errors } = conflict({ _id: 'res-1', _rev: '2-a' }, landed);
+
+    expect(results).toEqual([ { ok: true, id: 'res-1', rev: '3-b' } ]);
+    expect(errors).toEqual([]);
+  });
+
+  it('passes a conflict on when the landed doc holds other files, and a retry starts a new upload', () => {
+    const landed = { _id: 'res-1', _rev: '1-b', _attachments: { 'a.pdf': { stub: true, length: 9, revpos: 1 } } };
+    const { results, errors, transfer } = conflict({ _id: 'res-1' }, landed);
+
+    expect(results).toEqual([]);
     expect(errors).toEqual([ 409 ]);
     expect(transfer.id).toBeUndefined();
   });

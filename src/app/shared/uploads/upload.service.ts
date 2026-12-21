@@ -77,7 +77,6 @@ export class UploadService {
     const upload = this.list().find(item => item.id === id);
     this.list.update(list => list.filter(item => item.id !== id));
     this.cancelled.next(id);
-    // A newer upload of the same doc keeps its wait going
     if (upload.status !== 'saved' && !this.list().some(item => item.docId === upload.docId && item.status !== 'saved')) {
       this.removedUpload.next(upload.docId);
     }
@@ -121,7 +120,6 @@ export class UploadService {
 
   private progress(id: number, loaded: number, total: number, saving: boolean) {
     if (saving || loaded === total) {
-      // The gateway starts saving once every byte is out, so Cancel goes then and the saving bar starts at 0
       this.patch(id, { loaded: saving ? loaded : 0, bytes: total, stalled: false, status: 'saving' });
       clearTimeout(this.stallTimer);
     } else {
