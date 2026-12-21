@@ -157,9 +157,10 @@ export async function requireSession(req: Request, res: Response, next: NextFunc
   next();
 }
 
+export const isManager = (session?: SessionInfo): boolean => !!session?.roles.some((role) => MANAGER_ROLES.includes(role));
+
 export function requireManager(req: Request, res: Response, next: NextFunction) {
-  const session: SessionInfo | undefined = res.locals.session;
-  if (!session?.roles.some((role) => MANAGER_ROLES.includes(role))) {
+  if (!isManager(res.locals.session)) {
     res.status(403).json({ 'error': 'Forbidden', 'message': 'A manager session is required' });
     return;
   }
