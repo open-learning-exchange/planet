@@ -176,6 +176,9 @@ async function withDeadline<T>(
   try {
     return await Promise.race([ call(deadline.signal, stream), expired ]);
   } catch (error) {
+    if (error instanceof HttpError) {
+      throw error;
+    }
     if (!deadline.signal.aborted) {
       console.error(`AI provider ${provider.name} failed: ${error}`); // eslint-disable-line no-console
       throw await providerFailure(provider, error);
@@ -194,7 +197,8 @@ export async function aiChat(
   instructions: string,
   context: any = '',
   sendFrame?: (frame: StreamFrame) => void,
-  oneShot = false
+  oneShot = false,
+  jsonSchema?: ProviderChatRequest['jsonSchema']
 ): Promise<ProviderChatResult> {
   return withDeadline(provider, async (signal, stream) => {
     const claude = PROVIDER_REGISTRY[provider.name].api === 'messages' ? provider.client as Anthropic : undefined;
@@ -206,6 +210,7 @@ export async function aiChat(
       'instructions': instructions || undefined,
       ...stream,
       oneShot,
+      jsonSchema,
       signal
     });
   }, sendFrame);

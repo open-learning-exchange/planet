@@ -71,12 +71,14 @@ export type ProviderName = string;
 export interface AIProvider {
   name: ProviderName;
   label?: string;
+  capabilities?: { structuredOutput: boolean };
 }
 
 export interface AIServiceStatus {
   name: ProviderName;
   label: string;
   configured: boolean;
+  capabilities: { structuredOutput: boolean };
 }
 
 export type ProviderDiscovery =

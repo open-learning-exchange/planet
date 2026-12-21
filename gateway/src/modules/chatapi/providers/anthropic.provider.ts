@@ -51,6 +51,7 @@ export async function anthropicChat(client: Anthropic, request: ProviderChatRequ
     'system': request.instructions,
     'messages': withDocuments(request.messages, request.documents),
     'thinking': request.onThinking && THINKS_BY_DEFAULT.test(request.model) ? { 'type': 'adaptive', 'display': 'summarized' } : undefined,
+    'output_config': request.jsonSchema ? { 'format': { 'type': 'json_schema', 'schema': request.jsonSchema.schema } } : undefined,
     // Automatic caching: each turn reads the prefix the last turn cached
     'cache_control': request.oneShot ? undefined : { 'type': 'ephemeral' }
   }, { 'signal': request.signal });

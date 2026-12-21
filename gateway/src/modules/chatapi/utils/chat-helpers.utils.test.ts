@@ -459,6 +459,15 @@ describe('provider deadline and failures', () => {
     expect(mocks.modelsRetrieve).not.toHaveBeenCalled();
   });
 
+  it('keeps a refusal the gateway raised, such as structured output from a provider without it', async () => {
+    const schema = { 'name': 'result', 'schema': { 'type': 'object' } };
+
+    await expect(aiChat(history, provider('deepseek'), '', '', undefined, true, schema)).rejects.toMatchObject({
+      'statusCode': 400, 'message': 'DeepSeek cannot return structured output'
+    });
+    expect(mocks.completionsCreate).not.toHaveBeenCalled();
+  });
+
   describe('a saved model the provider no longer offers', () => {
     const statusError = (status: number) => Object.assign(new Error(`${status} model not found`), { status });
     const gone = { 'statusCode': 503, 'message': 'Gemini\'s saved model is no longer available; a manager needs to choose another' };
