@@ -27,6 +27,7 @@ import { ManagerKeysComponent } from './manager-keys.component';
 
 interface ConfigFormControls {
   streaming: FormControl<boolean>;
+  webSearch: FormControl<boolean>;
   models: FormGroup<Record<string, FormControl<string>>>;
   generalChatPrompt: FormControl<string>;
   courseChatPrompt: FormControl<string>;
@@ -35,6 +36,7 @@ interface ConfigFormControls {
 interface AIConfiguration {
   [key: string]: unknown;
   streaming?: boolean;
+  webSearch?: boolean;
   models?: Record<string, string>;
   promptProfiles?: Record<string, string>;
 }
@@ -94,6 +96,7 @@ export class ManagerAIServicesComponent implements OnInit, OnDestroy {
     this.configuration = this.stateService.configuration;
     this.configForm = this.fb.group({
       streaming: this.fb.control(!!this.configuration.streaming),
+      webSearch: this.fb.control(!!this.configuration.webSearch),
       models: this.fb.group<Record<string, FormControl<string>>>({}),
       generalChatPrompt: this.fb.control(this.configuration.promptProfiles?.general_chat || ''),
       courseChatPrompt: this.fb.control(this.configuration.promptProfiles?.course_help || '')
@@ -130,10 +133,11 @@ export class ManagerAIServicesComponent implements OnInit, OnDestroy {
       return;
     }
     this.dialogsLoadingService.start();
-    const { streaming, models, generalChatPrompt, courseChatPrompt } = this.configForm.getRawValue();
+    const { streaming, webSearch, models, generalChatPrompt, courseChatPrompt } = this.configForm.getRawValue();
     const trimmedModels = Object.fromEntries(Object.entries(models).map(([ name, model ]) => [ name, model.trim() ]));
     const configPatch = {
       streaming,
+      webSearch,
       models: { ...this.configuration.models, ...trimmedModels },
       promptProfiles: {
         ...this.configuration.promptProfiles,

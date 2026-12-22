@@ -85,6 +85,7 @@
                 @for (turn of chatPreview.turns; track $index) {
                   <planet-markdown class="conversation-query" [content]="turn.query" profile="chat"></planet-markdown>
                   <planet-markdown class="conversation-response" [content]="turn.response" profile="chat"></planet-markdown>
+                  <planet-chat-sources [citations]="turn.citations"></planet-chat-sources>
                 }
               } @else if (chatPreview === null) {
                 <p class="chat-share-note" i18n>This chat isn't shared with you, or it may have been unshared.</p>

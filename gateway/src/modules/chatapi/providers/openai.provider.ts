@@ -1,13 +1,13 @@
 import OpenAI from 'openai';
 
-import { ChatMessage, Citation, ProviderChatRequest, ProviderChatResult } from '../models/chat.model';
+import { ChatMessage, Citation, MAX_WEB_SEARCHES, ProviderChatRequest, ProviderChatResult } from '../models/chat.model';
 
 const toInput = (messages: ChatMessage[]): OpenAI.Responses.ResponseInput =>
   messages.map((message) => ({ 'role': message.role, 'content': message.content }));
 
 const collectCitations = (response: OpenAI.Responses.Response | undefined): Citation[] => {
   const citations: Citation[] = [];
-  const seenFileIds = new Set<string>();
+  const seen = new Set<string>();
   for (const item of response?.output || []) {
     if (item.type !== 'message') {
       continue;
@@ -17,9 +17,13 @@ const collectCitations = (response: OpenAI.Responses.Response | undefined): Cita
         continue;
       }
       for (const annotation of part.annotations || []) {
-        if (annotation.type === 'file_citation' && !seenFileIds.has(annotation.file_id)) {
-          seenFileIds.add(annotation.file_id);
+        if (annotation.type === 'file_citation' && !seen.has(annotation.file_id)) {
+          seen.add(annotation.file_id);
           citations.push({ 'title': annotation.filename });
+        }
+        if (annotation.type === 'url_citation' && !seen.has(annotation.url)) {
+          seen.add(annotation.url);
+          citations.push({ 'title': annotation.title || annotation.url, 'url': annotation.url });
         }
       }
     }
@@ -45,14 +49,22 @@ const requireUsableResponse = (response: OpenAI.Responses.Response, text: string
   return text;
 };
 
+const buildTools = (request: ProviderChatRequest): OpenAI.Responses.Tool[] | undefined => {
+  const tools: OpenAI.Responses.Tool[] = [
+    ...(request.vectorStoreIds?.length ? [ { 'type': 'file_search' as const, 'vector_store_ids': request.vectorStoreIds } ] : []),
+    // Without a location OpenAI searches as if from the United States
+    ...(request.webSearch ? [ { 'type': 'web_search' as const, 'user_location': { 'type': 'approximate' as const } } ] : [])
+  ];
+  return tools.length ? tools : undefined;
+};
+
 const buildParams = (request: ProviderChatRequest): OpenAI.Responses.ResponseCreateParamsNonStreaming => ({
   'model': request.model,
   'store': false,
   'input': toInput(request.messages),
   'instructions': request.instructions,
-  'tools': request.vectorStoreIds?.length
-    ? [ { 'type': 'file_search', 'vector_store_ids': request.vectorStoreIds } ]
-    : undefined,
+  'tools': buildTools(request),
+  'max_tool_calls': request.webSearch ? MAX_WEB_SEARCHES : undefined,
   'text': request.jsonSchema
     ? { 'format': {
       'type': 'json_schema',

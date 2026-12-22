@@ -76,6 +76,57 @@ describe('Anthropic provider', () => {
     ]);
   });
 
+  it('searches the web only when asked, at most three times, and links each page once', async () => {
+    const page = (url: string, title: string | null) => ({ 'type': 'web_search_result_location', url, title, 'cited_text': 'quote\n\n' });
+    const client = clientEnding([
+      { 'type': 'web_search_tool_result', 'content': { 'type': 'web_search_tool_result_error', 'error_code': 'unavailable' } },
+      { ...text('news'), 'citations': [ page('https://a.org', 'A'), page('https://a.org', 'A'), page('https://b.org', null) ] }
+    ], 'end_turn');
+
+    const result = await anthropicChat(client, { ...baseRequest(), 'webSearch': true });
+    await anthropicChat(client, baseRequest());
+
+    const [ [ searching ], [ plain ] ] = client.messages.stream.mock.calls;
+    expect(searching.tools).toEqual([ { 'type': 'web_search_20250305', 'name': 'web_search', 'max_uses': 3 } ]);
+    expect(plain.tools).toBeUndefined();
+    expect(result).toEqual({ 'text': 'news', 'citations': [
+      { 'title': 'A', 'url': 'https://a.org', 'quote': 'quote' }, { 'title': 'https://b.org', 'url': 'https://b.org', 'quote': 'quote' }
+    ] });
+  });
+
+  it('starts a new paragraph after a search, streamed and saved alike, but not between cited pieces', async () => {
+    const content = [
+      text('I will search.'), { 'type': 'server_tool_use' }, { 'type': 'web_search_tool_result' }, text('It rained'), text(' today.')
+    ];
+    const listeners: Record<string, (value: any) => void> = {};
+    const stream = () => ({
+      'on': (event: string, listener: (value: any) => void) => {
+        listeners[event] = listener;
+      },
+      'finalMessage': async () => {
+        content.forEach((block) => {
+          if ('text' in block) {
+            listeners.text(block.text);
+          }
+          listeners.contentBlock(block);
+        });
+        return { content, 'stop_reason': 'end_turn' };
+      }
+    });
+    const deltas: string[] = [];
+
+    const result = await anthropicChat({ 'messages': { stream } } as any, { ...baseRequest(), 'onDelta': (delta) => deltas.push(delta) });
+
+    expect(result.text).toBe('I will search.\n\nIt rained today.');
+    expect(deltas.join('')).toBe(result.text);
+  });
+
+  it('keeps the indentation a reply opens with, after thinking', async () => {
+    const client = clientEnding([ { 'type': 'thinking', 'thinking': '' }, text('    code') ], 'end_turn');
+
+    expect((await anthropicChat(client, baseRequest())).text).toBe('    code');
+  });
+
   it('does not pay to cache a one-shot turn', async () => {
     const client = clientEnding([ text('answer') ], 'end_turn');
 

@@ -17,6 +17,7 @@
       @for (turn of sharedChat.turns; track $index) {
         <planet-markdown class="conversation-query" [content]="turn.query" profile="chat"></planet-markdown>
         <planet-markdown class="conversation-response" [content]="turn.response" profile="chat"></planet-markdown>
+        <planet-chat-sources [citations]="turn.citations"></planet-chat-sources>
       }
     } @else if (loadFailed) {
       <p i18n>There was a problem opening this chat.</p>

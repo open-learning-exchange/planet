@@ -518,6 +518,17 @@ describe('provider deadline and failures', () => {
     });
   });
 
+  it('names web search when the model or account refuses it', async () => {
+    mocks.responsesCreate.mockRejectedValue(Object.assign(
+      new Error('400 Hosted tool \'web_search\' is not supported with model-test.'), { 'status': 400 }
+    ));
+
+    await expect(aiChat(history, provider('openai'), '', '', undefined, { 'webSearch': true })).rejects.toMatchObject({
+      'statusCode': 503, 'message': expect.stringContaining('does not allow web search')
+    });
+    expect(mocks.modelsRetrieve).not.toHaveBeenCalled();
+  });
+
   it('answers 502 without the provider\'s own message', async () => {
     mocks.responsesCreate.mockRejectedValue(new Error('401 Incorrect API key provided: sk-abc***xyz'));
 

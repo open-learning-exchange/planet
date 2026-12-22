@@ -34,7 +34,7 @@ export interface ChatShare {
 
 export interface SharedChat {
   title: string;
-  turns: Pick<Message, 'query' | 'response'>[];
+  turns: Pick<Message, 'query' | 'response' | 'citations'>[];
   totalTurns: number;
   live: boolean;
   sharedDate: number;
@@ -49,6 +49,7 @@ export type SelectedConversation = Pick<Conversation, '_id' | 'title'>;
 
 export interface Citation {
   title: string;
+  url?: string;
   startPage?: number;
   endPage?: number;
   quote?: string;

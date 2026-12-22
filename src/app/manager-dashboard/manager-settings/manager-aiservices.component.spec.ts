@@ -74,6 +74,18 @@ describe('ManagerAIServicesComponent', () => {
     expect(configuration.models).toEqual({ openai: 'gpt-4o', retired: 'old-model' });
   });
 
+  it('saves web search, off until a manager turns it on', () => {
+    const component = createComponent({ _id: 'configuration' });
+    const saved = () => configurationService.patchLocalConfiguration.mock.lastCall[0].webSearch;
+
+    component.saveConfig();
+    expect(saved()).toBe(false);
+
+    component.configForm.controls.webSearch.setValue(true);
+    component.saveConfig();
+    expect(saved()).toBe(true);
+  });
+
   it('refreshes the providers once the gateway has reloaded the saved configuration', () => {
     const component = createComponent({ _id: 'configuration' });
 

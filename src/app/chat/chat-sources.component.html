@@ -1,0 +1,18 @@
+@if (citations?.length) {
+  <p class="conversation-sources">
+    <span i18n>Sources:</span>&ngsp;
+    @for (citation of citations; track $index) {
+      @if (citation.url) {
+        <a class="conversation-source" [href]="citation.url" target="_blank" rel="noopener noreferrer" [matTooltip]="citation.quote">{{ citation.title }}</a>&ngsp;
+      } @else {
+        <span class="conversation-source" [matTooltip]="citation.quote" [attr.tabindex]="citation.quote ? 0 : null">{{ citation.title }}
+          @if (citation.startPage && citation.startPage === citation.endPage) {
+            <ng-container i18n>p. {{ citation.startPage }}</ng-container>
+          } @else if (citation.startPage) {
+            <ng-container i18n>pp. {{ citation.startPage }}–{{ citation.endPage }}</ng-container>
+          }
+        </span>&ngsp;
+      }
+    }
+  </p>
+}

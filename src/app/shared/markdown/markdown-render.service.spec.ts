@@ -204,6 +204,33 @@ describe('MarkdownRenderService', () => {
       expect(body.textContent).toContain('😄');
     });
 
+    it('loads no remote media in chat, linking images instead, and keeps Planet and inline ones', () => {
+      const chat = (markdown: string) =>
+        new DOMParser().parseFromString(service.render(markdown, 'https://planet.example/db', 'chat'), 'text/html').body;
+
+      const image = chat('![a map](https://evil.example/x?q=secret)');
+      expect(image.querySelector('img')).toBeNull();
+      expect(image.querySelector('a')).toMatchObject({ textContent: 'a map', href: 'https://evil.example/x?q=secret', target: '_blank' });
+
+      const html = chat([
+        '<img src="https://planet.example%5C@evil.example/x">', '<img src="//evil.example/x" srcset="https://evil.example/y 2x">',
+        '<video src="https://evil.example/v" poster="https://evil.example/p"></video>',
+        '<table background="https://evil.example/b"><tr><td>1</td></tr></table>'
+      ].join('\n\n'));
+      expect(html.querySelector('img, [src], [srcset], [poster], [background]')).toBeNull();
+
+      const nested = (media: string) =>
+        chat('<form><math><mtext></form><form><mglyph><style></math>' + media + '</style></mglyph></form></mtext></math></form>');
+      expect(nested('<img src="https://evil.example/x"><video src="https://evil.example/v" poster="https://evil.example/p"></video>')
+        .querySelector('[src], [poster]')).toBeNull();
+
+      [ '../updateyml?u=a', '..%2fupdateyml?u=a', '%2e%2e%2fupdateyml?u=a', 'https://planet.example/updateyml?u=a' ].forEach(url =>
+        expect(chat(`![x](${url})`).querySelector('img')).toBeNull());
+
+      const local = chat('![one](/resources/map/image.png) ![two](data:image/png;base64,AAAA)');
+      expect(local.querySelectorAll('img[src]')).toHaveLength(2);
+    });
+
     it('renders chat line breaks and bare URLs only under the chat profile', () => {
       const chat = new DOMParser()
         .parseFromString(service.render('one\nsee https://example.org', '', 'chat'), 'text/html').body;

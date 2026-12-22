@@ -85,7 +85,8 @@ export class MarkdownRenderService {
     const parsed = this.parseMarkdown(markdown, profile);
     this.normalizeForDisplay(parsed, hostedUrl);
 
-    return this.sanitizeHtml(parsed.body.innerHTML);
+    const html = this.sanitizeHtml(parsed.body.innerHTML);
+    return profile === 'chat' ? this.unloadRemoteMedia(html, hostedUrl) : html;
   }
 
   toPlainText(markdown: any) {
@@ -204,6 +205,46 @@ export class MarkdownRenderService {
         link.setAttribute('rel', 'noopener noreferrer');
       }
     });
+  }
+
+  // A page the model read can make it put the conversation in a media address, which the browser would fetch unasked.
+  // Runs on sanitized HTML: sanitizing re-parses it, and crafted nesting can turn text into an image
+  private unloadRemoteMedia(html: string, hostedUrl: string) {
+    const document = new DOMParser().parseFromString(html, 'text/html');
+    document.querySelectorAll('[srcset], [background]').forEach(element => {
+      element.removeAttribute('srcset');
+      element.removeAttribute('background');
+    });
+    [ 'src', 'poster' ].forEach(attribute => {
+      document.querySelectorAll(`[${attribute}]`).forEach(element => {
+        const source = element.getAttribute(attribute) || '';
+        if (this.isHostedMedia(source, hostedUrl)) {
+          return;
+        }
+        if (element.tagName !== 'IMG') {
+          element.removeAttribute(attribute);
+          return;
+        }
+        const link = document.createElement('a');
+        link.setAttribute('href', source);
+        link.setAttribute('target', '_blank');
+        link.setAttribute('rel', 'noopener noreferrer');
+        link.textContent = element.getAttribute('alt') || source;
+        element.replaceWith(element.closest('a') ? link.textContent : link);
+      });
+    });
+    return document.body.innerHTML;
+  }
+
+  // Only the database: other addresses on this server run scripts, and nginx decodes %2f, so an encoded ../ reaches them
+  private isHostedMedia(source: string, hostedUrl: string) {
+    try {
+      const { protocol, href, pathname } = new URL(source, window.location.href);
+      return protocol === 'data:' ||
+        (!!hostedUrl && href.startsWith(`${hostedUrl.replace(/\/$/, '')}/`) && !/(\.|%2e){2}/i.test(pathname));
+    } catch {
+      return false;
+    }
   }
 
   private normalizeMediaUrls(document: Document, hostedUrl: string) {

@@ -6,7 +6,8 @@ const mocks = vi.hoisted(() => ({
   'aiChat': vi.fn(),
   'providerClient': vi.fn(),
   'getSharedChat': vi.fn(),
-  'promptProfiles': { 'general_chat': '', 'course_help': '' }
+  'promptProfiles': { 'general_chat': '', 'course_help': '' },
+  'webSearch': false
 }));
 
 vi.mock('../../../config/couch.config', () => ({
@@ -18,7 +19,7 @@ vi.mock('../utils/chat-helpers.utils', async (importOriginal) => ({
   ...await importOriginal<typeof import('../utils/chat-helpers.utils')>(), 'aiChat': mocks.aiChat
 }));
 vi.mock('../../../services/config.service', () => ({
-  'getConfiguration': async () => ({ 'promptProfiles': mocks.promptProfiles })
+  'getConfiguration': async () => ({ 'promptProfiles': mocks.promptProfiles, 'webSearch': mocks.webSearch })
 }));
 vi.mock('../providers/clients', () => ({ 'providerClient': mocks.providerClient }));
 vi.mock('./share.service', () => ({ 'getSharedChat': mocks.getSharedChat }));
@@ -77,7 +78,17 @@ describe('chat ownership', () => {
     await chatNoSave('Analyse this survey', { 'name': 'openai' }, undefined, send);
 
     const turn = [ { 'role': 'user', 'content': 'Analyse this survey' } ];
-    expect(mocks.aiChat).toHaveBeenCalledWith(turn, expect.anything(), '', undefined, send, true);
+    expect(mocks.aiChat).toHaveBeenCalledWith(turn, expect.anything(), '', undefined, send, { 'oneShot': true });
+  });
+
+  it('lets a saved turn search the web only while the manager has it on', async () => {
+    await chat({ 'content': 'Hello' }, amara, false);
+    expect(mocks.aiChat.mock.lastCall?.[5]).toEqual({ 'webSearch': false });
+
+    mocks.webSearch = true;
+    await chat({ 'content': 'Hello' }, amara, false);
+    mocks.webSearch = false;
+    expect(mocks.aiChat.mock.lastCall?.[5]).toEqual({ 'webSearch': true });
   });
 
   it('answers a conversation that no longer exists with 404', async () => {

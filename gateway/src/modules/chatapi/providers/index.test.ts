@@ -30,4 +30,11 @@ describe('runProviderChat', () => {
     await runProviderChat(provider('openai', create), request);
     expect(create.mock.calls[0][0].text.format).toMatchObject({ 'type': 'json_schema', 'name': 'result' });
   });
+
+  it('answers without a search tool from a provider that has none, with web search on', async () => {
+    const create = vi.fn().mockResolvedValue({ 'choices': [ { 'message': { 'content': 'answer' }, 'finish_reason': 'stop' } ] });
+    const result = await runProviderChat(provider('deepseek', create), { ...request, 'jsonSchema': undefined, 'webSearch': true });
+    expect(result.text).toBe('answer');
+    expect(create.mock.calls[0][0]).not.toHaveProperty('tools');
+  });
 });

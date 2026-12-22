@@ -12,7 +12,8 @@ const planetDoc = {
   'parentCode': 'earth',
   'keys': { 'openai': 'sk-1', 'currency': 'oxr-1' },
   'models': { 'openai': 'gpt-test' },
-  'promptProfiles': { 'general_chat': 'PLANET PROMPT', 'course_help': 'COURSE PROMPT' }
+  'promptProfiles': { 'general_chat': 'PLANET PROMPT', 'course_help': 'COURSE PROMPT' },
+  'webSearch': true
 };
 
 const loadService = async () => {
@@ -38,7 +39,8 @@ describe('configuration service', () => {
       'code': 'planet-1',
       'parentCode': 'earth',
       'models': { 'openai': 'gpt-test' },
-      'promptProfiles': { 'general_chat': 'PLANET PROMPT', 'course_help': 'COURSE PROMPT' }
+      'promptProfiles': { 'general_chat': 'PLANET PROMPT', 'course_help': 'COURSE PROMPT' },
+      'webSearch': true
     });
     expect(mocks.find).toHaveBeenCalledWith({ 'selector': { '_id': { '$gt': null } }, 'limit': 1 });
   });
@@ -60,6 +62,7 @@ describe('configuration service', () => {
 
     expect((await getConfiguration()).models).toEqual({});
     expect((await getConfiguration()).promptProfiles).toEqual({ 'general_chat': '', 'course_help': '' });
+    expect((await getConfiguration()).webSearch).toBe(false);
   });
 
   it('reads again while the planet has no configuration yet, so setup after boot is picked up', async () => {
