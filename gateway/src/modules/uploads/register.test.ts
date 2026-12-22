@@ -182,20 +182,29 @@ describe('upload routes', () => {
     expect(couchPuts.map((put) => put.body)).toEqual([ body, body ]);
   });
 
-  it('keeps the bytes of a chunk cut short, so a retry sends only the rest', async () => {
-    const { id } = await create();
+  it('keeps the bytes of a chunk cut short mid-write, so a retry sends only the rest', async () => {
+    const big = body.replace('0123456789', [ ...Array(500000).keys() ].join());
+    const { id } = await create('amara', { 'length': big.length });
     const cut = request(`${gatewayUrl}/uploads/${id}`, { 'method': 'PATCH', 'headers': {
-      'x-test-user': 'amara', 'content-type': 'application/offset+octet-stream', 'upload-offset': '0', 'content-length': `${body.length}`
+      'x-test-user': 'amara', 'content-type': 'application/offset+octet-stream', 'upload-offset': '0', 'content-length': `${big.length}`
     } }).on('error', () => undefined);
-    cut.write(body.slice(0, 40), () => setTimeout(() => cut.destroy(), 50));
-    let position = await status(id);
-    while (position.offset < 40) {
-      position = await status(id);
-    }
-    await patch(id, 40, body.slice(40));
+    const send = (sent: number) => {
+      if (sent > big.length / 2) {
+        cut.destroy();
+        return;
+      }
+      cut.write(big.slice(sent, sent + 65536), () => setImmediate(send, sent + 65536));
+    };
+    send(0);
+    const { offset } = await vi.waitFor(async () => {
+      const position = await status(id);
+      expect(position.offset).toBeGreaterThan(0);
+      return position;
+    });
+    await patch(id, offset, big.slice(offset));
 
-    expect(await settled(id)).toEqual({ 'offset': body.length, 'saving': false, 'saved': body.length, 'result': saved });
-    expect(couchPuts[0].body).toEqual(body);
+    expect((await settled(id)).result).toEqual(saved);
+    expect(couchPuts[0].body === big).toBe(true);
   });
 
   it('answers another member as if the upload didn\'t exist', async () => {
@@ -221,6 +230,20 @@ describe('upload routes', () => {
     expect((await create('amara', { 'db': '../_users' })).status).toEqual(400);
     expect((await create('amara', { 'docId': '' })).status).toEqual(400);
     expect((await create('amara', { 'docId': '..' })).status).toEqual(400);
+  });
+
+  it('keeps running when its folder can\'t be set up, and refuses uploads', async () => {
+    const file = join(await mkdtemp(join(tmpdir(), 'uploads-test-')), 'file');
+    await writeFile(file, '');
+    const broken = await startGateway(join(file, 'parts'));
+    const firstUrl = gatewayUrl;
+    gatewayUrl = await listen(broken);
+    try {
+      expect((await create()).status).toEqual(500);
+    } finally {
+      gatewayUrl = firstUrl;
+      await new Promise((resolve) => broken.close(resolve));
+    }
   });
 
   it('removes partials left from before a restart, and uploads untouched for a day', async () => {

@@ -3,7 +3,8 @@ import { once } from 'events';
 import { Request, Response } from 'express';
 import { createReadStream, createWriteStream } from 'fs';
 import { mkdir, rm, writeFile } from 'fs/promises';
-import { IncomingHttpHeaders, request } from 'http';
+import http, { IncomingHttpHeaders } from 'http';
+import https from 'https';
 import { join } from 'path';
 import { json } from 'stream/consumers';
 import { pipeline } from 'stream/promises';
@@ -39,6 +40,7 @@ const STALLED_MS = 2 * 60 * 1000;
 const DB_NAME = /^[a-z][a-z0-9_$()+-]*$/;
 
 const putToCouch = async (upload: Upload, headers: IncomingHttpHeaders): Promise<UploadResult> => {
+  const { request } = couchBaseUrl.startsWith('https:') ? https : http;
   const couchRequest = request(`${couchBaseUrl}/${upload.db}/${encodeURIComponent(upload.docId)}`, {
     'method': 'PUT',
     'headers': { ...sessionCredentials(headers), 'content-type': upload.contentType, 'content-length': upload.length }
@@ -73,6 +75,7 @@ const position = ({ offset, saving, saved, result }: Upload) => ({ offset, savin
 export const uploadStore = (dir: string) => {
   const uploads = new Map<string, Upload>();
   const ready = rm(dir, { 'recursive': true, 'force': true }).then(() => mkdir(dir, { 'recursive': true }));
+  ready.catch((error) => console.error(`Error clearing the uploads folder: ${error}`)); // eslint-disable-line no-console
 
   setInterval(() => {
     for (const [ id, upload ] of uploads) {
@@ -123,7 +126,7 @@ export const uploadStore = (dir: string) => {
       if (!(Number(req.headers['content-length']) <= upload.length - upload.offset)) {
         throw new HttpError(413, 'A chunk needs a Content-Length that stays within the upload\'s length');
       }
-      const file = createWriteStream(upload.path, { 'flags': 'a' });
+      const file = createWriteStream(upload.path, { 'flags': 'r+', 'start': upload.offset });
       upload.busy = true;
       try {
         await pipeline(req, file);

@@ -100,16 +100,20 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
     this.isLoading = true;
     this.coursesService.courseUpdated$.pipe(
       switchMap(({ course, progress = [ { stepNum: 0 } ] }: { course: any, progress: any }) =>
-        this.coursesService.libraryStepResources(course, this.parent).pipe(map(library => ({ course, progress, library })))
+        this.coursesService.libraryStepResources(course, this.parent).pipe(
+          map((library, reads) => ({ course, progress, library, reread: reads > 0 }))
+        )
       ),
-      switchMap(({ course, progress, library }) => {
+      switchMap(({ course, progress, library, reread }) => {
+        // A reread after an upload keeps the tags and open tests the page has loaded since
+        const shown = reread ? this.courseDetail : course;
         // A new object, because course is the service's cache and the step page reads its steps
         this.courseDetail = {
-          ...course,
+          ...shown,
           steps: course.steps.map((step, index) => {
             const { resources, unavailableResources } = openableResources(step, library);
             return {
-              ...step,
+              ...shown.steps[index],
               resources: resources.sort(this.coursesService.stepResourceSort),
               unavailableResources,
               progress: stepProgress(progress, index + 1)
