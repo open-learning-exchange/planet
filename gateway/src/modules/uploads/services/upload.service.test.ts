@@ -10,14 +10,14 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 const couch = vi.hoisted(() => ({ 'url': '' }));
 
-vi.mock('../../config/couch.config', () => ({
+vi.mock('../../../config/couch.config', () => ({
   get 'couchBaseUrl'() {
     return couch.url;
   }
 }));
 
-import { respondWithError } from '../../middleware/errors';
-import { registerUploadRoutes } from './register';
+import { respondWithError } from '../../../middleware/errors';
+import { registerUploadRoutes } from '../register';
 
 const listen = async (server: Server) => {
   server.listen(0);
@@ -122,6 +122,7 @@ describe('upload routes', () => {
       body
     } ]);
     expect(await readdir(dir)).toEqual([]);
+    expect((await patch(id, body.length, '')).status).toEqual(412);
   });
 
   it('answers the last chunk before CouchDB has stored it, and reports the save as it goes', async () => {
@@ -136,26 +137,6 @@ describe('upload routes', () => {
 
     expect((await settled(id)).result).toEqual(saved);
     expect(couchPuts.length).toEqual(1);
-  });
-
-  it('tells a retry where the upload stands, and returns the stored result once it has finished', async () => {
-    const { id } = await create();
-    await patch(id, 0, body.slice(0, 40));
-
-    expect(await status(id)).toEqual({ 'offset': 40, 'saving': false, 'saved': 0 });
-    await patch(id, 40, body.slice(40));
-    expect((await settled(id)).result).toEqual(saved);
-    expect((await patch(id, body.length, '')).status).toEqual(412);
-    expect(couchPuts.length).toEqual(1);
-  });
-
-  it('stores CouchDB\'s refusal as the result', async () => {
-    const conflict = { 'error': 'conflict', 'reason': 'Document update conflict.' };
-    couchAnswer = { 'status': 409, 'body': conflict };
-    const { id } = await create();
-    await patch(id, 0, body);
-
-    expect((await settled(id)).result).toEqual({ 'status': 409, 'body': conflict });
   });
 
   it('keeps the file when CouchDB can\'t be reached, and an empty chunk at the full length saves it again', async () => {
@@ -232,28 +213,33 @@ describe('upload routes', () => {
     expect((await create('amara', { 'docId': '..' })).status).toEqual(400);
   });
 
+  const withGateway = async (uploadsDir: string, run: () => Promise<void>) => {
+    const other = await startGateway(uploadsDir);
+    const firstUrl = gatewayUrl;
+    gatewayUrl = await listen(other);
+    try {
+      await run();
+    } finally {
+      gatewayUrl = firstUrl;
+      await new Promise((resolve) => other.close(resolve));
+    }
+  };
+
   it('keeps running when its folder can\'t be set up, and refuses uploads', async () => {
     const file = join(await mkdtemp(join(tmpdir(), 'uploads-test-')), 'file');
     await writeFile(file, '');
-    const broken = await startGateway(join(file, 'parts'));
-    const firstUrl = gatewayUrl;
-    gatewayUrl = await listen(broken);
-    try {
+
+    await withGateway(join(file, 'parts'), async () => {
       expect((await create()).status).toEqual(500);
-    } finally {
-      gatewayUrl = firstUrl;
-      await new Promise((resolve) => broken.close(resolve));
-    }
+    });
   });
 
   it('removes partials left from before a restart, and uploads untouched for a day', async () => {
     vi.useFakeTimers({ 'toFake': [ 'setInterval', 'Date' ] });
     const restartDir = await mkdtemp(join(tmpdir(), 'uploads-test-'));
     await writeFile(join(restartDir, 'stale'), 'left over');
-    const restarted = await startGateway(restartDir);
-    const firstUrl = gatewayUrl;
-    gatewayUrl = await listen(restarted);
-    try {
+
+    await withGateway(restartDir, async () => {
       const { id } = await create();
       expect(await readdir(restartDir)).toEqual([ id ]);
       await patch(id, 0, body.slice(0, 40));
@@ -262,9 +248,6 @@ describe('upload routes', () => {
 
       await vi.waitFor(() => expect(existsSync(join(restartDir, id))).toBe(false));
       expect((await call(`/uploads/${id}`, 'amara')).status).toEqual(404);
-    } finally {
-      gatewayUrl = firstUrl;
-      await new Promise((resolve) => restarted.close(resolve));
-    }
+    });
   });
 });

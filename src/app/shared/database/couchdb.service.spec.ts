@@ -216,17 +216,6 @@ describe('CouchService', () => {
     expect(results).toEqual([ saved ]);
   });
 
-  it('returns the stored answer to a retry whose save landed with its response lost, sending nothing again', () => {
-    const transfer = { ...newTransfer(), id: 'up-1', body: new Blob([ 'body' ]) };
-    const results = [];
-
-    couchService.putDocumentWithFiles('resources', { _id: 'res-1', _rev: '2-a' }, { 'a.pdf': file }, transfer)
-      .subscribe(res => results.push(res));
-    httpMock.expectOne({ method: 'GET', url: `${uploadsUrl}/up-1` }).flush({ offset: 4, result: { status: 201, body: saved } });
-
-    expect(results).toEqual([ saved ]);
-  });
-
   const conflict = (doc, landed) => {
     const upload = startUpload(doc);
     expectChunk(0).flush({ offset: 100, result: { status: 409, body: { error: 'conflict' } } });

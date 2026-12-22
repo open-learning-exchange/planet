@@ -105,7 +105,6 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
         )
       ),
       switchMap(({ course, progress, library, reread }) => {
-        // A reread after an upload keeps the tags and open tests the page has loaded since
         const shown = reread ? this.courseDetail : course;
         // A new object, because course is the service's cache and the step page reads its steps
         this.courseDetail = {
