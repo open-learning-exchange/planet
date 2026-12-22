@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({ 'getKeys': vi.fn(), 'getConfiguration': vi.fn(
 vi.mock('../../../services/config.service', () => ({ 'getConfiguration': mocks.getConfiguration }));
 vi.mock('../../../services/keys.service', () => ({ 'getKeys': mocks.getKeys }));
 
-import { listProviders, providerClient } from './clients';
+import { isModelGone, listProviders, ProviderClient, providerClient } from './clients';
 import { AIProvider } from '../models/chat.model';
 import { ProviderName } from './registry';
 
@@ -49,5 +49,17 @@ describe('provider clients', () => {
     mocks.getKeys.mockResolvedValue({ 'anthropic': 'anthropic-key' });
     mocks.getConfiguration.mockResolvedValue({ 'models': { 'anthropic': 'anthropic-model' } });
     await expect(providerClient({ 'name': 'anthropic' })).resolves.toMatchObject({ 'client': expect.any(Anthropic) });
+  });
+
+  it('asks Google whether Gemini\'s saved model is gone', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response('{}', { 'status': 404 }))
+      .mockResolvedValueOnce(new Response('{}'));
+    const gemini = (model: string): ProviderClient => ({ 'name': 'gemini', 'client': { 'apiKey': 'gemini-key' }, model });
+
+    expect(await isModelGone(gemini('gemini-retired'))).toBe(true);
+    expect(await isModelGone(gemini('gemini-current'))).toBe(false);
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/v1\/models\/gemini-retired$/);
+    fetchMock.mockRestore();
   });
 });

@@ -192,6 +192,17 @@ describe('ChatWindowComponent streaming', () => {
     ]);
   });
 
+  it('shows a turn as thinking before its first summary, and drops the line if the reply comes without one', () => {
+    const component = sendTurn();
+
+    stream.next({ type: 'thinking', text: '' });
+    expect(component.spinnerOn).toBe(false);
+    expect(component.conversations).toEqual([ expect.objectContaining({ thinking: '', thinkingStep: '', thinkingLive: true }) ]);
+
+    stream.next({ type: 'partial', response: 'lo' });
+    expect(component.conversations).toEqual([ expect.objectContaining({ thinking: '', thinkingLive: false }) ]);
+  });
+
   it('keeps the thinking once the reply starts, and stops it being live when the stream ends', () => {
     const component = sendTurn();
 

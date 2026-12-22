@@ -4,18 +4,20 @@
       @for (conversation of conversations; track trackByFn($index, conversation)) {
         <div>
           <planet-markdown class="conversation-query" [content]="conversation.query" profile="chat"></planet-markdown>
-          @if (conversation.thinking) {
+          @if (conversation.thinkingLive || conversation.thinking) {
             <div class="conversation-thinking">
-              <button type="button" class="thinking-header" [attr.aria-expanded]="!!conversation.thinkingOpen" (click)="conversation.thinkingOpen = !conversation.thinkingOpen">
+              <button type="button" class="thinking-header" [disabled]="!conversation.thinking" [attr.aria-expanded]="!!conversation.thinkingOpen" (click)="conversation.thinkingOpen = !conversation.thinkingOpen">
                 <mat-icon>lightbulb_outline</mat-icon>
                 @if (conversation.thinkingLive) {
                   <span class="thinking-label" i18n>Thinking</span>
-                  <span class="thinking-step">· {{ conversation.thinkingStep }}</span>
+                  <span class="thinking-step">{{ conversation.thinkingStep ? '· ' + conversation.thinkingStep : '' }}</span>
                   <span>{{ conversation.thinkingTime }}</span>
                 } @else {
                   <span class="thinking-step" i18n>Thought for {{ conversation.thinkingTime }}</span>
                 }
-                <mat-icon>{{ conversation.thinkingOpen ? 'expand_less' : 'expand_more' }}</mat-icon>
+                @if (conversation.thinking) {
+                  <mat-icon>{{ conversation.thinkingOpen ? 'expand_less' : 'expand_more' }}</mat-icon>
+                }
               </button>
               @if (conversation.thinkingOpen) {
                 <div class="thinking-tail"><div>{{ conversation.thinking }}</div></div>

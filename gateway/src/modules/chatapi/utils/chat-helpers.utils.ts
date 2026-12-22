@@ -150,25 +150,26 @@ async function withDeadline<T>(
   sendFrame?: (frame: StreamFrame) => void
 ): Promise<T> {
   const deadline = new AbortController();
-  let waitMs = sendFrame && PROVIDER_REGISTRY[provider.name].silentThinking ? LONGEST_TURN_MS : PROVIDER_DEADLINE_MS;
-  let timer = setTimeout(() => deadline.abort(`sent nothing for ${waitMs} ms`), waitMs);
+  const startTimer = () => setTimeout(() => deadline.abort(`sent nothing for ${PROVIDER_DEADLINE_MS} ms`), PROVIDER_DEADLINE_MS);
+  let timer = startTimer();
   const cap = setTimeout(() => deadline.abort(`ran past ${LONGEST_TURN_MS} ms`), LONGEST_TURN_MS);
   const expired = new Promise<never>((resolve, reject) => deadline.signal.addEventListener('abort', reject));
   const alive = () => {
     clearTimeout(timer);
-    waitMs = PROVIDER_DEADLINE_MS;
-    timer = setTimeout(() => deadline.abort(`sent nothing for ${waitMs} ms`), waitMs);
+    timer = startTimer();
   };
+  let replying = false;
   const stream = sendFrame && {
     'onDelta': (response: string) => {
       if (response) {
+        replying = true;
         alive();
       }
       sendFrame({ 'type': 'partial', response });
     },
     'onThinking': (text: string) => {
       alive();
-      if (text) {
+      if (text || !replying) {
         sendFrame({ 'type': 'thinking', text });
       }
     }

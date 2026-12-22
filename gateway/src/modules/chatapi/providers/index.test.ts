@@ -30,4 +30,18 @@ describe('runProviderChat', () => {
     await runProviderChat(provider('openai', create), request);
     expect(create.mock.calls[0][0].text.format).toMatchObject({ 'type': 'json_schema', 'name': 'result' });
   });
+
+  it('sends Gemini turns to Google\'s Interactions API', async () => {
+    const events = [
+      { 'event_type': 'step.delta', 'delta': { 'type': 'text', 'text': 'answer' } },
+      { 'event_type': 'interaction.completed', 'interaction': { 'status': 'completed' } }
+    ];
+    const body = events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('');
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(body));
+    const gemini: ProviderClient = { 'name': 'gemini', 'client': { 'apiKey': 'gemini-key' }, 'model': 'model-test' };
+
+    expect(await runProviderChat(gemini, { ...request, 'jsonSchema': undefined })).toEqual({ 'text': 'answer', 'citations': [] });
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/v1\/interactions$/);
+    fetchMock.mockRestore();
+  });
 });
