@@ -82,30 +82,76 @@ describe('ReportsService', () => {
     );
   });
 
+  describe('getUsers', () => {
+    const names = (planetCode: string, local: boolean, { all = [], child = [] }: { all?: any[], child?: any[] }) => {
+      const result = vi.fn();
+      new ReportsService(
+        { findAll: () => of(child) } as any, { getAllUsers: () => of(all) } as any, {} as any,
+        { configuration: { adminName: 'admin@nation' } } as any, {} as any
+      ).getUsers(planetCode, local).subscribe(users => result(users.map(({ name }) => name)));
+      return result.mock.lastCall[0];
+    };
+
+    it('leaves the admin accounts of communities out of a Nation report', () => {
+      const all = [
+        { name: 'ada', planetCode: 'nation' },
+        { name: 'admin', planetCode: 'nation' },
+        { name: 'satellite' },
+        { name: 'admin@village', planetCode: 'village', requestId: 'request' }
+      ];
+
+      expect(names('nation', true, { all })).toEqual([ 'ada' ]);
+    });
+
+    it('counts local accounts saved without a planet code', () => {
+      expect(names('nation', true, { all: [ { name: 'old' } ] })).toEqual([ 'old' ]);
+    });
+
+    it('takes the members of a community from the users it sent up', () => {
+      expect(names('village', false, { child: [ { name: 'grace', planetCode: 'village' } ] })).toEqual([ 'grace' ]);
+    });
+
+  });
+
+  it('starts all time from a real date when nobody has logged in', () => {
+    expect(service.minTime([], 'loginTime')).toBe(0);
+    expect(service.minTime([ { loginTime: 5 }, { loginTime: 3 } ], 'loginTime')).toBe(3);
+  });
+
+  it('keeps only the activities of the users it is given', () => {
+    const activities = [ { user: 'ada' }, { user: 'admin@village' } ];
+    service = new ReportsService({ findAll: () => of(activities) } as any, {} as any, {} as any, {} as any, {} as any);
+    const result = vi.fn();
+
+    service.getAllActivities('login_activities', { planetCode: 'nation', users: [ { name: 'ada' } ] }).subscribe(result);
+
+    expect(result).toHaveBeenCalledWith([ { user: 'ada' } ]);
+  });
+
   describe('appendGender', () => {
 
     it('takes the gender from the user profile so charts group on the raw values', () => {
-      service.users = [ { name: 'ada', gender: 'female' } ];
+      const users = [ { name: 'ada', gender: 'female' } ];
 
-      expect(service.appendGender([ { user: 'ada', gender: 'Female' } ])).toEqual([ { user: 'ada', gender: 'female' } ]);
+      expect(service.appendGender([ { user: 'ada', gender: 'Female' } ], users)).toEqual([ { user: 'ada', gender: 'female' } ]);
     });
 
     it('finds users loaded from a child planet', () => {
-      service.users = [ { name: 'grace', gender: 'male', planetCode: 'child' } ];
+      const users = [ { name: 'grace', gender: 'male', planetCode: 'child' } ];
 
-      expect(service.appendGender([ { user: 'grace' } ])).toEqual([ { user: 'grace', gender: 'male' } ]);
+      expect(service.appendGender([ { user: 'grace' } ], users)).toEqual([ { user: 'grace', gender: 'male' } ]);
     });
 
     it('preserves the first matching profile when names are duplicated', () => {
-      service.users = [ { name: 'ada', gender: 'female' }, { name: 'ada', gender: 'male' } ];
+      const users = [ { name: 'ada', gender: 'female' }, { name: 'ada', gender: 'male' } ];
 
-      expect(service.appendGender([ { user: 'ada' } ])).toEqual([ { user: 'ada', gender: 'female' } ]);
+      expect(service.appendGender([ { user: 'ada' } ], users)).toEqual([ { user: 'ada', gender: 'female' } ]);
     });
 
     it('leaves the gender unset for records with no matching user', () => {
-      service.users = [ { name: 'ada', gender: 'female' }, { birthDate: new Date(1998, 8, 4) } ];
+      const users = [ { name: 'ada', gender: 'female' }, { birthDate: new Date(1998, 8, 4) } ];
 
-      expect(service.appendGender([ { user: 'nobody' }, { profileId: 'abc' } ])).toEqual([
+      expect(service.appendGender([ { user: 'nobody' }, { profileId: 'abc' } ], users)).toEqual([
         { user: 'nobody', gender: undefined },
         { profileId: 'abc', gender: undefined }
       ]);
@@ -116,25 +162,25 @@ describe('ReportsService', () => {
   describe('appendAge', () => {
 
     it('counts the age from the birth date on the user profile', () => {
-      service.users = [ { name: 'ada', birthDate: new Date(1998, 8, 4) } ];
+      const users = [ { name: 'ada', birthDate: new Date(1998, 8, 4) } ];
 
-      expect(service.appendAge([ { user: 'ada', time: 1 } ], time)).toEqual([ { user: 'ada', time: 1, age: 28 } ]);
+      expect(service.appendAge([ { user: 'ada', time: 1 } ], time, users)).toEqual([ { user: 'ada', time: 1, age: 28 } ]);
     });
 
     it('keeps the age health examinations store for their anonymous profiles', () => {
-      expect(service.appendAge([ { profileId: 'abc', age: 42 } ], time)).toEqual([ { profileId: 'abc', age: 42 } ]);
+      expect(service.appendAge([ { profileId: 'abc', age: 42 } ], time, [])).toEqual([ { profileId: 'abc', age: 42 } ]);
     });
 
     it('uses the stored age when the user profile has no birth date', () => {
-      service.users = [ { name: 'ada', birthYear: 1998, age: 28 } ];
+      const users = [ { name: 'ada', birthYear: 1998, age: 28 } ];
 
-      expect(service.appendAge([ { user: 'ada' } ], time)).toEqual([ { user: 'ada', age: 28 } ]);
+      expect(service.appendAge([ { user: 'ada' } ], time, users)).toEqual([ { user: 'ada', age: 28 } ]);
     });
 
     it('leaves the age blank when the user or their birth date is unknown', () => {
-      service.users = [ { name: 'ada' } ];
+      const users = [ { name: 'ada' } ];
 
-      expect(service.appendAge([ { user: 'ada' }, { user: 'nobody' } ], time)).toEqual([
+      expect(service.appendAge([ { user: 'ada' }, { user: 'nobody' } ], time, users)).toEqual([
         { user: 'ada', age: '' },
         { user: 'nobody', age: '' }
       ]);
@@ -145,17 +191,17 @@ describe('ReportsService', () => {
   describe('appendUserDemographics', () => {
 
     it('adds the age and the gender of the user who created the activity', () => {
-      service.users = [ { name: 'ada', gender: 'female', birthDate: new Date(1998, 8, 4) } ];
+      const users = [ { name: 'ada', gender: 'female', birthDate: new Date(1998, 8, 4) } ];
 
-      expect(service.appendUserDemographics([ { user: 'ada', time: 1 } ], time)).toEqual([
+      expect(service.appendUserDemographics([ { user: 'ada', time: 1 } ], time, users)).toEqual([
         { user: 'ada', time: 1, age: 28, gender: 'female' }
       ]);
     });
 
     it('keeps the gender raw so an unmatched profile exports a blank cell', () => {
-      service.users = [ { name: 'ada', gender: 'female' } ];
+      const users = [ { name: 'ada', gender: 'female' } ];
 
-      const [ unmatched ] = service.appendUserDemographics([ { user: 'nobody' } ], time);
+      const [ unmatched ] = service.appendUserDemographics([ { user: 'nobody' } ], time, users);
 
       expect(unmatched.gender).toBeUndefined();
       expect(demographicsForCsv(unmatched).Gender).toBe('');
@@ -166,9 +212,9 @@ describe('ReportsService', () => {
   describe('demographicsFor', () => {
 
     it('reads one record at a time without copying it', () => {
-      service.users = [ { name: 'ada', gender: 'female', birthDate: new Date(1998, 8, 4) } ];
+      const users = [ { name: 'ada', gender: 'female', birthDate: new Date(1998, 8, 4) } ];
 
-      const demographics = service.demographicsFor(time);
+      const demographics = service.demographicsFor(time, users);
 
       expect(demographics({ user: 'ada', conversations: [ 'unrelated' ] })).toEqual({ age: 28, gender: 'female' });
     });
@@ -178,10 +224,10 @@ describe('ReportsService', () => {
   describe('groupLoginActivities', () => {
 
     it('normalizes the gender when the activities are grouped for the charts', () => {
-      service.users = [ { name: 'ada', gender: ' Female ' } ];
+      const users = [ { name: 'ada', gender: ' Female ' } ];
       const loginTime = new Date(2025, 0, 10).valueOf();
 
-      const { byMonth } = service.groupLoginActivities([ { user: 'ada', loginTime }, { user: 'nobody', loginTime } ]);
+      const { byMonth } = service.groupLoginActivities([ { user: 'ada', loginTime }, { user: 'nobody', loginTime } ], users);
 
       expect(byMonth.map(({ gender }) => gender)).toEqual([ 'female', 'didNotSpecify' ]);
     });
@@ -197,29 +243,19 @@ describe('ReportsService', () => {
       expect(grouped.byGender).toEqual({ male: 1, female: 1, other: 1, didNotSpecify: 2 });
     });
 
-    it('counts genders on the { doc: user } shape the members list passes', () => {
-      const grouped = service.groupUsers([
-        { _id: 'a', doc: { gender: 'male' } },
-        { _id: 'b', doc: { gender: 'female' } },
-        { _id: 'c', doc: { gender: 'female' } }
-      ]);
-
-      expect(grouped.byGender).toEqual({ male: 1, female: 2, other: 0, didNotSpecify: 0 });
-    });
-
     it('keeps the totals numeric for genders the chart has no bucket for', () => {
       const grouped = service.groupUsers([ { gender: 'nonbinary' }, { gender: 'Male' }, { gender: ' female ' }, { gender: 1 } ]);
 
       expect(grouped.byGender).toEqual({ male: 1, female: 1, other: 0, didNotSpecify: 2 });
     });
 
-    it('groups direct and wrapped user records by their gender and join month', () => {
+    it('groups users by their gender and join month', () => {
       const january = new Date(2025, 0, 1).valueOf();
       const february = new Date(2025, 1, 1).valueOf();
       const result = service.groupUsers([
         { gender: 'male', joinDate: new Date(2025, 0, 10).valueOf() },
-        { doc: { gender: ' Female ', joinDate: new Date(2025, 0, 20).valueOf() } },
-        { doc: { gender: 'other', joinDate: new Date(2025, 1, 5).valueOf() } }
+        { gender: ' Female ', joinDate: new Date(2025, 0, 20).valueOf() },
+        { gender: 'other', joinDate: new Date(2025, 1, 5).valueOf() }
       ]);
 
       expect(result.count).toBe(3);

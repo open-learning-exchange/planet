@@ -5,7 +5,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { FormControl, FormGroup, NonNullableFormBuilder, Validators, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Location, NgTemplateOutlet, NgClass } from '@angular/common';
 import { combineLatest, Subject, of } from 'rxjs';
-import { takeUntil, take, finalize } from 'rxjs/operators';
+import { takeUntil, finalize } from 'rxjs/operators';
 import type { Chart as ChartJs, ChartConfiguration } from 'chart.js';
 import { MatToolbar, MatToolbarRow } from '@angular/material/toolbar';
 import { MatIconButton, MatButton } from '@angular/material/button';
@@ -30,7 +30,7 @@ import {
 
 import { loadChart } from '@shared/charts/chart.utils';
 import { StateService } from '@shared/state.service';
-import { styleVariables, formatDate, parseDate } from '@shared/utils';
+import { styleVariables, formatDate, parseDate, fullName } from '@shared/utils';
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { CsvService } from '@shared/export/csv.service';
 import { DialogsFormService } from '@shared/dialogs/dialogs-form.service';
@@ -46,14 +46,13 @@ import { reportGenderOptions, ReportGenderValue } from '@shared/demographics/gen
 import { ReportsService } from '../reports.service';
 import { CustomValidators } from '../../../validators/custom-validators';
 import {
-  attachNamesToPlanets, filterByDate, setMonths, activityParams, codeToPlanetName, reportsDetailParams,
+  attachNamesToPlanets, filterByDate, setMonths, codeToPlanetName, reportsDetailParams,
   xyChartData, datasetObject, fullLabel, titleOfChartName, monthDataLabels, filterByMember,
   sortingOptionsMap, weekDataLabels, lastThursday, thursdayWeekRangeFromEnd, startOfDay, formatDemographicsForCsv,
   demographicsForCsv, voicesCreatedLabel
 } from '../reports.utils';
 import { ResourcesViewerDialogComponent } from '../../../resources/view-resources/resources-viewer-dialog.component';
 import { ReportsDetailData, ReportDetailFilter } from './reports-detail-data';
-import { UsersService } from '../../../users/users.service';
 import { CoursesViewDetailDialogComponent } from '../../../courses/view-courses/courses-view-detail.component';
 import { ReportsHealthComponent } from '../reports-health.component';
 import { UsersProfileDialogService } from '../../../users/users-profile/users-profile-dialog.service';
@@ -193,7 +192,6 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
     private csvService: CsvService,
     private dialogsFormService: DialogsFormService,
     private couchService: CouchService,
-    private usersService: UsersService,
     private dialog: MatDialog,
     private usersProfileDialogService: UsersProfileDialogService,
     private fb: NonNullableFormBuilder,
@@ -263,8 +261,11 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
   }
 
   initializeData(local: boolean) {
-    // getTotalUsers sets users stored in ReportsService which is necessary for some calculations
-    this.activityService.getTotalUsers(this.planetCode, local).subscribe(() => {
+    this.activityService.getUsers(this.planetCode, local).pipe(
+      takeUntil(this.onDestroy$),
+      finalize(() => this.dialogsLoadingService.stop())
+    ).subscribe(users => {
+      this.users = users;
       this.getLoginActivities();
       this.getRatingInfo();
       this.getDocVisits('resourceActivities');
@@ -273,7 +274,6 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
       this.getTeams();
       this.getChatUsage(local);
       this.getVoicesUsage();
-      this.dialogsLoadingService.stop();
     });
   }
 
@@ -328,7 +328,8 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
     this.setUserCounts(this.activityService.groupUsers(
       this.users.filter(
         user => this.filter.members.length === 0 || this.filter.members.some(
-          member => member.userId === user._id && member.userPlanetCode === user.doc.planetCode
+          member => member.userId === (user.couchId || user._id) &&
+            (member.userPlanetCode || this.planetCode) === this.planetCode
         )
       )
     ));
@@ -339,16 +340,10 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
   }
 
   getLoginActivities() {
-    combineLatest([
-      this.usersService.usersListener(true),
-      this.activityService.getAllActivities('login_activities', activityParams(this.planetCode))
-    ]).pipe(
-      take(1),
+    this.activityService.getAllActivities('login_activities', { planetCode: this.planetCode, users: this.users }).pipe(
       finalize(() => this.loginLoading = false)
-    ).subscribe(([ users, loginActivities ]: [ any[], any ]) => {
+    ).subscribe((loginActivities: any) => {
       this.loginActivities.data = loginActivities;
-      const adminName = this.stateService.configuration.adminName.split('@')[0];
-      this.users = users.filter(user => user.doc.name !== adminName && user.doc.planetCode === this.planetCode);
       this.minDate = new Date(new Date(this.activityService.minTime(this.loginActivities.data, 'loginTime')).setHours(0, 0, 0, 0));
       this.dateFilterForm.controls.startDate.setValue(
         this.dateQueryParams.startDate instanceof Date && !isNaN(this.dateQueryParams.startDate.getTime())
@@ -356,29 +351,28 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
       );
       this.setLoginActivities();
     });
-    this.usersService.requestUserData();
   }
 
   setStepCompletion() {
-    const { byMonth } = this.activityService.groupStepCompletion(this.progress.steps.filteredData);
+    const { byMonth } = this.activityService.groupStepCompletion(this.progress.steps.filteredData, this.users);
     this.reports.totalStepCompleted = byMonth.reduce((total, doc: any) => total + doc.count, 0);
     this.setChart({ ...this.setGenderDatasets(byMonth), chartName: 'stepCompletedChart' });
   }
 
   setLoginActivities() {
-    const { byUser, byMonth } = this.activityService.groupLoginActivities(this.loginActivities.filteredData);
+    const { byUser, byMonth } = this.activityService.groupLoginActivities(this.loginActivities.filteredData, this.users);
     this.reports.totalMemberVisits = byUser.reduce((total, resource: any) => total + resource.count, 0);
-    const byUserWithProfile = byUser.map((activity) => ({
-      ...activity,
-      userDoc: this.users.find((user) => user.doc.name === activity.user && user.doc.planetCode === this.planetCode)
-    }));
+    const byUserWithProfile = byUser.map((activity) => {
+      const userDoc = this.users.find((user) => user.name === activity.user);
+      return { ...activity, userDoc, fullName: fullName(userDoc) };
+    });
     this.reports.visits = byUserWithProfile.slice(0, 5);
     this.setChart({ ...this.setGenderDatasets(byMonth), chartName: 'visitChart' });
     this.setChart({ ...this.setGenderDatasets(byMonth, true), chartName: 'uniqueVisitChart' });
   }
 
   getRatingInfo() {
-    this.activityService.getRatingInfo(activityParams(this.planetCode)).subscribe((ratings: any[]) => {
+    this.activityService.getRatingInfo({ planetCode: this.planetCode, users: this.users }).subscribe((ratings: any[]) => {
       this.ratings.total.data = ratings;
       this.setRatingInfo();
     });
@@ -410,7 +404,7 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
 
   getDocVisits(type) {
     const params = reportsDetailParams(type);
-    this.activityService.getAllActivities(params.db, activityParams(this.planetCode)).pipe(
+    this.activityService.getAllActivities(params.db, { planetCode: this.planetCode, users: this.users }).pipe(
       finalize(() => {
         if (type === 'resourceActivities') {
           this.resourcesLoading = false;
@@ -431,7 +425,9 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
 
   setDocVisits(type, isInit = false) {
     const params = reportsDetailParams(type);
-    const { byDoc, byMonth } = this.activityService.groupDocVisits(this[type].total.filteredData, type.replace('Activities', 'Id'));
+    const { byDoc, byMonth } = this.activityService.groupDocVisits(
+      this[type].total.filteredData, type.replace('Activities', 'Id'), this.users
+    );
     this[type].byDoc = byDoc;
     this.reports[params.views] = byDoc.reduce((total, doc: any) => total + doc.count, 0);
     this.reports[params.record] = byDoc.sort((a, b) => b.count - a.count).slice(0, 5);
@@ -477,7 +473,7 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
   }
 
   setChatUsage() {
-    const { byMonth } = this.activityService.groupChatUsage(this.chatActivities.filteredData);
+    const { byMonth } = this.activityService.groupChatUsage(this.chatActivities.filteredData, this.users);
     this.setChart({ ...this.setGenderDatasets(byMonth), chartName: 'chatUsageChart' });
   }
 
@@ -492,7 +488,7 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
   }
 
   setVoicesUsage() {
-    const { byMonth } = this.activityService.groupVoicesCreated(this.voicesActivities.filteredData);
+    const { byMonth } = this.activityService.groupVoicesCreated(this.voicesActivities.filteredData, this.users);
     this.setChart({ ...this.setGenderDatasets(byMonth), chartName: 'voicesCreatedChart' });
   }
 
@@ -788,7 +784,7 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
     switch (reportType) {
       case 'logins':
         let data = this.activityService.appendUserDemographics(
-          filterByMember(filterByDate(this.loginActivities.data, 'loginTime', dateRange), members), this.today
+          filterByMember(filterByDate(this.loginActivities.data, 'loginTime', dateRange), members), this.today, this.users
         ).map(({ app, ...activity }) => ({
           ...formatDemographicsForCsv(activity),
           [$localize`Source`]: appSourceLabel({ app, androidId: activity.androidId }),
@@ -826,7 +822,7 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
     if (sortBy) {
       data = this.sortData(data, sortBy);
     }
-    const demographics = this.activityService.demographicsFor(this.today);
+    const demographics = this.activityService.demographicsFor(this.today, this.users);
     const exportData = data.map(activity => ({
       [$localize`User`]: activity.user || '',
       ...demographicsForCsv(demographics(activity)),
@@ -875,6 +871,7 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
       progressData,
       chatData,
       voicesData,
+      this.users,
       this.planetName,
       dateRange.startDate,
       dateRange.endDate,
@@ -924,8 +921,8 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
       return baseActivity;
     });
     const activitiesWithDemographics = reportType === 'health' ?
-      this.activityService.appendAge(activities, this.today) :
-      this.activityService.appendUserDemographics(activities, this.today);
+      this.activityService.appendAge(activities, this.today, this.users) :
+      this.activityService.appendUserDemographics(activities, this.today, this.users);
     this.csvService.exportCSV({
       data: activitiesWithDemographics.map(formatDemographicsForCsv),
       title
@@ -1050,18 +1047,26 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
 
   private getMetricsForDateRange(range: { startDate: Date, endDate: Date }) {
     const loginData = filterByDate(this.loginActivities.filteredData, 'loginTime', range);
-    const loginProcessed = this.activityService.groupLoginActivities(loginData);
+    const loginProcessed = this.activityService.groupLoginActivities(loginData, this.users);
     const resourceProcessed = this.activityService.groupDocVisits(
       filterByDate(this.resourceActivities.total.filteredData, 'time', range),
-      'resourceId'
+      'resourceId',
+      this.users
     );
     const courseProcessed = this.activityService.groupDocVisits(
       filterByDate(this.courseActivities.total.filteredData, 'time', range),
-      'courseId'
+      'courseId',
+      this.users
     );
-    const stepProcessed = this.activityService.groupStepCompletion(filterByDate(this.progress.steps.filteredData, 'time', range));
-    const chatProcessed = this.activityService.groupChatUsage(filterByDate(this.chatActivities.filteredData, 'createdDate', range));
-    const voicesProcessed = this.activityService.groupVoicesCreated(filterByDate(this.voicesActivities.filteredData, 'time', range));
+    const stepProcessed = this.activityService.groupStepCompletion(
+      filterByDate(this.progress.steps.filteredData, 'time', range), this.users
+    );
+    const chatProcessed = this.activityService.groupChatUsage(
+      filterByDate(this.chatActivities.filteredData, 'createdDate', range), this.users
+    );
+    const voicesProcessed = this.activityService.groupVoicesCreated(
+      filterByDate(this.voicesActivities.filteredData, 'time', range), this.users
+    );
 
     return {
       totalMemberVisits: loginProcessed.byUser.reduce((t, u) => t + u.count, 0),

@@ -116,7 +116,7 @@ export class CsvService {
 
   exportSummaryCSV(
     logins: any[], resourceViews: any[], courseViews: any[], stepCompletions: any[],
-    chatActivities: any[], voicesActivities: any[], planetName: string, startDate: Date, endDate: Date, isChildPlanet: boolean
+    chatActivities: any[], voicesActivities: any[], users: any[], planetName: string, startDate: Date, endDate: Date, isChildPlanet: boolean
   ) {
     const options = {
       title: $localize`Summary report for ${planetName}\n${formatDate(startDate)} - ${formatDate(endDate)}`,
@@ -125,12 +125,12 @@ export class CsvService {
       showLabels: true,
       useKeysAsHeaders: true
     };
-    const groupedLogins = this.reportsService.groupLoginActivities(logins).byMonth;
-    const groupedResourceViews = this.reportsService.groupDocVisits(resourceViews, 'resourceId').byMonth;
-    const groupedCourseViews = this.reportsService.groupDocVisits(courseViews, 'courseId').byMonth;
-    const groupedStepCompletions = this.reportsService.groupStepCompletion(stepCompletions).byMonth;
-    const groupedChatData = this.reportsService.groupChatUsage(chatActivities).byMonth;
-    const groupedVoicesData = this.reportsService.groupVoicesCreated(voicesActivities).byMonth;
+    const groupedLogins = this.reportsService.groupLoginActivities(logins, users).byMonth;
+    const groupedResourceViews = this.reportsService.groupDocVisits(resourceViews, 'resourceId', users).byMonth;
+    const groupedCourseViews = this.reportsService.groupDocVisits(courseViews, 'courseId', users).byMonth;
+    const groupedStepCompletions = this.reportsService.groupStepCompletion(stepCompletions, users).byMonth;
+    const groupedChatData = this.reportsService.groupChatUsage(chatActivities, users).byMonth;
+    const groupedVoicesData = this.reportsService.groupVoicesCreated(voicesActivities, users).byMonth;
     const formattedData = this.buildSummaryTable([
       { title: $localize`Unique Member Visits`, data: groupedLogins, countUnique: true },
       { title: $localize`Total Member Visits`, data: groupedLogins, countUnique: false },

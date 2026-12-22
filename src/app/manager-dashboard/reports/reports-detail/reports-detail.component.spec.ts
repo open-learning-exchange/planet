@@ -22,7 +22,6 @@ describe('ReportsDetailComponent exports', () => {
       {} as any,
       {} as any,
       {} as any,
-      {} as any,
       new FormBuilder().nonNullable,
       {} as any,
       {} as any,
@@ -74,8 +73,8 @@ describe('ReportsDetailComponent exports', () => {
 
     it('exports the gender and age of the member who created each chat', () => {
       const activityService = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any);
-      activityService.users = [ { name: 'ada', gender: 'female', birthDate: new Date(1998, 8, 4) } ];
       const { component, csvService } = createComponent(activityService);
+      component.users = [ { name: 'ada', gender: 'female', birthDate: new Date(1998, 8, 4) } ];
       component.today = new Date(2026, 8, 4);
       component.chatActivities = { data: chatActivities } as any;
 
@@ -89,8 +88,8 @@ describe('ReportsDetailComponent exports', () => {
 
     it('leaves the demographics blank for a member without a profile', () => {
       const activityService = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any);
-      activityService.users = [];
       const { component, csvService } = createComponent(activityService);
+      component.users = [];
       component.today = new Date(2026, 8, 4);
       component.chatActivities = { data: chatActivities } as any;
 
@@ -156,6 +155,34 @@ describe('ReportsDetailComponent chats by planet', () => {
     expect(component.chatActivities.data).toEqual(chats);
     expect(summaryIsForChild(component)).toBe(false);
     expect(comparisonMetrics(component)).toEqual(expect.arrayContaining([ 'Chat Usage', 'Voices Created' ]));
+  });
+});
+
+describe('ReportsDetailComponent users', () => {
+  const openReport = (planetCode: string, users: Subject<any[]>) => {
+    const component: any = Object.create(ReportsDetailComponent.prototype);
+    Object.assign(component, { planetCode, users: [], charts: [], onDestroy$: new Subject<void>() });
+    component.activityService = { getUsers: () => users };
+    component.dialogsLoadingService = { stop: vi.fn() };
+    [
+      'getLoginActivities', 'getRatingInfo', 'getDocVisits', 'getPlanetCounts', 'getTeams', 'getChatUsage', 'getVoicesUsage'
+    ].forEach(method => component[method] = vi.fn());
+    component.initializeData(false);
+    return component;
+  };
+
+  it('keeps its own users when a report left earlier answers late', () => {
+    const [ hillUsers, villageUsers ] = [ new Subject<any[]>(), new Subject<any[]>() ];
+    const hill = openReport('hill', hillUsers);
+    hill.ngOnDestroy();
+    const village = openReport('village', villageUsers);
+
+    villageUsers.next([ { name: 'ada' } ]);
+    hillUsers.next([ { name: 'grace' } ]);
+
+    expect(village.users).toEqual([ { name: 'ada' } ]);
+    expect(hill.getLoginActivities).not.toHaveBeenCalled();
+    expect(hill.dialogsLoadingService.stop).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -231,6 +258,30 @@ describe('ReportsDetailComponent filters', () => {
 
     expect(component.filter.members).toEqual([]);
   });
+
+  it.each([
+    [ 'a local account without a planet code', { _id: 'org.couchdb.user:ada' } ],
+    [ 'a synced community user', { _id: 'ada@village', couchId: 'org.couchdb.user:ada', planetCode: 'village' } ]
+  ])('counts %s in their team', (_, user) => {
+    const component: any = Object.create(ReportsDetailComponent.prototype);
+    const activities = { filter: vi.fn() };
+    Object.assign(component, {
+      planetCode: 'village',
+      users: [ user, { _id: 'org.couchdb.user:grace', planetCode: 'village' } ],
+      filter: { members: [ { userId: 'org.couchdb.user:ada', userPlanetCode: 'village' } ] },
+      loginActivities: activities, chatActivities: activities, voicesActivities: activities,
+      ratings: { total: activities }, resourceActivities: { total: activities }, courseActivities: { total: activities },
+      progress: { enrollments: activities, completions: activities, steps: activities },
+      activityService: { groupUsers: vi.fn() }
+    });
+    [
+      'setLoginActivities', 'setRatingInfo', 'setDocVisits', 'setStepCompletion', 'setUserCounts', 'setChatUsage', 'setVoicesUsage'
+    ].forEach(method => component[method] = vi.fn());
+
+    component.filterData();
+
+    expect(component.activityService.groupUsers).toHaveBeenCalledWith([ user ]);
+  });
 });
 
 describe('ReportsDetailComponent exports', () => {
@@ -252,7 +303,7 @@ describe('ReportsDetailComponent exports', () => {
 
   it('exports a localized source and user demographics instead of the raw app value for logins', () => {
     const activityService = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any);
-    activityService.users = [ { name: 'learner', gender: 'female', birthDate: new Date(1998, 0, 15) } ];
+    component.users = [ { name: 'learner', gender: 'female', birthDate: new Date(1998, 0, 15) } ];
     component.activityService = activityService;
     component.today = new Date(2026, 0, 15);
     component.loginActivities = {
@@ -270,7 +321,7 @@ describe('ReportsDetailComponent exports', () => {
 
   it('exports a localized source and user demographics for resource views', () => {
     const activityService = new ReportsService({} as any, {} as any, {} as any, {} as any, {} as any);
-    activityService.users = [ { name: 'learner', gender: 'female', birthDate: new Date(1998, 0, 15) } ];
+    component.users = [ { name: 'learner', gender: 'female', birthDate: new Date(1998, 0, 15) } ];
     component.activityService = activityService;
     component.today = new Date(2026, 0, 15);
     component.resourceActivities.total.data = [
