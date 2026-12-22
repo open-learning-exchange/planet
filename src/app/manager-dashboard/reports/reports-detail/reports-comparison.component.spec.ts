@@ -81,6 +81,16 @@ describe('ReportsComparisonComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Not recorded by source');
   });
 
+  it('says which counts have no source when the selected source has no activity', () => {
+    create({ app: 'myplanet-lite', voices: [ { user: 'ada', time: at(11, 9) } ] });
+    expect(fixture.nativeElement.textContent).toContain('No activity in these weeks');
+    expect(fixture.nativeElement.textContent).toContain('aren\'t recorded by source');
+
+    fixture.componentRef.setInput('app', '');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('aren\'t recorded by source');
+  });
+
   it('splits by source only when more than one was used', () => {
     const planetLogin = login('ada', at(11, 9));
     const component = create({ logins: [ planetLogin ] });
