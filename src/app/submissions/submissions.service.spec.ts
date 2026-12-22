@@ -222,15 +222,15 @@ describe('SubmissionsService survey exports', () => {
     const survey = { ...exam, questions: [ { body: 'Question' }, { body: '### Section 2\n\nSecond' } ] };
     const submission = {
       ...submissionWithEmbeddedTeam, lastUpdateTime: new Date(2026, 10, 30, 9, 5).getTime(),
-      user: { name: 'collector', gender: 'female' }, answers: [ { value: 'Answer' } ]
+      user: { name: 'collector', gender: 'female' }, answers: [ { value: [ 'Well', 'Tap' ] } ]
     };
 
     const { columns, rows } = service.surveyTable(survey, [ submission ], new Map());
 
     expect(columns.slice(0, 3)).toEqual([ 'Submitted by', 'Submitted by: gender', 'Submitted by: age' ]);
     expect(columns.slice(-2)).toEqual([ '1: Question', '2: Section 2 Second' ]);
-    expect(rows[0]).toMatchObject({ 'Submitted by': 'collector', Date: '2026-11-30 09:05', '1: Question': 'Answer' });
-    expect(rows[0]['2: Section 2 Second']).toBeUndefined();
+    expect(rows[0]).toMatchObject({ 'Submitted by': 'collector', Date: '2026-11-30 09:05', '1: Question': 'Well, Tap' });
+    expect(rows[0]['2: Section 2 Second']).toBe('');
   });
 
   it('names the team the page resolved for a response that carries only its parent\'s team id', () => {
