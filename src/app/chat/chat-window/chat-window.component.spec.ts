@@ -203,6 +203,23 @@ describe('ChatWindowComponent streaming', () => {
     expect(component.conversations).toEqual([ expect.objectContaining({ thinking: '', thinkingLive: false }) ]);
   });
 
+  it('keeps the thinking time running between frames, until the reply starts', () => {
+    vi.useFakeTimers();
+    const component = sendTurn();
+
+    stream.next({ type: 'thinking', text: '' });
+    vi.advanceTimersByTime(3000);
+    expect(component.conversations[0].thinkingTime).toBe('0:03');
+
+    stream.next({ type: 'partial', response: 'lo' });
+    vi.advanceTimersByTime(3000);
+    expect(component.conversations[0].thinkingTime).toBe('0:03');
+
+    stream.complete();
+    expect(vi.getTimerCount()).toBe(0);
+    vi.useRealTimers();
+  });
+
   it('keeps the thinking once the reply starts, and stops it being live when the stream ends', () => {
     const component = sendTurn();
 

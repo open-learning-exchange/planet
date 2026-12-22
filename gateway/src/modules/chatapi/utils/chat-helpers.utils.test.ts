@@ -445,9 +445,22 @@ describe('provider deadline and failures', () => {
     await vi.advanceTimersByTimeAsync(500000);
     await expect(reply).resolves.toMatchObject({ 'text': 'answer' });
     expect(frames).toEqual([
-      { 'type': 'thinking', 'text': '' }, { 'type': 'thinking', 'text': '' }, { 'type': 'partial', 'response': 'answer' }
+      { 'type': 'thinking', 'text': '' }, { 'type': 'thinking', 'text': '' }, { 'type': 'thinking', 'text': '' },
+      { 'type': 'partial', 'response': 'answer' }
     ]);
     vi.unstubAllGlobals();
+  });
+
+  it('says when the provider is busy or its usage limit is reached', async () => {
+    const failure = (status: number) => Object.assign(new Error(`${status}`), { status });
+    mocks.completionsCreate.mockRejectedValueOnce(failure(503)).mockRejectedValueOnce(failure(429));
+
+    await expect(aiChat(history, provider('deepseek'), '')).rejects.toMatchObject({
+      'statusCode': 503, 'message': 'The AI provider is busy; try again in a moment'
+    });
+    await expect(aiChat(history, provider('deepseek'), '')).rejects.toMatchObject({
+      'statusCode': 503, 'message': 'The AI provider\'s usage limit is reached; try again later'
+    });
   });
 
   it('says when the prompt is too long for the model, streamed or not, however the provider words it', async () => {

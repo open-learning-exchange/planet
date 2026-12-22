@@ -14,7 +14,7 @@ interface GeminiEvent {
   event_type: string;
   delta?: { type: string; text?: string; content?: { text?: string } };
   interaction?: { status: string };
-  error?: { message?: string };
+  error?: { code?: string; message?: string };
 }
 
 async function requestOnce({ apiKey }: GeminiClient, path: string, init: RequestInit): Promise<Response> {
@@ -59,6 +59,7 @@ const toInput = (messages: ChatMessage[]) => messages.map(({ role, content }) =>
 }));
 
 export async function geminiChat(client: GeminiClient, request: ProviderChatRequest): Promise<ProviderChatResult> {
+  request.onThinking?.('');
   const response = await geminiFetch(client, '/interactions', {
     'method': 'POST',
     'signal': request.signal,
@@ -83,7 +84,9 @@ export async function geminiChat(client: GeminiClient, request: ProviderChatRequ
     }
     const event: GeminiEvent = JSON.parse(line.slice('data:'.length));
     if (event.event_type === 'error') {
-      throw new Error(event.error?.message || 'AI response failed');
+      throw Object.assign(new Error(event.error?.message || 'AI response failed'), {
+        'status': event.error?.code === 'service_unavailable' ? 503 : undefined
+      });
     }
     if (event.event_type === 'interaction.completed') {
       status = event.interaction?.status;

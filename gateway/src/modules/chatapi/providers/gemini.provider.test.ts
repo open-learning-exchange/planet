@@ -69,7 +69,7 @@ describe('Gemini provider', () => {
 
     expect((await geminiChat(client, { ...baseRequest(), onDelta, onThinking })).text).toEqual('One half');
     expect(onDelta.mock.calls).toEqual([ [ 'One ' ], [ 'half' ] ]);
-    expect(onThinking.mock.calls).toEqual([ [ 'Counting halves' ], [ '' ] ]);
+    expect(onThinking.mock.calls).toEqual([ [ '' ], [ 'Counting halves' ], [ '' ] ]);
     expect(sentBody().generation_config).toEqual({ 'thinking_summaries': 'auto' });
   });
 
@@ -123,6 +123,13 @@ describe('Gemini provider', () => {
     await expect(geminiChat(client, baseRequest())).rejects.toThrow('ended with undefined');
     answer(ended('completed'));
     await expect(geminiChat(client, baseRequest())).rejects.toThrow('Unexpected AI response');
+  });
+
+  it('reports Google giving up mid-reply for high demand as unavailable, without trying again', async () => {
+    answer(text('Half'), data({ 'event_type': 'error', 'error': { 'code': 'service_unavailable', 'message': 'high demand' } }));
+
+    await expect(geminiChat(client, baseRequest())).rejects.toMatchObject({ 'status': 503, 'message': 'high demand' });
+    expect(mocks.fetch).toHaveBeenCalledOnce();
   });
 
   it('tries again when Google is overloaded, and gives up with its error after two more tries', async () => {

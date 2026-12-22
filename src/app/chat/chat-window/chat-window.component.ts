@@ -2,7 +2,7 @@ import {
   Component, OnInit, OnDestroy, AfterViewInit, ViewChild, ElementRef, ChangeDetectorRef, Input, afterNextRender
 } from '@angular/core';
 import { NonNullableFormBuilder, FormGroup, FormGroupDirective, FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { Subject, Subscription } from 'rxjs';
+import { interval, Subject, Subscription } from 'rxjs';
 import { filter, finalize, map, takeUntil } from 'rxjs/operators';
 import { NgClass } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -251,8 +251,12 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
   }) {
     const sentAt = Date.now();
     let reasoning = '';
+    const clock = interval(1000).pipe(filter(() => turn.thinkingLive)).subscribe(() => turn.thinkingTime = elapsedTime(sentAt));
     this.turnSubscription = this.chatService.streamPrompt(this.data).pipe(
-      finalize(() => turn.thinkingLive = false)
+      finalize(() => {
+        turn.thinkingLive = false;
+        clock.unsubscribe();
+      })
     ).subscribe({
       next: (message) => {
         if (message.type === 'final') {

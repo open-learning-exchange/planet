@@ -140,6 +140,12 @@ async function providerFailure(provider: ProviderClient, error: any): Promise<Ht
     const label = PROVIDER_REGISTRY[provider.name].label;
     return new HttpError(503, `${label}'s saved model is no longer available; a manager needs to choose another`);
   }
+  if (error?.status === 429) {
+    return new HttpError(503, 'The AI provider\'s usage limit is reached; try again later');
+  }
+  if (error?.status === 503) {
+    return new HttpError(503, 'The AI provider is busy; try again in a moment');
+  }
   return new HttpError(502, 'The AI provider could not answer');
 }
 
