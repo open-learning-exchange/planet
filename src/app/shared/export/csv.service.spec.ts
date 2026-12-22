@@ -35,7 +35,7 @@ describe('CsvService', () => {
     const buildSummaryTable = vi.spyOn(service as any, 'buildSummaryTable').mockReturnValue([]);
     vi.spyOn(service as any, 'generate').mockReturnValue(undefined);
     const sectionTitles = (isChildPlanet: boolean) => {
-      service.exportSummaryCSV([], [], [], [], [], [], 'Village', new Date(), new Date(), isChildPlanet);
+      service.exportSummaryCSV([], [], [], [], [], [], [], 'Village', new Date(), new Date(), isChildPlanet);
       return (buildSummaryTable.mock.lastCall[0] as any[]).map(({ title }) => title);
     };
 

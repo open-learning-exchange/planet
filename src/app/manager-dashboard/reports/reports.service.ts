@@ -18,7 +18,7 @@ import { startOfDay, subtractMonthsClamped } from './reports.utils';
 interface ActivityRequestObject {
   planetCode?: string;
   tillDate?: number;
-  filterAdmin?: boolean;
+  users?: any[];
 }
 
 @Injectable({
@@ -26,7 +26,6 @@ interface ActivityRequestObject {
 })
 export class ReportsService {
 
-  users: any[] = [];
   private readonly chatUsageUrl = `${environment.gatewayAddress}/chat/usage`;
   readonly standardTimeFilters = [
     { value: '24h', label: $localize`Last 24 Hours` },
@@ -85,20 +84,6 @@ export class ReportsService {
     );
   }
 
-  groupViewByMonth(rows: { key: any, value: any }[]) {
-    return this.groupBy(
-      this.appendGender(rows.map(row => ({
-        ...row,
-        user: row.key.user,
-        date: new Date(row.key.year, row.key.month, 1).valueOf(),
-        viewCount: row.value.count,
-        createdOn: row.key.createdOn
-      }))),
-      [ 'createdOn', 'date', 'gender' ],
-      { sumField: 'viewCount', uniqueField: 'user' }
-    );
-  }
-
   selector(planetCode: string, { field = 'createdOn', tillDate, dateField = 'time' }: any = { field: 'createdOn' }) {
     return planetCode ?
       findDocuments({
@@ -108,27 +93,26 @@ export class ReportsService {
       undefined;
   }
 
-  getTotalUsers(planetCode: string, local: boolean) {
+  getUsers(planetCode: string, local: boolean) {
     const adminName = this.stateService.configuration.adminName.split('@')[0];
     const obs = local ?
       this.usersService.getAllUsers() :
       this.couchService.findAll('child_users', this.selector(planetCode, { field: 'planetCode' }));
-    return obs.pipe(map((users: any) => {
-      users = users.filter(user => user.name !== 'satellite' && user.name !== adminName);
-      this.users = users;
-      return this.groupUsers(users);
-    }));
+    // On a Nation, _users also holds the admin accounts of its communities, under their own planetCode.
+    // Older local accounts have no planetCode
+    return obs.pipe(map((users: any[]) => users.filter(
+      user => user.name !== 'satellite' && user.name !== adminName && (user.planetCode || planetCode) === planetCode
+    )));
   }
 
   groupUsers(users: any[]) {
-    const userDocs = users.map((user: any) => user.doc || user);
     return ({
-      count: userDocs.length,
-      byGender: userDocs.reduce((usersByGender: any, user: any) => {
+      count: users.length,
+      byGender: users.reduce((usersByGender: any, user: any) => {
         usersByGender[normalizeGender(user.gender)] += 1;
         return usersByGender;
       }, createGenderCounts()),
-      byMonth: this.groupByMonth(userDocs, 'joinDate')
+      byMonth: this.groupByMonth(users, 'joinDate')
     });
   }
 
@@ -138,24 +122,24 @@ export class ReportsService {
 
   getAllActivities(
     db: 'login_activities' | 'resource_activities' | 'course_activities',
-    { planetCode, tillDate, filterAdmin }: ActivityRequestObject = {}
+    { planetCode, tillDate, users }: ActivityRequestObject = {}
   ) {
     const dateField = db === 'login_activities' ? 'loginTime' : 'time';
     return this.couchService.findAll(db, this.selector(planetCode, { tillDate, dateField }))
-      .pipe(map((activities: any) => this.filterAdmin(activities, filterAdmin)));
+      .pipe(map((activities: any) => this.filterByUsers(activities, users)));
   }
 
-  groupLoginActivities(loginActivities) {
+  groupLoginActivities(loginActivities, users: any[]) {
     return ({
       byUser: this.groupBy(loginActivities, [ 'parentCode', 'createdOn', 'user' ], { maxField: 'loginTime' })
         .filter(loginActivity => loginActivity.user !== '' && loginActivity.user !== undefined).sort((a, b) => b.count - a.count),
-      byMonth: this.groupByMonth(this.appendGender(loginActivities), 'loginTime', 'user')
+      byMonth: this.groupByMonth(this.appendGender(loginActivities, users), 'loginTime', 'user')
     });
   }
 
-  getRatingInfo({ planetCode, tillDate, filterAdmin }: ActivityRequestObject = {}) {
+  getRatingInfo({ planetCode, tillDate, users }: ActivityRequestObject = {}) {
     return this.couchService.findAll('ratings', this.selector(planetCode, { tillDate, dateField: 'time' })).pipe(
-      map((ratings: any) => this.filterAdmin(ratings, filterAdmin)));
+      map((ratings: any) => this.filterByUsers(ratings, users)));
   }
 
   groupRatings(ratings) {
@@ -165,11 +149,11 @@ export class ReportsService {
         ({ ...r, value: Math.round(10 * r.sum / r.count) / 10 }));
   }
 
-  groupDocVisits(activites, type: 'resourceId' | 'courseId') {
+  groupDocVisits(activites, type: 'resourceId' | 'courseId', users: any[]) {
     return ({
       byDoc: this.groupBy(activites, [ 'parentCode', 'createdOn', type ], { maxField: 'time' })
         .filter(activity => activity.title !== '' && activity !== undefined),
-      byMonth: this.groupByMonth(this.appendGender(activites), 'time')
+      byMonth: this.groupByMonth(this.appendGender(activites, users), 'time')
     });
   }
 
@@ -202,12 +186,12 @@ export class ReportsService {
     });
   }
 
-  private usersByName() {
-    return this.users.reduce((users: Map<string, any>, user: any) => {
-      if (user.name && !users.has(user.name)) {
-        users.set(user.name, user);
+  private usersByName(users: any[]): Map<string, any> {
+    return users.reduce((byName: Map<string, any>, user: any) => {
+      if (user.name && !byName.has(user.name)) {
+        byName.set(user.name, user);
       }
-      return users;
+      return byName;
     }, new Map());
   }
 
@@ -219,32 +203,32 @@ export class ReportsService {
     return item.age ?? ageFromUser(time, users.get(item.user)) ?? '';
   }
 
-  demographicsFor(time: number | Date) {
-    const users = this.usersByName();
+  demographicsFor(time: number | Date, users: any[]) {
+    const byName = this.usersByName(users);
     return (item: any) => ({
-      age: this.ageOfActivity(item, time, users),
-      gender: this.genderOfActivity(item, users)
+      age: this.ageOfActivity(item, time, byName),
+      gender: this.genderOfActivity(item, byName)
     });
   }
 
-  appendGender(array) {
-    const users = this.usersByName();
+  appendGender(array, users: any[]) {
+    const byName = this.usersByName(users);
     return array.map((item: any) => ({
       ...item,
-      gender: this.genderOfActivity(item, users)
+      gender: this.genderOfActivity(item, byName)
     }));
   }
 
-  appendAge(array, time: number | Date) {
-    const users = this.usersByName();
+  appendAge(array, time: number | Date, users: any[]) {
+    const byName = this.usersByName(users);
     return array.map((item: any) => ({
       ...item,
-      age: this.ageOfActivity(item, time, users)
+      age: this.ageOfActivity(item, time, byName)
     }));
   }
 
-  appendUserDemographics(array, time: number | Date) {
-    const demographics = this.demographicsFor(time);
+  appendUserDemographics(array, time: number | Date, users: any[]) {
+    const demographics = this.demographicsFor(time, users);
     return array.map((item: any) => ({ ...item, ...demographics(item) }));
   }
 
@@ -252,12 +236,14 @@ export class ReportsService {
     return time !== undefined ? { [field]: { $gt: time } } : {};
   }
 
-  filterAdmin(records, filter) {
-    return filter ? records.filter(rec => this.users.findIndex((u: any) => u.name === rec.user || u.name === rec.user.name) > -1) : records;
+  private filterByUsers(records, users?: any[]) {
+    return users ? records.filter(rec => users.findIndex((u: any) => u.name === rec.user || u.name === rec.user.name) > -1) : records;
   }
 
   minTime(activities, timeField: string) {
-    return activities.reduce((minTime, { [timeField as keyof object]: time }) => minTime && minTime < time ? minTime : time, undefined);
+    return activities.reduce(
+      (minTime, { [timeField as keyof object]: time }) => minTime && minTime < time ? minTime : time, undefined
+    ) ?? 0;
   }
 
   planetTypeText(planetType) {
@@ -322,9 +308,9 @@ export class ReportsService {
     return this.httpClient.get<any[]>(this.chatUsageUrl, { withCredentials: true });
   }
 
-  groupChatUsage(chats: any) {
+  groupChatUsage(chats: any, users: any[]) {
     return ({
-      byMonth: this.groupByMonth(this.appendGender(chats), 'createdDate', '_id')
+      byMonth: this.groupByMonth(this.appendGender(chats, users), 'createdDate', '_id')
     });
   }
 
@@ -333,15 +319,15 @@ export class ReportsService {
       .pipe(map((voices: any[]) => voices.filter((voice: any) => !voice.deletedDate)));
   }
 
-  groupVoicesCreated(voices: any[]) {
+  groupVoicesCreated(voices: any[], users: any[]) {
     return ({
-      byMonth: this.groupByMonth(this.appendGender(voices), 'time', '_id')
+      byMonth: this.groupByMonth(this.appendGender(voices, users), 'time', '_id')
     });
   }
 
-  groupStepCompletion(steps: any[]) {
+  groupStepCompletion(steps: any[], users: any[]) {
     return ({
-      byMonth: this.groupByMonth(this.appendGender(steps), 'time', 'userId')
+      byMonth: this.groupByMonth(this.appendGender(steps, users), 'time', 'userId')
     });
   }
 

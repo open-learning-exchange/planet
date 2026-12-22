@@ -140,7 +140,7 @@
                 @for (visit of reports?.visits; track visit; let i = $index) {
                   <div class="summary-row">
                     <span class="summary-rank">{{i + 1}}</span>
-                    <span class="summary-label" [title]="visit.userDoc?.fullName || visit.user" [attr.tabindex]="visit.userDoc ? 0 : null" [attr.role]="visit.userDoc ? 'button' : null" [class.cursor-pointer]="visit.userDoc" (keydown.enter)="openMemberView(visit.userDoc?.doc, $event)" (keydown.space)="openMemberView(visit.userDoc?.doc, $event)" (click)="openMemberView(visit.userDoc?.doc, $event)">{{visit.userDoc?.fullName || visit.user }}</span>
+                    <span class="summary-label" [title]="visit.fullName || visit.user" [attr.tabindex]="visit.userDoc ? 0 : null" [attr.role]="visit.userDoc ? 'button' : null" [class.cursor-pointer]="visit.userDoc" (keydown.enter)="openMemberView(visit.userDoc, $event)" (keydown.space)="openMemberView(visit.userDoc, $event)" (click)="openMemberView(visit.userDoc, $event)">{{visit.fullName || visit.user }}</span>
                     <span>{{visit.count}}</span>
                     <span class="summary-bar" [style.width.%]="visit.count / reports.visits[0].count * 100"></span>
                   </div>
