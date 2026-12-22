@@ -44,12 +44,12 @@ export const isAnswered = (value: any): boolean => {
     return value.length > 0 && value.every(isAnswered);
   }
   const answer = value !== null && typeof value === 'object' ? value.text : value;
-  return typeof answer === 'string' ? answer.trim() !== '' : answer !== null && answer !== undefined;
+  return typeof answer === 'string' ? answer.trim() !== '' : typeof answer === 'number';
 };
 
 // myPlanet saves some choices as their text alone
 export const answerText = (value: any): string =>
-  [].concat(value).filter(isAnswered).map(answer => `${answer.text ?? answer}`).join(', ');
+  [ value ].flat(Infinity).filter(isAnswered).map(answer => `${answer.text ?? answer}`).join(', ');
 
 export const examAnswerValidator: ValidatorFn = (control: AbstractControl<ExamAnswerValue>): ValidationErrors | null =>
   isAnswered(control.value) ? null : { required: true };

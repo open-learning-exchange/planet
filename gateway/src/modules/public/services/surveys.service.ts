@@ -99,7 +99,7 @@ const isValidAnswer = (answer: any): boolean => {
     return answer.length > 0 && answer.every(isValidAnswer);
   }
   const value = answer !== null && typeof answer === 'object' ? answer.text : answer;
-  return typeof value === 'string' ? value.trim() !== '' : value !== undefined && value !== null;
+  return typeof value === 'string' ? value.trim() !== '' : typeof value === 'number';
 };
 
 const normalizeAnswers = (answers: any[] = []): StoredPublicAnswer[] => answers.map((answer) => ({
