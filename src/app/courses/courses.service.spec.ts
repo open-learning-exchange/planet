@@ -69,12 +69,12 @@ describe('CoursesService', () => {
       expect(messageService.showMessage).toHaveBeenCalledWith('Course added to your dashboard: Selected course');
     });
 
-    it('saves every selected course once, so a repeat on a newer shelf still adds them all', () => {
+    it('adds each selected course that is not on the shelf yet once', () => {
       const service = createAdmissionService([ 'a' ]);
 
       service.courseAdmissionMany([ 'a', 'b', 'b', 'c' ], 'add').subscribe();
 
-      expect(userService.changeShelf).toHaveBeenCalledWith([ 'a', 'b', 'c' ], 'courseIds', 'add');
+      expect(userService.changeShelf).toHaveBeenCalledWith([ 'b', 'c' ], 'courseIds', 'add');
       expect(messageService.showMessage).toHaveBeenCalledWith('Added to myCourses: 2 courses ');
     });
 

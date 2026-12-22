@@ -297,7 +297,7 @@ export class CoursesService {
     const title = courseTitle || this.getCourseNameFromId(courseId) || $localize`Selected course`;
     const remove = type === 'resign';
     const changedIds = this.changedCourseIds([ courseId ], remove);
-    return this.updateCourseShelf([ courseId ], remove, title).pipe(map((shelf) => {
+    return this.updateCourseShelf(changedIds, remove, title).pipe(map((shelf) => {
       if (changedIds.length) {
         this.planetMessageService.showMessage(
           remove ? $localize`Removed from myCourses: ${title}` : $localize`Course added to your dashboard: ${title}`
@@ -317,7 +317,7 @@ export class CoursesService {
     const prefix = changedIds.length > 1 ?
       $localize`${changedIds.length} courses` :
       this.getCourseNameFromId(changedIds[0], parent) || $localize`Selected course`;
-    return this.updateCourseShelf(courseIds, remove, prefix).pipe(map((shelf) => {
+    return this.updateCourseShelf(changedIds, remove, prefix).pipe(map((shelf) => {
       if (changedIds.length) {
         this.planetMessageService.showMessage(
           remove ? $localize`Removed from myCourses: ${prefix}` : $localize`Added to myCourses: ${prefix} `
@@ -332,12 +332,11 @@ export class CoursesService {
     return courseIds.filter((id, index) => courseIds.indexOf(id) === index && shelfIds.includes(id) === remove);
   }
 
-  private updateCourseShelf(courseIds: string[], remove: boolean, label: string) {
-    if (this.changedCourseIds(courseIds, remove).length === 0) {
+  private updateCourseShelf(changedIds: string[], remove: boolean, label: string) {
+    if (changedIds.length === 0) {
       return of(this.userService.shelf);
     }
-    // Sends the whole selection so a repeat after a conflict applies all of it to the latest shelf
-    return this.userService.changeShelf([ ...new Set(courseIds) ], 'courseIds', remove ? 'remove' : 'add').pipe(
+    return this.userService.changeShelf(changedIds, 'courseIds', remove ? 'remove' : 'add').pipe(
       map(({ shelf }) => shelf),
       tap({ error: () => this.planetMessageService.showAlert(
         remove ? $localize`There was an error removing ${label}` : $localize`There was an error adding ${label}`
