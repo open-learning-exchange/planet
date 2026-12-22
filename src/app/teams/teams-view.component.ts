@@ -344,7 +344,7 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
         this.requestDocs.findIndex(other => memberCompare(other, request)) === index
       );
       // Teams created on myPlanet are stored with a limit of 0, and the services directory has none
-      this.disableAddingMembers = this.team.limit > 0 && this.members.length >= this.team.limit;
+      this.disableAddingMembers = this.team.hasMemberLimit === true && this.team.limit > 0 && this.members.length >= this.team.limit;
       this.finances = docs.filter(doc => doc.docType === 'transaction');
       this.financesCount = this.finances.length;
       this.reports = docs.filter(doc => doc.docType === 'report');
