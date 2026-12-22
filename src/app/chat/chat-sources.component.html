@@ -1,18 +1,46 @@
 @if (citations?.length) {
-  <p class="conversation-sources">
-    <span i18n>Sources:</span>&ngsp;
-    @for (citation of citations; track $index) {
-      @if (citation.url) {
-        <a class="conversation-source" [href]="citation.url" target="_blank" rel="noopener noreferrer" [matTooltip]="citation.quote">{{ citation.title }}</a>&ngsp;
-      } @else {
-        <span class="conversation-source" [matTooltip]="citation.quote" [attr.tabindex]="citation.quote ? 0 : null">{{ citation.title }}
-          @if (citation.startPage && citation.startPage === citation.endPage) {
-            <ng-container i18n>p. {{ citation.startPage }}</ng-container>
-          } @else if (citation.startPage) {
-            <ng-container i18n>pp. {{ citation.startPage }}–{{ citation.endPage }}</ng-container>
-          }
-        </span>&ngsp;
-      }
+  <div class="conversation-sources">
+    @if (!open) {
+      <span i18n>Sources:</span>&ngsp;
+      <span class="sources-preview">
+        @for (citation of citations.slice(0, previewCount); track $index) {
+          <ng-container *ngTemplateOutlet="source; context: { $implicit: citation }"></ng-container>&ngsp;
+        }
+      </span>
     }
-  </p>
+    @if (citations.length > previewCount) {
+      <button type="button" class="sources-toggle" [attr.aria-expanded]="open" (click)="open = !open">
+        @if (open) {
+          <ng-container i18n>{{ citations.length }} sources</ng-container>
+        } @else {
+          <ng-container i18n>+{{ citations.length - previewCount }} more</ng-container>
+        }
+        <mat-icon class="small-icon">{{ open ? 'expand_less' : 'expand_more' }}</mat-icon>
+      </button>
+    }
+    @if (open) {
+      <ol>
+        @for (citation of citations; track $index) {
+          <li><ng-container *ngTemplateOutlet="source; context: { $implicit: citation, showSite: true }"></ng-container></li>
+        }
+      </ol>
+    }
+  </div>
 }
+
+<ng-template #source let-citation let-showSite="showSite">
+  @if (citation.url) {
+    <a #link class="conversation-source" [href]="citation.url" target="_blank" rel="noopener noreferrer" [matTooltip]="citation.quote">{{ citation.title === citation.url ? link.hostname : citation.title }}</a>
+    @if (showSite && citation.title !== citation.url) {
+      <div>{{ link.hostname }}</div>
+    }
+  } @else {
+    <span class="conversation-source" [matTooltip]="citation.quote" [attr.tabindex]="citation.quote ? 0 : null">{{ citation.title }}
+      @if (citation.startPage && citation.startPage === citation.endPage) {
+        <ng-container i18n>p. {{ citation.startPage }}</ng-container>
+      } @else if (citation.startPage) {
+        <ng-container i18n>pp. {{ citation.startPage }}–{{ citation.endPage }}</ng-container>
+      }
+    </span>
+  }
+</ng-template>
