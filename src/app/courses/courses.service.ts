@@ -252,7 +252,11 @@ export class CoursesService {
     if (!courseId || !changed) {
       return of([]);
     }
-    return this.couchService.findAll(this.progressDb, findDocuments({ courseId })).pipe(
+    // Communities only push progress, so editing their copies here would conflict with their next update
+    return this.couchService.findAll(this.progressDb, findDocuments({
+      courseId,
+      createdOn: this.stateService.configuration.code
+    })).pipe(
       switchMap((docs: any[] = []) => {
         const updates = remapCourseProgressDocs(docs, stepMap, oldStepCount);
         return updates.length ? this.couchService.bulkDocs(this.progressDb, updates) : of([]);

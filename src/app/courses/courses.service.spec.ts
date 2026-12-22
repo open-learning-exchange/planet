@@ -309,14 +309,17 @@ describe('CoursesService', () => {
     };
     const service = new CoursesService(
       couchService as any, {} as any, { ratingsUpdated$: of(undefined) } as any, {} as any,
-      { couchStateListener: vi.fn().mockReturnValue(of(undefined)) } as any, {} as any, {} as any, {} as any
+      { configuration: { code: 'local' }, couchStateListener: vi.fn().mockReturnValue(of(undefined)) } as any,
+      {} as any, {} as any, {} as any
     );
 
     service.remapCourseProgress('course-1', new Map([ [ 1, 1 ], [ 2, 2 ] ]), 2).subscribe();
     expect(couchService.findAll).not.toHaveBeenCalled();
 
     service.remapCourseProgress('course-1', new Map([ [ 3, 1 ], [ 1, 2 ], [ 2, 3 ] ]), 3).subscribe();
-    expect(couchService.findAll).toHaveBeenCalledWith('courses_progress', expect.objectContaining({ selector: { courseId: 'course-1' } }));
+    expect(couchService.findAll).toHaveBeenCalledWith(
+      'courses_progress', expect.objectContaining({ selector: { courseId: 'course-1', createdOn: 'local' } })
+    );
     expect(couchService.bulkDocs).toHaveBeenCalledWith('courses_progress', [
       { _id: 'p1', courseId: 'course-1', stepNum: 2, passed: true, updatedDate: 1000 },
       { _id: 'p2', courseId: 'course-1', stepNum: 3, passed: false, updatedDate: 2000 }

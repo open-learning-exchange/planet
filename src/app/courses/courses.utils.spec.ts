@@ -15,7 +15,7 @@ describe('surveyButtonText', () => {
 });
 
 describe('remapCourseProgressDocs', () => {
-  it('remaps moved steps preserving updatedDate, deletes removed steps, and skips unchanged or out-of-range docs', () => {
+  it('remaps moved steps preserving updatedDate, moves docs of removed steps to step 0, and skips unchanged or out-of-range docs', () => {
     const stepMap = stepNumberMap([
       { stepTitle: 'Step C', originStepNum: 3 },
       { stepTitle: 'New Step' },
@@ -23,14 +23,14 @@ describe('remapCourseProgressDocs', () => {
     ]);
     const docs = [
       { _id: 'p1', stepNum: 1, passed: true, updatedDate: 1000 },
-      { _id: 'p2', stepNum: 2, passed: false, updatedDate: 2000 },
+      { _id: 'p2', stepNum: 2, passed: true, createdDate: 500, updatedDate: 2000 },
       { _id: 'p3', stepNum: 3, passed: true, updatedDate: 3000 },
       { _id: 'p0', stepNum: 0, passed: false, updatedDate: 4000 }
     ];
 
     expect(remapCourseProgressDocs(docs, stepMap, 3)).toEqual([
       { _id: 'p1', stepNum: 3, passed: true, updatedDate: 1000 },
-      { _id: 'p2', stepNum: 2, passed: false, updatedDate: 2000, _deleted: true },
+      { _id: 'p2', stepNum: 0, passed: false, createdDate: 500, updatedDate: 2000 },
       { _id: 'p3', stepNum: 1, passed: true, updatedDate: 3000 }
     ]);
   });

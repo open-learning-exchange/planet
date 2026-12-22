@@ -74,7 +74,8 @@ export const remapCourseProgressDocs = (
     }
     const newStepNum = stepMap.get(doc.stepNum);
     if (newStepNum === undefined) {
-      updates.push({ ...doc, _deleted: true });
+      // Kept off any step, since its createdDate is the enrollment date
+      updates.push({ ...doc, stepNum: 0, passed: false });
     } else if (newStepNum !== doc.stepNum) {
       updates.push({ ...doc, stepNum: newStepNum });
     }
