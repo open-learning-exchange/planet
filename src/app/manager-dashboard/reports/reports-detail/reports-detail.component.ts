@@ -328,7 +328,8 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
     this.setUserCounts(this.activityService.groupUsers(
       this.users.filter(
         user => this.filter.members.length === 0 || this.filter.members.some(
-          member => member.userId === user._id && member.userPlanetCode === user.planetCode
+          member => member.userId === (user.couchId || user._id) &&
+            (member.userPlanetCode || this.planetCode) === this.planetCode
         )
       )
     ));

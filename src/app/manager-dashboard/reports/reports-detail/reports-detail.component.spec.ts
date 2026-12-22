@@ -258,6 +258,30 @@ describe('ReportsDetailComponent filters', () => {
 
     expect(component.filter.members).toEqual([]);
   });
+
+  it.each([
+    [ 'a local account without a planet code', { _id: 'org.couchdb.user:ada' } ],
+    [ 'a synced community user', { _id: 'ada@village', couchId: 'org.couchdb.user:ada', planetCode: 'village' } ]
+  ])('counts %s in their team', (_, user) => {
+    const component: any = Object.create(ReportsDetailComponent.prototype);
+    const activities = { filter: vi.fn() };
+    Object.assign(component, {
+      planetCode: 'village',
+      users: [ user, { _id: 'org.couchdb.user:grace', planetCode: 'village' } ],
+      filter: { members: [ { userId: 'org.couchdb.user:ada', userPlanetCode: 'village' } ] },
+      loginActivities: activities, chatActivities: activities, voicesActivities: activities,
+      ratings: { total: activities }, resourceActivities: { total: activities }, courseActivities: { total: activities },
+      progress: { enrollments: activities, completions: activities, steps: activities },
+      activityService: { groupUsers: vi.fn() }
+    });
+    [
+      'setLoginActivities', 'setRatingInfo', 'setDocVisits', 'setStepCompletion', 'setUserCounts', 'setChatUsage', 'setVoicesUsage'
+    ].forEach(method => component[method] = vi.fn());
+
+    component.filterData();
+
+    expect(component.activityService.groupUsers).toHaveBeenCalledWith([ user ]);
+  });
 });
 
 describe('ReportsDetailComponent exports', () => {
