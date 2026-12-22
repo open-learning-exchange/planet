@@ -103,7 +103,8 @@ export class CouchService {
   }
 
   putDocumentWithFiles(db: string, doc: any, files: { [name: string]: File }, transfer: FileTransfer) {
-    const position: Observable<UploadPosition> = transfer.id ?
+    const resumed = !!transfer.id;
+    const position: Observable<UploadPosition> = resumed ?
       this.uploadPosition(transfer.id).pipe(
         catchError(error => error.status === 404 ? this.startTransfer(db, doc, files, transfer) : throwError(() => error))
       ) :
@@ -118,7 +119,11 @@ export class CouchService {
         return throwError(() => new HttpErrorResponse({ status, error: body }));
       })
     )).pipe(
-      catchError(error => error.status === 409 ? this.landedEdit(db, doc, files, error) : throwError(() => error))
+      // A first attempt's conflict on a new doc is another tab's save, not this one's
+      catchError(error => error.status === 409 && (doc._rev || resumed) ?
+        this.landedEdit(db, doc, files, error) :
+        throwError(() => error)
+      )
     );
   }
 

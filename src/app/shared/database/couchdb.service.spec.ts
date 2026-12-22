@@ -234,12 +234,20 @@ describe('CouchService', () => {
     return upload;
   };
 
-  it('takes a create\'s conflict as its own landed write when the first revision holds its files', () => {
-    const landed = { _id: 'res-1', _rev: '1-b', _attachments: { 'a.pdf': { stub: true, length: 4, revpos: 1 } } };
-    const { results, errors } = conflict({ _id: 'res-1' }, landed);
+  it('takes a create\'s conflict as its own landed write only when it resumes an earlier attempt', () => {
+    const answer = { offset: 100, result: { status: 409, body: { error: 'conflict' } } };
+    const { results, errors, transfer } = startUpload({ _id: 'res-1' });
+    expectChunk(0).flush(answer);
+    expect(results).toEqual([]);
+    expect(errors).toEqual([ 409 ]);
+
+    transfer.id = 'up-1';
+    couchService.putDocumentWithFiles('resources', { _id: 'res-1' }, { 'a.pdf': file }, transfer).subscribe(res => results.push(res));
+    httpMock.expectOne({ method: 'GET', url: `${uploadsUrl}/up-1` }).flush(answer);
+    httpMock.expectOne(request => request.method === 'GET' && request.url.endsWith('/resources/res-1'))
+      .flush({ _id: 'res-1', _rev: '1-b', _attachments: { 'a.pdf': { stub: true, length: 4, revpos: 1 } } });
 
     expect(results).toEqual([ { ok: true, id: 'res-1', rev: '1-b' } ]);
-    expect(errors).toEqual([]);
   });
 
   it('takes an edit\'s conflict as its own landed write when the next revision holds its files from that revision', () => {
@@ -251,8 +259,8 @@ describe('CouchService', () => {
   });
 
   it('passes a conflict on when the landed doc holds other files, and a retry starts a new upload', () => {
-    const landed = { _id: 'res-1', _rev: '1-b', _attachments: { 'a.pdf': { stub: true, length: 9, revpos: 1 } } };
-    const { results, errors, transfer } = conflict({ _id: 'res-1' }, landed);
+    const landed = { _id: 'res-1', _rev: '3-b', _attachments: { 'a.pdf': { stub: true, length: 9, revpos: 3 } } };
+    const { results, errors, transfer } = conflict({ _id: 'res-1', _rev: '2-a' }, landed);
 
     expect(results).toEqual([]);
     expect(errors).toEqual([ 409 ]);
