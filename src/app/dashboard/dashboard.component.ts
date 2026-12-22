@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy, HostBinding } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { finalize, map, catchError, switchMap, auditTime, takeUntil } from 'rxjs/operators';
-import { of, forkJoin, Subject, combineLatest, Observable } from 'rxjs';
+import { of, forkJoin, Subject, combineLatest, Observable, Subscription } from 'rxjs';
 import { NgClass, DecimalPipe, DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { MatCard } from '@angular/material/card';
@@ -51,6 +51,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   mayHaveAvatar = mayHaveAvatar;
   data = { resources: [], courses: [], myTeams: [] };
   loading = { resources: true, courses: true, myTeams: true };
+  private tileRequests: Partial<Record<'resources' | 'courses' | 'myTeams', Subscription>> = {};
   loadedShelf: any = {};
   displayName: string;
   roles: string[];
@@ -165,8 +166,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   loadTile(tile: 'resources' | 'courses' | 'myTeams', request: Observable<any[]>) {
+    // A slower earlier load must not replace the items of a newer shelf
+    this.tileRequests[tile]?.unsubscribe();
     this.loading[tile] = true;
-    request.pipe(finalize(() => this.loading[tile] = false), takeUntil(this.onDestroy$)).subscribe(items => {
+    this.tileRequests[tile] = request.pipe(finalize(() => this.loading[tile] = false), takeUntil(this.onDestroy$)).subscribe(items => {
       this.data[tile] = items;
     });
   }
