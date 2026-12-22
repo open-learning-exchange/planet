@@ -1,4 +1,4 @@
-import { demographicsForCsv, formatDemographicsForCsv } from './reports.utils';
+import { demographicsForCsv, formatDemographicsForCsv, weekEndOf } from './reports.utils';
 
 describe('reports utils', () => {
 
@@ -46,6 +46,12 @@ describe('reports utils', () => {
       expect(Object.keys(formatted)).toEqual([ 'user', 'time', 'Gender', 'Age (years)' ]);
     });
 
+  });
+
+  it('finds the last day of the week holding a date', () => {
+    expect(weekEndOf(new Date(2026, 11, 10), 4)).toEqual(new Date(2026, 11, 10));
+    expect(weekEndOf(new Date(2026, 11, 11), 4)).toEqual(new Date(2026, 11, 17));
+    expect(weekEndOf(new Date(2026, 11, 11), 0)).toEqual(new Date(2026, 11, 13));
   });
 
 });

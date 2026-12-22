@@ -1,0 +1,112 @@
+<ng-template #weekStepper let-date="date" let-endDate="endDate">
+  <div class="week-stepper">
+    <button mat-icon-button (click)="stepWeek(date, endDate, -1)" aria-label="Previous week" i18n-aria-label>
+      <mat-icon>chevron_left</mat-icon>
+    </button>
+    <button mat-button class="week-label" (click)="picker.open()" matTooltip="Pick any day to show its week" i18n-matTooltip>{{weekLabel(endDate)}}</button>
+    <input [matDatepicker]="picker" [value]="endDate" [max]="latestWeekEnd()" (dateChange)="date.set($event.value)" tabindex="-1" aria-hidden="true">
+    <mat-datepicker #picker></mat-datepicker>
+    <button mat-icon-button (click)="stepWeek(date, endDate, 1)" [disabled]="isSameDay(endDate, latestWeekEnd())" aria-label="Next week" i18n-aria-label>
+      <mat-icon>chevron_right</mat-icon>
+    </button>
+  </div>
+</ng-template>
+
+<div class="comparison-controls">
+  <div class="comparison-week">
+    <span class="summary-tile-label" i18n>Week</span>
+    <ng-container *ngTemplateOutlet="weekStepper; context: { date: weekDate, endDate: weekEnd() }"></ng-container>
+  </div>
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label i18n>Compare with</mat-label>
+    <mat-select [value]="!!compareDate()" (selectionChange)="compareDate.set($event.value ? compareEnd() : null)">
+      <mat-option [value]="false" i18n>Week before</mat-option>
+      <mat-option [value]="true" i18n>Another week</mat-option>
+    </mat-select>
+  </mat-form-field>
+  @if (compareDate()) {
+    <div class="comparison-week">
+      <span class="summary-tile-label" i18n>Compared week</span>
+      <ng-container *ngTemplateOutlet="weekStepper; context: { date: compareDate, endDate: compareEnd() }"></ng-container>
+    </div>
+  }
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label i18n>Weeks end on</mat-label>
+    <mat-select [value]="weekday()" (selectionChange)="weekday.set($event.value)">
+      @for (day of weekdays; track day.value) {
+        <mat-option [value]="day.value">{{day.label}}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+</div>
+<div class="comparison-note">
+  <span class="summary-tile-label" i18n>Source and member filters apply here. Time Frame doesn't.</span>
+  <button mat-icon-button [disabled]="!hasActivity()" (click)="downloadCSV()" matTooltip="Download as CSV" i18n-matTooltip aria-label="Download as CSV" i18n-aria-label>
+    <mat-icon>get_app</mat-icon>
+  </button>
+</div>
+
+@if (hasActivity()) {
+  <div class="comparison-changes">
+    <span class="change-up" i18n>{{changes().up}} up</span>
+    <span class="change-down" i18n>{{changes().down}} down</span>
+    <span i18n>{{changes().unchanged}} unchanged</span>
+  </div>
+  <div class="split-legend">
+    <span><span class="split-swatch current-week"></span>{{weekLabel(weekEnd())}}</span>
+    <span><span class="split-swatch compared-week"></span>{{weekLabel(compareEnd())}}</span>
+    <span><span class="split-swatch other-week"></span><ng-container i18n>Other weeks</ng-container></span>
+  </div>
+  <div class="comparison-cards">
+    @for (card of cards(); track card.label) {
+      <section class="summary-tile">
+        <h2>{{card.label}}</h2>
+        @if (card.isCounted) {
+          <div class="card-counts">
+            <span class="summary-tile-value">{{card.current.total}}</span>
+            <span class="summary-tile-label" i18n>was {{card.compared.total}}</span>
+          </div>
+          @if (card.change === 0) {
+            <span i18n>No change</span>
+          } @else {
+            <span class="card-change" [class.change-up]="card.change > 0" [class.change-down]="card.change < 0">
+              <mat-icon>{{card.change > 0 ? 'arrow_drop_up' : 'arrow_drop_down'}}</mat-icon>{{changeText(card.change, card.percent)}}
+            </span>
+          }
+          <div class="card-trend" role="img" [attr.aria-label]="trendLabel(card)">
+            @for (week of card.weeks; track week.endDate.getTime()) {
+              <span
+                [class]="week === card.current ? 'current-week' : week === card.compared ? 'compared-week' : 'other-week'"
+                [style.height.%]="card.highest ? week.total / card.highest * 100 : 0"
+                [title]="weekLabel(week.endDate) + ': ' + week.total">
+              </span>
+            }
+          </div>
+        }
+        @if (!card.hasSource) {
+          @if (app() || sources().length) {
+            <span class="summary-tile-label" i18n>Not recorded by source</span>
+          }
+        } @else if (sources().length) {
+          @if (!usesSeveralSources(card)) {
+            <div class="split-bar" aria-hidden="true">
+              @for (source of sources(); track source.value) {
+                <span [class]="'source-' + source.value" [style.flex-grow]="card.current.bySource[source.value]"></span>
+              }
+            </div>
+          }
+          <div class="split-legend">
+            @for (source of sources(); track source.value) {
+              <span><span class="split-swatch" [class]="'source-' + source.value"></span><ng-container i18n>{{source.label}} {{card.current.bySource[source.value]}}, was {{card.compared.bySource[source.value]}}</ng-container></span>
+            }
+            @if (usesSeveralSources(card)) {
+              <span i18n>Some members used more than one</span>
+            }
+          </div>
+        }
+      </section>
+    }
+  </div>
+} @else {
+  <div class="view-container loading-message" i18n>No activity in these weeks. Try an earlier week, or clear the source and member filters.</div>
+}

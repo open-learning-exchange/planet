@@ -1,6 +1,7 @@
 import { AppSourceFilter, isFromAppSource } from '@shared/android/app-source';
 
-import { filterByDate, isSelectedMember } from '../reports.utils';
+import { filterByDate, filterByMember, isSelectedMember } from '../reports.utils';
+import { ActivityDateField } from '../reports.constants';
 
 export interface ReportDetailFilter {
   app: AppSourceFilter;
@@ -24,10 +25,10 @@ export class ReportsDetailData {
     }
   }
   filteredData: any[] = [];
-  dateField: string;
+  dateField: ActivityDateField;
 
   constructor(
-    dateField: string
+    dateField: ActivityDateField
   ) {
     this.dateField = dateField;
   }
@@ -45,6 +46,10 @@ export class ReportsDetailData {
         additionalFilterFunction: (item) => isCorrectApp(item) && isSelectedMember(item, members)
       }
     );
+  }
+
+  inRange(dateRange: { startDate: Date, endDate: Date }, members: any[] = []): any[] {
+    return filterByMember(filterByDate(this.data, this.dateField, dateRange), members);
   }
 
 }

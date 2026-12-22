@@ -11,6 +11,7 @@ import { sortNumberOrString } from '@shared/tables/table.helpers';
 import { TruncateTextPipe } from '@shared/text/truncate-text.pipe';
 
 import { ReportsDetailData } from './reports-detail-data';
+import { activityDateFields } from '../reports.constants';
 
 const columns = {
   resources: [ 'title', 'count', 'averageRating' ],
@@ -62,9 +63,9 @@ export class ReportsDetailActivitiesComponent implements OnInit, OnChanges, Afte
   @Input() activitiesByDoc = [];
   @Input() ratings = [];
   @Input() progress = {
-    enrollments: new ReportsDetailData('time'),
-    completions: new ReportsDetailData('time'),
-    steps: new ReportsDetailData('time')
+    enrollments: new ReportsDetailData(activityDateFields.activity),
+    completions: new ReportsDetailData(activityDateFields.activity),
+    steps: new ReportsDetailData(activityDateFields.activity)
   };
   @Input() activityType: 'resources' | 'courses' | 'health' | 'chat' = 'resources';
   @Output() itemClick = new EventEmitter<any>();

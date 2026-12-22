@@ -1,7 +1,9 @@
+import { AppSourceFilter, appSourceOf, appSources, isFromAppSource } from '@shared/android/app-source';
 import type { CsvService } from '@shared/export/csv.service';
 import { getGenderLabel } from '@shared/demographics/gender.constants';
 
 import { millisecondsToDay } from '../../meetups/meetups.constants';
+import { ActivityDateField } from './reports.constants';
 
 export const attachNamesToPlanets = (planetDocs: any[]) => {
   const names = planetDocs.filter(doc => doc.docType === 'parentName');
@@ -211,16 +213,31 @@ export const sortingOptionsMap = {
   ]
 };
 
-export const lastThursday = (date: Date) => {
-  const d = new Date(date);
-  const back = (d.getDay() - 4 + 7) % 7;
-  d.setDate(d.getDate() - back);
-  return startOfDay(d);
-};
+export const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 
-export const thursdayWeekRangeFromEnd = (endDate: Date) => {
-  const end = startOfDay(endDate);
-  const start = new Date(end);
-  start.setDate(start.getDate() - 6);
-  return { startDate: startOfDay(start), endDate: end };
+// The last day of the week holding the date, for weeks that end on the given weekday (0 is Sunday)
+export const weekEndOf = (date: Date, weekday: number) => addDays(date, (weekday - date.getDay() + 7) % 7);
+
+export interface WeekCount {
+  endDate: Date;
+  total: number;
+  bySource: Record<string, number>;
+}
+
+export const weeklyCounts = (
+  rows: any[],
+  dateField: ActivityDateField,
+  weekEnds: Date[],
+  { app, members }: { app: AppSourceFilter, members: any[] },
+  count = (weekRows: any[]) => weekRows.length
+): WeekCount[] => {
+  const selected = rows.filter(row => isFromAppSource(row, app) && isSelectedMember(row, members));
+  return weekEnds.map(endDate => {
+    const weekRows = filterByDate(selected, dateField, { startDate: addDays(endDate, -6), endDate });
+    return {
+      endDate,
+      total: count(weekRows),
+      bySource: Object.fromEntries(appSources.map(({ value }) => [ value, count(weekRows.filter(row => appSourceOf(row) === value)) ]))
+    };
+  });
 };
