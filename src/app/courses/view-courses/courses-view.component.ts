@@ -2,7 +2,7 @@ import { Component, OnInit, OnDestroy } from '@angular/core';
 import { ActivatedRoute, ActivatedRouteSnapshot, ParamMap, Router, RouterLink, RouterStateSnapshot } from '@angular/router';
 import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
 import { Observable, Subject, combineLatest, defer, of } from 'rxjs';
-import { takeUntil, switchMap, take, filter, map, finalize, catchError, startWith } from 'rxjs/operators';
+import { takeUntil, switchMap, take, filter, map, finalize, catchError, startWith, withLatestFrom } from 'rxjs/operators';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconButton, MatButton, MatAnchor } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -101,14 +101,21 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
     this.coursesService.courseUpdated$.pipe(
       switchMap(({ course, progress = [ { stepNum: 0 } ] }: { course: any, progress: any }) =>
         this.coursesService.libraryStepResources(course, this.parent).pipe(
-          map((library, reads) => ({ course, progress, library, reread: reads > 0 }))
+          // Tags can load during the lookup, before courseDetail holds this course
+          withLatestFrom(this.coursesService.courseTagsListener$(this.parent).pipe(
+            filter(({ courseId }) => courseId === course._id),
+            map(({ tags }) => tags),
+            startWith(course.tags)
+          )),
+          map(([ library, tags ], reads) => ({ course, progress, library, tags, reread: reads > 0 }))
         )
       ),
-      switchMap(({ course, progress, library, reread }) => {
+      switchMap(({ course, progress, library, tags, reread }) => {
         const shown = reread ? this.courseDetail : course;
         // A new object, because course is the service's cache and the step page reads its steps
         this.courseDetail = {
           ...shown,
+          tags,
           steps: course.steps.map((step, index) => {
             const { resources, unavailableResources } = openableResources(step, library);
             return {
