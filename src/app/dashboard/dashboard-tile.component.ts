@@ -182,10 +182,7 @@ export class DashboardTileComponent implements AfterViewChecked {
         type: 'resource',
         displayName: item.title,
         okClick: {
-          request: defer(() => this.userService.updateShelf(
-            this.userService.shelf.resourceIds.filter((shelfId) => shelfId !== item._id),
-            'resourceIds'
-          )),
+          request: defer(() => this.userService.changeShelf([ item._id ], 'resourceIds', 'remove')),
           onNext: () => {
             dialogRef.close();
             this.removeMessage(item);

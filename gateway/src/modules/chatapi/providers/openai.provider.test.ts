@@ -22,7 +22,7 @@ describe('OpenAI Responses provider', () => {
       },
       { 'signal': undefined }
     );
-    expect(result).toEqual({ 'text': 'answer', 'citations': [] });
+    expect(result).toEqual({ 'text': 'answer', 'citations': [], 'truncated': false });
   });
 
   it('wires file search and strict structured output into Responses requests', async () => {
@@ -79,7 +79,7 @@ describe('OpenAI Responses provider', () => {
     await expect(openaiChat(client, baseRequest())).rejects.toThrow('Unexpected AI response');
   });
 
-  it('preserves non-empty non-streaming responses truncated by the output limit', async () => {
+  it('preserves and flags non-empty non-streaming responses truncated by the output limit', async () => {
     const client: any = {
       'responses': {
         'create': vi.fn().mockResolvedValue({
@@ -91,7 +91,7 @@ describe('OpenAI Responses provider', () => {
         })
       }
     };
-    await expect(openaiChat(client, baseRequest())).resolves.toEqual({ 'text': 'partial', 'citations': [] });
+    await expect(openaiChat(client, baseRequest())).resolves.toEqual({ 'text': 'partial', 'citations': [], 'truncated': true });
   });
 
   it('rejects content-filtered non-streaming responses even when they contain partial text', async () => {
@@ -136,7 +136,7 @@ describe('OpenAI Responses provider', () => {
     const result = await openaiChat(client, { ...baseRequest(), 'onDelta': (delta) => deltas.push(delta) });
     expect(client.responses.create.mock.calls[0][0].stream).toEqual(true);
     expect(deltas).toEqual([ 'streamed ', 'answer' ]);
-    expect(result).toEqual({ 'text': 'streamed answer', 'citations': [] });
+    expect(result).toEqual({ 'text': 'streamed answer', 'citations': [], 'truncated': false });
   });
 
   it('asks for reasoning summaries when streaming and sends them, and OpenAI\'s keepalives, as thinking', async () => {
@@ -190,7 +190,7 @@ describe('OpenAI Responses provider', () => {
     await expect(openaiChat(client, { ...baseRequest(), 'onDelta': () => undefined })).rejects.toThrow('quota exceeded');
   });
 
-  it('preserves non-empty streaming responses truncated by the output limit', async () => {
+  it('preserves and flags non-empty streaming responses truncated by the output limit', async () => {
     const client: any = {
       'responses': {
         'create': vi.fn().mockResolvedValue((async function* () {
@@ -209,7 +209,8 @@ describe('OpenAI Responses provider', () => {
     };
     await expect(openaiChat(client, { ...baseRequest(), 'onDelta': () => undefined })).resolves.toEqual({
       'text': 'partial',
-      'citations': []
+      'citations': [],
+      'truncated': true
     });
   });
 

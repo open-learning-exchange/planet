@@ -173,6 +173,7 @@ const buildPublicSubmission = (
     'grade': 0,
     'status': 'complete',
     'team': sanitizeTeam(team),
+    'app': 'public-link',
     'source': configuration.code,
     'parentCode': configuration.parentCode,
     'startTime': now,

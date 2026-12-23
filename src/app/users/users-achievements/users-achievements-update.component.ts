@@ -554,8 +554,8 @@ export class UsersAchievementsUpdateComponent implements OnInit, OnDestroy, CanC
           label,
           link: this.router.createUrlTree([ '..' ], { relativeTo: this.route }).toString(),
           bytes: resumeFile.size,
-          save: (onProgress) => this.couchService.putDocumentWithFiles(
-            this.dbName, achievementsDoc, { [this.resumeAttachmentKey]: resumeFile }, onProgress
+          save: (transfer) => this.couchService.putDocumentWithFiles(
+            this.dbName, achievementsDoc, { [this.resumeAttachmentKey]: resumeFile }, transfer
           ).pipe(tap(() => this.planetMessageService.showMessage(savedMessage)))
         });
         this.goBack();

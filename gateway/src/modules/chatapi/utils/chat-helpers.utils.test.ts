@@ -518,6 +518,18 @@ describe('provider deadline and failures', () => {
     });
   });
 
+  it('keeps the message of a failure Planet itself names', async () => {
+    mocks.messagesStream.mockReturnValue({
+      'on': () => undefined,
+      'finalMessage': async () => ({ 'content': [ { 'type': 'thinking', 'thinking': 'Weighing' } ], 'stop_reason': 'max_tokens' })
+    });
+
+    await expect(aiChat(history, provider('anthropic'), '')).rejects.toMatchObject({
+      'statusCode': 502,
+      'message': 'The AI ran out of room before it could answer'
+    });
+  });
+
   it('answers 502 without the provider\'s own message', async () => {
     mocks.responsesCreate.mockRejectedValue(new Error('401 Incorrect API key provided: sk-abc***xyz'));
 

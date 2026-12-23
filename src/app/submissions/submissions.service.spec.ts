@@ -279,6 +279,15 @@ describe('SubmissionsService survey exports', () => {
     expect(planetMessageService.showAlert).toHaveBeenCalled();
   });
 
+  it('says under the AI analysis when the AI cut it off', async () => {
+    vi.spyOn(service, 'analyseResponses').mockResolvedValue({ chat: 'Partial analysis', truncated: true });
+
+    await exportPdf({ includeCharts: false, includeResponses: false, includeAnalysis: true });
+
+    const notice = 'The AI reached its length limit, so this reply is cut off.';
+    expect(pdfContent()).toContainEqual(expect.objectContaining({ text: notice }));
+  });
+
   it('hands the survey description over as markdown', async () => {
     await service.exportSurveyPdf({ ...exam, description: '## Welcome' }, [ submissionWithEmbeddedTeam ],
       { includeCharts: false, includeResponses: false, includeAnalysis: false }, '', new Map());
@@ -326,15 +335,20 @@ describe('SubmissionsService survey exports', () => {
 
   });
 
-  it('streams the AI analysis of counted answers unsaved, without the collector\'s age and gender, saying when it thinks', async () => {
+  it('streams the AI analysis unsaved, without the collector\'s age and gender, saying when it thinks or was cut off', async () => {
     const streamPrompt = vi.fn().mockReturnValue(of(
-      { type: 'thinking', text: 'Reading' }, { type: 'partial', response: 'Analy' }, { type: 'final', completionText: 'Analysis' }
+      { type: 'thinking', text: 'Reading' }, { type: 'partial', response: 'Analy' },
+      { type: 'final', completionText: 'Analysis', truncated: true }
     ));
     (service as any).chatService = { streamPrompt };
 
     const analysis = await service.analyseResponses(
       { name: 'Water', questions: [ { body: 'Where from?', type: 'input' } ] },
-      [ { answers: [ { value: 'Well' } ], user: { age: 34, gender: 'female' } }, { answers: [ { value: 'Well' } ] }, { answers: [] } ]
+      [
+        { answers: [ { value: 'Well' } ], user: { name: 'ann', age: 34, gender: 'female' } },
+        { answers: [ { value: 'Well' } ], user: {} }, { answers: [], user: {} }
+      ],
+      new Map()
     );
 
     const [ { content, save } ] = streamPrompt.mock.calls[0];
@@ -342,9 +356,25 @@ describe('SubmissionsService survey exports', () => {
     expect(content).toContain('"answered":2,"skipped":1,"answers":[{"label":"Well","count":2}]');
     expect(content).toContain('in this language: American English');
     expect(content).not.toMatch(/"age"|"gender"|undefined/);
-    expect(analysis).toEqual({ chat: 'Analysis' });
+    expect(analysis).toEqual({ chat: 'Analysis', truncated: true });
     expect(dialogsLoadingService.status.set.mock.calls.map(([ status ]) => status))
       .toEqual([ 'AI is thinking...', 'AI is writing...', 'AI is writing...', null ]);
+  });
+
+  it('counts a team\'s responses saved without its name as the same team in the AI analysis', async () => {
+    const streamPrompt = vi.fn().mockReturnValue(of({ type: 'final', completionText: 'Analysis' }));
+    (service as any).chatService = { streamPrompt };
+    const choices = [ 'Yes', 'No' ].map(text => ({ id: text, text }));
+    const responses = (value: string, fields: object) =>
+      Array.from({ length: 20 }, () => ({ answers: [ { value } ], user: {}, ...fields }));
+
+    await service.analyseResponses(
+      { name: 'Water', questions: [ { body: 'Tap?', type: 'select', choices } ] },
+      [ ...responses('Yes', { team: { _id: 'team-1', name: 'Wells' } }), ...responses('No', { parent: { teamId: 'team-1' } }) ],
+      new Map()
+    );
+
+    expect(streamPrompt.mock.calls[0][0].content).toContain('"groupFindings":[]');
   });
 
   it('loads survey results with one trimmed query per survey copy', () => {
