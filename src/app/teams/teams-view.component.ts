@@ -761,7 +761,7 @@ export class TeamsViewComponent implements OnInit, AfterViewChecked, OnDestroy {
             dialogRef.close();
             this.dialogsLoadingService.stop();
             forkJoin(resources.map(({ doc }) => this.uploadService.whenSaved(doc._id))).pipe(
-              switchMap(() => this.teamsService.linkResourcesToTeam(resources, team)),
+              switchMap(saved => this.teamsService.linkResourcesToTeam(resources.filter((_, index) => saved[index]), team)),
               switchMap(() => this.getMembers())
             ).subscribe({ error: () => this.planetMessageService.showAlert($localize`There was a problem saving your changes.`) });
             return;

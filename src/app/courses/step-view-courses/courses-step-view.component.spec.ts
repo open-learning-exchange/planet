@@ -111,7 +111,7 @@ describe('CoursesStepViewComponent', () => {
     const authorizationService = new CoursesService(
       {} as any, { get: () => ({ isUserAdmin: true }) } as any,
       { ratingsUpdated$: of(undefined) } as any, {} as any,
-      { couchStateListener: () => of(undefined) } as any, {} as any, {} as any, {} as any
+      { couchStateListener: () => of(undefined) } as any, {} as any, {} as any, {} as any, {} as any
     );
     Object.assign(coursesServiceMock, {
       courseUpdated$,

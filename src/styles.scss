@@ -91,10 +91,6 @@ body {
     width: 100%;
   }
 
-  .half-width {
-    width: 50%;
-  }
-
   .text-center {
     text-align: center;
   }
@@ -109,10 +105,6 @@ body {
 
   .margin-tblr {
     margin: 5px 5px;
-  }
-
-  .uppercase {
-    text-transform: uppercase;
   }
 
   .cursor-pointer {
@@ -135,10 +127,6 @@ body {
 
   .hidden {
     display: none;
-  }
-
-  .button-icon-text mat-icon {
-    margin: 0 3px;
   }
 
   .small-icon {
@@ -365,27 +353,15 @@ body {
       }
   }
 
-  .rating-bar {
-    display: block;
-    height: 10px;
-    border: 1px solid v.$accent;
-    margin-top: 0.5em;
-
-    div {
-      background-color: v.$accent;
-      height: 100%;
-    }
-  }
-
   .small {
     font-size: 0.75rem;
   }
 
-  mat-table .highlight, .primary-lighter-color {
+  mat-table .highlight {
     background-color: v.$primary-lighter;
   }
 
-  mat-table, .primary-light-color {
+  mat-table {
     background-color: v.$primary-light;
   }
 
@@ -393,13 +369,6 @@ body {
     @include m.table-column-fixed(4rem);
     overflow: visible;
     padding-left: 12px !important;
-  }
-
-  .planet-radio-section {
-    display: grid;
-    align-content: center;
-    align-items: center;
-    height: 60px;
   }
 
   .planet-radio-button {
@@ -996,10 +965,6 @@ body {
     }
 
     @include card-mode(media);
-  }
-
-  .form-width-3 {
-    width: 550px;
   }
 
   .vertical-form {

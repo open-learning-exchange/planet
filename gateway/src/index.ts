@@ -1,5 +1,7 @@
 import express, { NextFunction, Request, Response } from 'express';
 import http from 'http';
+import { tmpdir } from 'os';
+import { join } from 'path';
 import WebSocket from 'ws';
 
 import { authenticateUpgrade, OpenRoute, requireManager, requireSessionExcept } from './middleware/auth';
@@ -9,6 +11,7 @@ import { registerChatApiRoutes, registerChatApiWebSocket } from './modules/chata
 import { registerPublicRoutes } from './modules/public/register';
 import { registerCurrencyRoutes } from './modules/currency/register';
 import { registerKeyRoutes } from './modules/keys/register';
+import { registerUploadRoutes } from './modules/uploads/register';
 import { getConfiguration, reloadConfiguration } from './services/config.service';
 import { getKeys } from './services/keys.service';
 
@@ -45,6 +48,7 @@ registerPublicRoutes(api);
 registerChatApiWebSocket(wss);
 registerCurrencyRoutes(api);
 registerKeyRoutes(api);
+registerUploadRoutes(api, join(tmpdir(), 'planet-uploads'));
 app.use('/api', api);
 server.on('upgrade', authenticateUpgrade(wss));
 

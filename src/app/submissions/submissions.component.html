@@ -124,7 +124,10 @@
     </planet-list-actions>
   }
   <div class="view-container view-table view-full-height">
-    @if (surveyView === 'charts') {
+    @if (surveyView === 'overview') {
+      <planet-submissions-overview [survey]="survey" [submissions]="submissions.filteredData"
+        (questionClick)="openQuestionChart($event)"></planet-submissions-overview>
+    } @else if (surveyView === 'charts') {
       <planet-submissions-results [survey]="survey" [submissions]="submissions.filteredData" [answerFilters]="surveyAnswers"
         (filterAnswer)="filterAnswer($event)"></planet-submissions-results>
     } @else if (surveyView === 'data') {
