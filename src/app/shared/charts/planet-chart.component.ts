@@ -27,6 +27,7 @@ export class PlanetChartComponent implements OnChanges, OnDestroy {
   @Input() labels: (string | string[])[] = [];
   @Input() datasets: ChartDataset[] = [];
   @Input() options: ChartOptions = {};
+  @Input() height: number;
   @Input() exportTitle: string;
   @Input() clickable = false;
   @Output() elementClick = new EventEmitter<{ index: number, x: number, y: number }>();

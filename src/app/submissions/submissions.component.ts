@@ -49,6 +49,7 @@ import { SubmissionsDataComponent } from './submissions-data.component';
 import { SubmissionsOverviewComponent } from './submissions-overview.component';
 import { AnswerFilter, AnswerQuestion, SurveyAnswerFiltersComponent } from './survey-answer-filters.component';
 import { chartableQuestionIndexes, choiceOptions, choicePicker } from './survey-aggregates';
+import { SurveyComparison, questionComparison } from './survey-comparison';
 import { markCollected } from './survey-group-findings';
 import { CoursesService } from '../courses/courses.service';
 import { endOfDay, startOfDay } from '../manager-dashboard/reports/reports.utils';
@@ -179,6 +180,9 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   surveyFilter: { from: Date | null, to: Date | null, teamId: string } = { from: null, to: null, teamId: '' };
   surveyAnswers: AnswerFilter[] = [];
   answerQuestions: AnswerQuestion[] = [];
+  comparisons: SurveyComparison[] = [];
+  comparison: SurveyComparison | null = null;
+  private compareBy = '';
   private answerMatchers: ((submission) => boolean)[] = [];
   teamNames = new Map<string, string>();
   copyCount = 0;
@@ -227,9 +231,11 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
     if (this.surveyId) {
       this.route.queryParamMap.pipe(takeUntil(this.onDestroy$)).subscribe(query => {
         this.surveyView = this.surveyViews.find(({ value }) => value === query.get('view'))?.value ?? 'overview';
-        const teamId = this.routeTeamId ? '' : query.get('team') ?? '';
+        this.compareBy = query.get('compare') ?? '';
+        const teamId = this.routeTeamId || this.compareBy === 'team' ? '' : query.get('team') ?? '';
         this.surveyFilter = { from: parseDate(query.get('from')), to: parseDate(query.get('to')), teamId };
         this.setSurveyAnswers(parseAnswerFilters(query.getAll('answer')));
+        this.setComparison();
         this.submissions.filter = this.submissions.filter || ' ';
         this.setActiveFilters();
       });
@@ -306,6 +312,7 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
         this.answerQuestions = survey.questions.flatMap((question, index) => [ 'select', 'selectMultiple' ].includes(question.type) ?
           [ { index, title: this.submissionsService.questionTitle(question, index), choices: choiceOptions(question) } ] : []);
         this.setSurveyAnswers(this.surveyAnswers);
+        this.setComparisons();
         this.submissions.filter = this.submissions.filter || ' ';
         this.setActiveFilters();
       },
@@ -415,6 +422,10 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
 
   setSurveyFilter(change: Partial<SubmissionsComponent['surveyFilter']>) {
     this.surveyFilter = { ...this.surveyFilter, ...change };
+    if (change.teamId && this.compareBy === 'team') {
+      this.compareBy = '';
+      this.setComparison();
+    }
     this.submissions.filter = this.submissions.filter || ' ';
     this.setActiveFilters();
     if (this.surveyId) {
@@ -431,10 +442,32 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
         from: from ? formatDate(from) : null,
         to: to ? formatDate(to) : null,
         team: teamId || null,
+        compare: this.compareBy || null,
         answer: this.surveyAnswers.flatMap(({ question, choiceIds }) => choiceIds.map(choiceId => `${question + 1}:${choiceId}`))
       },
       replaceUrl: true
     });
+  }
+
+  setCompareBy(value: string) {
+    this.compareBy = value;
+    this.setComparison();
+    this.setSurveyFilter(value === 'team' ? { teamId: '' } : {});
+  }
+
+  private setComparison() {
+    this.comparison = this.comparisons.find(({ value }) => value === this.compareBy) ?? null;
+  }
+
+  private setComparisons() {
+    const teams = [ ...this.teamNames ].map(([ key, label ]) => ({ key, label })).sort((a, b) => a.label.localeCompare(b.label));
+    const questions = this.survey?.questions ?? [];
+    this.comparisons = [
+      ...(teams.length > 1 ? [ { value: 'team', label: $localize`Team`, groups: teams, keyOf: submissionTeamId } ] : []),
+      ...questions.flatMap((question, index) => question.type === 'select' ?
+        [ questionComparison(question, index, this.submissionsService.shortQuestionTitle(question, index)) ] : [])
+    ];
+    this.setComparison();
   }
 
   setAnswerFilter(question: number, choiceIds: string[]) {
@@ -480,6 +513,7 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   private loadTeamNames(submissions: any[]) {
     this.teamNames = new Map(submissions.filter(sub => sub.team?.name).map(sub => [ sub.team._id, sub.team.name ]));
     this.setActiveFilters();
+    this.setComparisons();
     const unnamed = [ ...new Set(submissions.map(submissionTeamId).filter(id => id && !this.teamNames.has(id))) ];
     if (unnamed.length === 0) {
       return;
@@ -489,6 +523,7 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
       const looked = unnamed.map(id => [ id, found.get(id) ?? $localize`Unknown team` ] as [ string, string ]);
       this.teamNames = new Map([ ...this.teamNames, ...looked ]);
       this.setActiveFilters();
+      this.setComparisons();
     });
   }
 
@@ -553,10 +588,12 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
     this.chatService.listAIProviders().pipe(take(1)).subscribe(providers => {
       const chatDisabled = providers.length === 0;
       const hasCharts = this.chartedQuestions.length > 0;
+      const chartsLabel = this.comparison ?
+        $localize`Include Charts, compared by ${this.comparison.label}:comparison:` : $localize`Include Charts`;
       this.dialogsFormService.openDialogsForm<SurveyPdfOptions>(
         $localize`Export PDF`,
         [
-          { name: 'includeCharts', placeholder: $localize`Include Charts`, type: 'checkbox', disabled: !hasCharts },
+          { name: 'includeCharts', placeholder: chartsLabel, type: 'checkbox', disabled: !hasCharts },
           { name: 'includeResponses', placeholder: $localize`Include every response, one section each`, type: 'checkbox' },
           {
             name: 'includeAnalysis',
@@ -576,7 +613,9 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
               ...this.activeFilters.map(filter => filter.label),
               ...(this.searchValue ? [ $localize`Search: ${this.searchValue}:search:` ] : [])
             ].join(' · ');
-            this.submissionsService.exportSurveyPdf(this.survey, this.submissions.filteredData, options, filterLabel, this.teamNames);
+            this.submissionsService.exportSurveyPdf(
+              this.survey, this.submissions.filteredData, options, filterLabel, this.teamNames, this.comparison
+            );
           }
         }
       );

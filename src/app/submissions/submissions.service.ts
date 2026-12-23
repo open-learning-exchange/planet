@@ -24,18 +24,23 @@ import { getGenderLabel } from '@shared/demographics/gender.constants';
 import { CoursesService } from '../courses/courses.service';
 import { attemptPasses, questionMarks } from '../courses/courses.utils';
 import { answerText, isAnswered } from '../exams/exams-take/exam-answer.helpers';
+import { questionLabel } from '../exams/exams.utils';
 import { ManagerService } from '../manager-dashboard/manager.service';
 import { attachNamesToPlanets, codeToPlanetName, fullLabel } from '../manager-dashboard/reports/reports.utils';
 import { environment } from '../../environments/environment';
-import { aggregateSurvey, isChartable, percent } from './survey-aggregates';
+import { percent } from './survey-aggregates';
 import { surveyAnalysisPayload } from './survey-analysis';
-import { SurveyChart, questionChart } from './survey-charts';
+import { SurveyChart, surveyCharts } from './survey-charts';
+import { SurveyComparison } from './survey-comparison';
 
 export interface SurveyPdfOptions extends DialogFormValueMap {
   includeCharts: boolean;
   includeResponses: boolean;
   includeAnalysis: boolean;
 }
+
+const maxLegibleChartHeight = 900;
+const groupsPerTable = 5;
 
 export const submissionTeamId = (submission): string | null => submission.team?._id ?? submission.parent?.teamId ?? null;
 
@@ -381,15 +386,28 @@ export class SubmissionsService {
     });
   }
 
-  async buildChartSection(exam, updatedSubmissions, docContent) {
+  async buildChartSection(exam, updatedSubmissions, docContent, comparison: SurveyComparison | null) {
     this.setHeader(docContent, $localize`Charts`);
+    const { charts, notes } = surveyCharts(exam.questions, updatedSubmissions, comparison);
+    docContent.push(...notes.map(text => ({ text, margin: [ 0, 0, 0, 10 ] })));
     let pageBreak = {};
-    for (const aggregate of aggregateSurvey(exam.questions, updatedSubmissions).questions.filter(isChartable)) {
+    for (const { aggregate, chart } of charts) {
       const body = this.markdownRenderer.render(normalizeMarkdownWhitespace(exam.questions[aggregate.index].body), this.imageHost);
       docContent.push({ ...pageBreak, html: `<strong>${aggregate.index + 1}:</strong> ${body}` });
-      const image = await this.generateChartImage(questionChart(aggregate, updatedSubmissions.length));
-      docContent.push({ image, width: aggregate.type === 'ratingScale' ? 300 : 250, alignment: 'center', margin: [ 0, 10, 0, 10 ] });
-      if (aggregate.type === 'selectMultiple') {
+      const image = await this.generateChartImage(chart);
+      const size = chart.height ? { fit: [ 500, 600 ] } : { width: aggregate.type === 'ratingScale' ? 300 : 250 };
+      docContent.push({ image, ...size, alignment: 'center', margin: [ 0, 10, 0, 10 ] });
+      if (chart.height > maxLegibleChartHeight) {
+        for (let start = 0; start < chart.datasets.length; start += groupsPerTable) {
+          docContent.push(this.comparisonTable(chart.fullLabels, chart.datasets.slice(start, start + groupsPerTable)));
+        }
+      }
+      if (aggregate.type === 'selectMultiple' && comparison) {
+        docContent.push({
+          text: $localize`Respondents could pick more than one option, so the percentages can add up to more than 100%.`,
+          alignment: 'center'
+        });
+      } else if (aggregate.type === 'selectMultiple') {
         const { answered, selections } = aggregate;
         const tableData = [
           [
@@ -426,6 +444,23 @@ export class SubmissionsService {
     }
   }
 
+  private comparisonTable(labels: string[], datasets: SurveyChart['datasets']) {
+    return {
+      table: {
+        headerRows: 1,
+        dontBreakRows: true,
+        widths: [ 90, ...datasets.map(() => '*') ],
+        body: [
+          [ '', ...datasets.map(dataset => dataset.fullLabel) ],
+          ...labels.map((label, index) => [ label, ...datasets.map(({ valueLabels }) => valueLabels[index] || '0%') ])
+        ]
+      },
+      layout: 'lightHorizontalLines',
+      fontSize: 8,
+      margin: [ 0, 5, 0, 10 ]
+    };
+  }
+
   async buildAnalysisSection(exam, updatedSubmissions, docContent, teamNames: Map<string, string>) {
     const analysisPayload = await this.analyseResponses(exam, updatedSubmissions, teamNames);
     this.setHeader(docContent, $localize`AI Analysis`);
@@ -442,7 +477,7 @@ export class SubmissionsService {
 
   async exportSurveyPdf(
     survey, submissions: any[], { includeCharts, includeResponses, includeAnalysis }: SurveyPdfOptions, filterLabel: string,
-    teamNames: Map<string, string>
+    teamNames: Map<string, string>, comparison: SurveyComparison | null
   ) {
     try {
       const docContent: any[] = [
@@ -453,7 +488,7 @@ export class SubmissionsService {
         ...(filterLabel ? [ { text: $localize`Filtered by: ${filterLabel}`, alignment: 'center' } ] : [])
       ];
       if (includeCharts) {
-        await this.buildChartSection(survey, submissions, docContent);
+        await this.buildChartSection(survey, submissions, docContent, comparison);
       }
       if (includeAnalysis) {
         await this.buildAnalysisSection(survey, submissions, docContent, teamNames);
@@ -495,6 +530,10 @@ export class SubmissionsService {
     return `${index + 1}: ${this.markdownRenderer.toPlainText(question.body).replace(/\s+/g, ' ')}`;
   }
 
+  shortQuestionTitle(question, index: number) {
+    return `${index + 1}: ${questionLabel(this.markdownRenderer, question.body)}`;
+  }
+
   responseHtml(survey, submission, index: number, planets: any[], teamNames: Map<string, string>) {
     return this.responseHeader(submission, index, planets, teamNames) +
       survey.questions.map((question, questionIndex) =>
@@ -528,13 +567,13 @@ export class SubmissionsService {
     return `<div class="markdown-align-${alignment}">${heading}${renderedText}</div>`;
   }
 
-  async generateChartImage({ type, labels, datasets, options }: SurveyChart): Promise<string> {
+  async generateChartImage({ type, labels, datasets, options, height }: SurveyChart): Promise<string> {
     const { Chart } = await loadChart([ 'Legend', 'Tooltip', 'Title', 'SubTitle', ...registerablesByType[type] ]);
     if (!datasets.some(({ data }) => (data as number[]).some(value => value > 0))) {
       const placeholder = createChartCanvas(300, 400);
       return placeholder.ctx ? renderNoDataPlaceholder(placeholder.ctx, placeholder.canvas, $localize`No data available`) : '';
     }
-    const canvas = Object.assign(document.createElement('canvas'), { width: 300, height: 400 });
+    const canvas = Object.assign(document.createElement('canvas'), height ? { width: 500, height } : { width: 300, height: 400 });
     const chart = new Chart(canvas, {
       type, data: { labels, datasets },
       options: { ...options, responsive: false, maintainAspectRatio: false, animation: false, devicePixelRatio: 2 },

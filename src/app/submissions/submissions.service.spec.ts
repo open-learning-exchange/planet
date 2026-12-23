@@ -241,7 +241,7 @@ describe('SubmissionsService survey exports', () => {
   });
 
   const exportPdf = (options: SurveyPdfOptions) =>
-    service.exportSurveyPdf(exam, [ submissionWithEmbeddedTeam ], options, '', new Map());
+    service.exportSurveyPdf(exam, [ submissionWithEmbeddedTeam ], options, '', new Map(), null);
   const pdfContent = () => pdfService.download.mock.lastCall[0].content;
 
   it('exports the charts without a section per response by default', async () => {
@@ -260,6 +260,42 @@ describe('SubmissionsService survey exports', () => {
     await exportPdf({ includeCharts: false, includeResponses: true, includeAnalysis: false });
 
     expect(buildCharts).not.toHaveBeenCalled();
+  });
+
+  it('explains percentages over 100% under a compared pick-several chart, in place of the overall breakdown', async () => {
+    vi.spyOn(service, 'generateChartImage').mockResolvedValue('image');
+    const survey = { questions: [ { type: 'selectMultiple', body: 'Water?', choices: [ { id: 'well', text: 'Well' } ] } ] };
+    const submissions = [ { answers: [ { value: [ { id: 'well', text: 'Well' } ] } ] } ];
+    const byTeam = { value: 'team', label: 'Team', groups: [ { key: 'a', label: 'A' } ], keyOf: () => 'a' };
+    const compared: any[] = [];
+    const overall: any[] = [];
+
+    await service.buildChartSection(survey, submissions, compared, byTeam);
+    await service.buildChartSection(survey, submissions, overall, null);
+
+    expect(compared.at(-1).text).toContain('more than 100%');
+    expect(compared.some(({ stack }) => stack)).toBe(false);
+    expect(overall.some(({ stack }) => stack)).toBe(true);
+  });
+
+  it('adds a table of the figures under a compared chart only when it is too tall to print legibly', async () => {
+    vi.spyOn(service, 'generateChartImage').mockResolvedValue('image');
+    const survey = { questions: [ { type: 'ratingScale', body: 'Roads?', scaleMax: 9 } ] };
+    const submissions = Array.from({ length: 6 }, (_, team) => ({ team, answers: [ { value: '9' } ] }));
+    const tables = async (teams: number) => {
+      const groups = Array.from({ length: teams }, (_, team) => ({ key: `${team}`, label: `Team ${team}` }));
+      const content: any[] = [];
+      const byTeam = { value: 'team', label: 'Team', groups, keyOf: ({ team }) => `${team}` };
+      await service.buildChartSection(survey, submissions, content, byTeam);
+      return content.filter(({ table }) => table).map(({ table }) => table.body);
+    };
+
+    expect(await tables(2)).toEqual([]);
+    const [ firstFive, last ] = await tables(6);
+    expect(firstFive).toHaveLength(10);
+    expect(firstFive[9]).toEqual([ '9', ...Array(5).fill('100% (1)') ]);
+    expect(last[0]).toEqual([ '', 'Team 5 (1, indicative) · mean 9' ]);
+    expect(last[1]).toEqual([ '1', '0%' ]);
   });
 
   it('adds one section per response, headed by who submitted it, when asked', async () => {
@@ -290,7 +326,7 @@ describe('SubmissionsService survey exports', () => {
 
   it('hands the survey description over as markdown', async () => {
     await service.exportSurveyPdf({ ...exam, description: '## Welcome' }, [ submissionWithEmbeddedTeam ],
-      { includeCharts: false, includeResponses: false, includeAnalysis: false }, '', new Map());
+      { includeCharts: false, includeResponses: false, includeAnalysis: false }, '', new Map(), null);
 
     expect(pdfContent()).toContainEqual({ markdown: '## Welcome' });
   });

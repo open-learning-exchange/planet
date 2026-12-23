@@ -8,8 +8,9 @@ import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner
 
 import { questionLabel } from '../exams/exams.utils';
 import { AnswerFilter } from './survey-answer-filters.component';
-import { ChoiceAggregate, RatingAggregate, aggregateSurvey, choiceOptions, isChartable } from './survey-aggregates';
-import { SurveyChart, questionChart } from './survey-charts';
+import { ChoiceAggregate, RatingAggregate, choiceOptions } from './survey-aggregates';
+import { SurveyChart, surveyCharts } from './survey-charts';
+import { SurveyComparison } from './survey-comparison';
 
 export interface AnswerPick {
   question: number;
@@ -37,10 +38,12 @@ export class SubmissionsResultsComponent implements OnChanges {
   @Input() survey: any;
   @Input() submissions: any[] = [];
   @Input() answerFilters: AnswerFilter[] = [];
+  @Input() comparison: SurveyComparison | null = null;
   @ViewChild(MatMenuTrigger) pickMenuTrigger: MatMenuTrigger;
   @ViewChild('pickMenuAnchor') pickMenuAnchor: ElementRef<HTMLElement>;
   @Output() filterAnswer = new EventEmitter<AnswerPick>();
   questionCharts: QuestionChart[] = [];
+  notes: string[] = [];
   menuPick: AnswerPick | null = null;
 
   constructor(
@@ -50,8 +53,10 @@ export class SubmissionsResultsComponent implements OnChanges {
 
   ngOnChanges() {
     const questions = this.survey?.questions || [];
-    this.questionCharts = aggregateSurvey(questions, this.submissions).questions.filter(isChartable).map(aggregate => ({
-      ...questionChart(aggregate, this.submissions.length),
+    const { charts, notes } = surveyCharts(questions, this.submissions, this.comparison);
+    this.notes = notes;
+    this.questionCharts = charts.map(({ aggregate, chart }) => ({
+      ...chart,
       index: aggregate.index,
       title: `${aggregate.index + 1}: ${questionLabel(this.markdownRenderService, questions[aggregate.index].body)}`,
       body: questions[aggregate.index].body,

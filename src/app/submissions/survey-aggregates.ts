@@ -128,7 +128,7 @@ const ratingAggregate = (question, index: number, submissions: any[]): RatingAgg
   return { index, type: 'ratingScale', answered, mean, counts, scaleLabels: question.scaleLabels ?? [] };
 };
 
-const wrapWords = (text: string, width = 12) => text.split(/\s+/).reduce((lines: string[], word) => {
+export const wrapWords = (text: string, width = 12) => text.split(/\s+/).reduce((lines: string[], word) => {
   const last = lines.at(-1);
   return last && `${last} ${word}`.length <= width ? [ ...lines.slice(0, -1), `${last} ${word}` ] : [ ...lines, word ];
 }, []);

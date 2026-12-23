@@ -107,6 +107,28 @@
           </ng-template>
         </mat-menu>
       }
+      @if (surveyView === 'charts' && comparisons.length) {
+        @if (isMobile()) {
+          <button mat-icon-button [matMenuTriggerFor]="compareMenu" aria-label="Compare by" i18n-aria-label matTooltip="Compare by" i18n-matTooltip>
+            <mat-icon>compare</mat-icon>
+          </button>
+        } @else {
+          <button mat-button class="margin-lr-5 survey-compare" [matMenuTriggerFor]="compareMenu">
+            @if (comparison) {
+              <span i18n>Compared by {{ comparison.label }}</span>
+            } @else {
+              <span i18n>Compare by</span>
+            }
+            <mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
+          </button>
+        }
+        <mat-menu #compareMenu="matMenu">
+          <button mat-menu-item [class.primary-text-color]="!comparison" (click)="setCompareBy('')" i18n>No comparison</button>
+          @for (option of comparisons; track option.value) {
+            <button mat-menu-item [class.primary-text-color]="option === comparison" (click)="setCompareBy(option.value)">{{option.label}}</button>
+          }
+        </mat-menu>
+      }
       <planet-view-switch class="margin-lr-5" [views]="surveyViews" [value]="surveyView" (valueChange)="showSurveyView($event)"></planet-view-switch>
       @if (isMobile()) {
         <button mat-icon-button [disabled]="!survey || !submissions.filteredData.length" [matMenuTriggerFor]="exportMenu" aria-label="Export" i18n-aria-label matTooltip="Export" i18n-matTooltip>
@@ -128,7 +150,7 @@
       <planet-submissions-overview [survey]="survey" [submissions]="submissions.filteredData"
         (questionClick)="openQuestionChart($event)"></planet-submissions-overview>
     } @else if (surveyView === 'charts') {
-      <planet-submissions-results [survey]="survey" [submissions]="submissions.filteredData" [answerFilters]="surveyAnswers"
+      <planet-submissions-results [survey]="survey" [submissions]="submissions.filteredData" [answerFilters]="surveyAnswers" [comparison]="comparison"
         (filterAnswer)="filterAnswer($event)"></planet-submissions-results>
     } @else if (surveyView === 'data') {
       <planet-submissions-data [survey]="survey" [submissions]="submissions.filteredData" [teamNames]="teamNames"></planet-submissions-data>

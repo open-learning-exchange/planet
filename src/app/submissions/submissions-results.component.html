@@ -3,6 +3,9 @@
 } @else if (questionCharts.length === 0) {
   <p class="submissions-results-note" i18n>This survey has no choice or rating scale questions to chart.</p>
 } @else {
+  @for (note of notes; track note) {
+    <p class="submissions-results-note">{{note}}</p>
+  }
   <div class="submissions-results-grid">
     @for (questionChart of questionCharts; track questionChart.index) {
       <section class="submissions-results-question" [id]="'survey-question-card-' + (questionChart.index + 1)">
@@ -16,6 +19,7 @@
           [labels]="questionChart.labels"
           [datasets]="questionChart.datasets"
           [options]="questionChart.options"
+          [height]="questionChart.height"
           [clickable]="questionChart.picks.length > 0 && !isFiltered(questionChart.index)"
           (elementClick)="openPickMenu(questionChart, $event)">
         </planet-chart>
