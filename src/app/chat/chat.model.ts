@@ -1,6 +1,7 @@
 export interface ConversationForm {
   _id?: string;
   shareId?: string;
+  teamId?: string;
   content: string;
   aiProvider?: AIProvider;
   context: string;
@@ -10,6 +11,7 @@ export interface Conversation {
   _id: string;
   _rev: string;
   user: string;
+  teamId?: string;
   conversations: Message[];
   title: string;
   createdDate: number;
@@ -56,6 +58,7 @@ export interface Citation {
 
 export interface Message {
   id: string;
+  user?: string;
   query: string;
   response: string;
   citations?: Citation[];

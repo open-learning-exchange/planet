@@ -1,13 +1,13 @@
 import { randomUUID } from 'crypto';
 
-import { chatDB, teamsDB } from '../../../config/couch.config';
+import { chatDB } from '../../../config/couch.config';
 import { SessionInfo } from '../../../middleware/auth';
 import { HttpError } from '../../../middleware/errors';
-import { getConfiguration } from '../../../services/config.service';
 import { ChatItem } from '../models/chat.model';
 import { ChatShare, DbDoc, ShareAudience } from '../models/db-doc.model';
 import { truncateText } from '../utils/chat-helpers.utils';
 import { isUserConversationOwner } from '../utils/db.utils';
+import { memberTeamIds } from './access.service';
 import { getConversation } from './history.service';
 
 const PREVIEW_TURNS = 2;
@@ -28,6 +28,9 @@ export async function shareConversation(
   const doc = await getConversation(id, session);
   if (!doc) {
     return undefined;
+  }
+  if (doc.teamId) {
+    throw new HttpError(403, 'Team chats cannot be shared');
   }
   const share: ChatShare = {
     'id': randomUUID(),
@@ -55,20 +58,6 @@ export async function stopSharing(shareId: string, session: SessionInfo): Promis
   const unshared: DbDoc = { ...doc, 'shares': (doc.shares || []).filter((share) => share.id !== shareId) };
   await chatDB.insert(unshared);
   return true;
-}
-
-async function memberTeamIds(session: SessionInfo): Promise<Set<string>> {
-  const { code } = await getConfiguration();
-  const { docs } = await teamsDB.find({
-    // Both membership shapes `getTeamsByUser` accepts
-    'selector': { 'docType': 'membership', '$or': [
-      { 'userId': `org.couchdb.user:${session.name}`, 'userPlanetCode': code },
-      { 'userId': `org.couchdb.user:${session.name}@${code}` }
-    ] },
-    'fields': [ 'teamId' ],
-    'limit': 1000
-  });
-  return new Set(docs.map((doc: any) => doc.teamId));
 }
 
 async function readableShares(ids: string[], session: SessionInfo): Promise<Array<{ doc: DbDoc; share: ChatShare }>> {

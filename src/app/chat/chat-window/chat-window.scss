@@ -12,6 +12,13 @@
   height: 100%;
 }
 
+.conversation-sender {
+  margin: 0 16px;
+  font-size: 0.85em;
+  font-weight: 500;
+  color: v.$grey-text;
+}
+
 .conversation-thinking {
   color: v.$grey-text;
   font-size: 14px;

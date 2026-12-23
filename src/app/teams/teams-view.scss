@@ -1,4 +1,5 @@
 @use "../mixins" as m;
+@use "../variables" as v;
 
 .teams-view {
 
@@ -69,6 +70,63 @@
     @include m.cover-thumbnail(36px);
     flex-shrink: 0;
     margin-inline-end: 8px;
+  }
+
+  planet-chat {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 400px;
+
+    > .space-container {
+      flex: 1 1 0;
+      min-height: 0;
+    }
+
+    .mdc-toolbar-input {
+      width: 100%;
+    }
+
+    .planet-only-note {
+      margin: 0 12px 8px;
+    }
+
+    .expand-button {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      z-index: 1;
+    }
+
+    .expand-button ~ planet-chat-window .chat-container {
+      padding-left: 56px;
+    }
+
+    :is(.mdc-toolbar-input, .form-container) .mat-mdc-form-field-subscript-wrapper {
+      display: none;
+    }
+
+    @media only screen and (max-width: v.$screen-sm) {
+      .window-box {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .expand-button {
+        position: static;
+        align-self: flex-start;
+        margin: 4px 8px;
+      }
+
+      planet-chat-window {
+        flex: 1 1 0;
+        min-height: 0;
+      }
+
+      .expand-button ~ planet-chat-window .chat-container {
+        padding: 0 0.5rem;
+      }
+    }
   }
 
   .team-cover {

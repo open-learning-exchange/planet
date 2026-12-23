@@ -24,6 +24,7 @@ export interface Citation {
 
 export interface ChatItem {
   id: string;
+  user?: string;
   query: string;
   response: string;
   citations?: Citation[];

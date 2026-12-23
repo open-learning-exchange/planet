@@ -4,6 +4,7 @@ import { FormGroupDirective } from '@angular/forms';
 import { BehaviorSubject, NEVER, Observable, of, Subject, throwError } from 'rxjs';
 
 import { AiChatService } from '@shared/ai/ai-chat.service';
+import { UserService } from '@shared/auth/user.service';
 import { StateService } from '@shared/state.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { ChatStreamMessage, Conversation, SelectedConversation, SharedChatCopy } from '../chat.model';
@@ -24,7 +25,7 @@ describe('ChatWindowComponent streaming', () => {
     conversation$ = of({ conversations: [ { id: 'b1', query: 'Earlier question', response: 'Earlier answer' } ] });
   });
 
-  const sendTurn = (openConversation?: string, pickedProvider?: string, copy?: SharedChatCopy) => {
+  const sendTurn = (openConversation?: string, pickedProvider?: string, copy?: SharedChatCopy, teamId?: string) => {
     stream = new Subject<ChatStreamMessage>();
     completion = new Subject<any>();
     selectedConversation = new BehaviorSubject<SelectedConversation | null>(null);
@@ -53,11 +54,13 @@ describe('ChatWindowComponent streaming', () => {
           }
         },
         { provide: StateService, useValue: { configuration: { streaming: true } } },
+        { provide: UserService, useValue: { get: () => ({ name: 'amara' }) } },
         { provide: PlanetMessageService, useValue: { showAlert } }
       ]
     });
     TestBed.overrideComponent(ChatWindowComponent, { set: { template: '', imports: [] } });
     const component = TestBed.createComponent(ChatWindowComponent).componentInstance;
+    component.teamId = teamId;
     component.ngOnInit();
     component.promptFormDirective = new FormGroupDirective([], []);
     component.promptFormDirective.form = component.promptForm;
@@ -97,7 +100,7 @@ describe('ChatWindowComponent streaming', () => {
     expect(component.conversations).toEqual([ { id: 'b1', query: 'Earlier question', response: 'Earlier answer' } ]);
   });
 
-  it('starts no second copy when the saved copy fails to reload', () => {
+  it('keeps the reply on screen and continues the saved copy when it fails to reload', () => {
     conversation$ = throwError(() => new Error('Not found'));
     const component = sendTurn(undefined, undefined, { shareId: 'share-1', turns: [] });
     stream.next({ type: 'final', completionText: 'Hello', couchDBResponse: { id: 'c', rev: '1-a' } });
@@ -106,7 +109,51 @@ describe('ChatWindowComponent streaming', () => {
     component.submitPrompt();
 
     expect(sent.shareId).toBeUndefined();
-    expect(showAlert).toHaveBeenCalled();
+    expect(sent._id).toBe('c');
+    expect(component.conversations.map(({ query }) => query)).toEqual([ 'Hi', 'Next question' ]);
+  });
+
+  it('still opens the selected chat when a message is sent before it loads', () => {
+    const component = sendTurn();
+    const slow = new Subject<Partial<Conversation>>();
+    conversation$ = slow;
+    select('b');
+    component.promptForm.controls.prompt.setValue('Next question');
+    component.submitPrompt();
+
+    slow.next({ conversations: [ { id: 'b1', query: 'B question', response: 'B answer' } ] });
+
+    expect(sent._id).toBe('b');
+    expect(component.conversations).toEqual([ { id: 'b1', query: 'B question', response: 'B answer' } ]);
+  });
+
+  it('names the sender in a team chat and shows teammates\' newer turns once the reply is saved', () => {
+    const component = sendTurn(undefined, undefined, undefined, 'team-1');
+
+    expect(sent).toEqual(expect.objectContaining({ teamId: 'team-1' }));
+    expect(component.conversations).toEqual([ expect.objectContaining({ query: 'Hi', user: 'amara' }) ]);
+
+    const saved = [
+      { id: '1', user: 'brian', query: 'Hey', response: 'Hello' },
+      { id: '2', user: 'amara', query: 'Hi', response: 'Hello' }
+    ];
+    conversation$ = of({ conversations: saved });
+    stream.next({ type: 'final', completionText: 'Hello', couchDBResponse: { id: 'c', rev: '2-b' } });
+
+    expect(component.conversations).toEqual(saved);
+  });
+
+  it('keeps a message sent while the saved team chat is still reloading', () => {
+    const component = sendTurn(undefined, undefined, undefined, 'team-1');
+    const slow = new Subject<Partial<Conversation>>();
+    conversation$ = slow;
+    stream.next({ type: 'final', completionText: 'Hello', couchDBResponse: { id: 'c', rev: '2-b' } });
+
+    component.promptForm.controls.prompt.setValue('Next question');
+    component.submitPrompt();
+    slow.next({ conversations: [] });
+
+    expect(component.conversations.map(({ query }) => query)).toEqual([ 'Hi', 'Next question' ]);
   });
 
   it('drops a pending reply when a new chat starts, so it can\'t pull the window back', () => {
@@ -309,6 +356,20 @@ describe('ChatWindowComponent streaming', () => {
     container.scrollTop = 820;
     grow(1180);
     expect(container.scrollTop).toBe(880);
+  });
+
+  it('keeps the thinking and the reader\'s place when a team chat reloads after its reply', () => {
+    const component = sendTurn(undefined, undefined, undefined, 'team-1');
+    const { container, grow } = scroller(component);
+    grow(1000);
+    container.scrollTop = 100;
+    stream.next({ type: 'thinking', text: 'Weighing.' });
+    conversation$ = of({ conversations: [ { id: '1', user: 'amara', query: 'Hi', response: 'Hel' } ] });
+    stream.next({ type: 'final', completionText: 'Hel', couchDBResponse: { id: 'c', rev: '1-a' } });
+    grow(1200);
+
+    expect(component.conversations).toEqual([ expect.objectContaining({ id: '1', thinking: 'Weighing.' }) ]);
+    expect(container.scrollTop).toBe(100);
   });
 
   it('keeps the latest message in view when the prompt box grows under it', () => {

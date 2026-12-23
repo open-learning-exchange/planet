@@ -1,4 +1,5 @@
-import { Component, OnInit, OnDestroy, ViewChild } from '@angular/core';
+import { Component, Input, OnInit, OnDestroy, TemplateRef, ViewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { NonNullableFormBuilder, FormGroup, FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from '@angular/router';
@@ -39,6 +40,7 @@ interface TitleForm {
   templateUrl: './chat-sidebar.component.html',
   styleUrls: ['./chat-sidebar.scss'],
   imports: [
+    NgTemplateOutlet,
     MatDrawerContainer,
     MatDrawer,
     MatButton,
@@ -63,6 +65,8 @@ interface TitleForm {
   ]
 })
 export class ChatSidebarComponent implements OnInit, OnDestroy {
+  @Input() teamId?: string;
+  @Input() providerPicker?: TemplateRef<void>;
   @ViewChild(ChatWindowComponent) chatWindow: ChatWindowComponent;
   readonly dbName = 'chat_history';
   private onDestroy$ = new Subject<void>();
@@ -132,8 +136,10 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
       .subscribe((saved) => {
         this.conversations = [ saved, ...this.conversations.filter(({ _id }) => _id !== saved._id) ];
         this.titleForm[saved._id] ??= this.buildTitleForm(saved);
-        this.selectedConversation = saved;
-        this.chatService.setSelectedConversationId({ _id: saved._id, title: saved.title });
+        if (this.chatWindow.selectedConversationId === saved._id) {
+          this.selectedConversation = saved;
+          this.chatService.setSelectedConversationId({ _id: saved._id, title: saved.title });
+        }
         this.filterConversations();
       });
   }
@@ -181,7 +187,7 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
   updateConversation(conversation: Conversation, change: ConversationChange) {
     this.dialogsLoadingService.start();
     this.chatService.updateConversation(conversation._id, change).pipe(
-      finalize(() => this.dialogsLoadingService.stop())
+      finalize(() => this.dialogsLoadingService.stop()), takeUntil(this.onDestroy$)
     ).subscribe({
       next: (updated) => {
         Object.assign(conversation, updated);
@@ -220,7 +226,7 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
   getChatHistory() {
     this.isLoading = true;
     this.chatService
-      .listConversations()
+      .listConversations(this.teamId)
       .subscribe(
         (conversations: Conversation[]) => {
           this.conversations = conversations

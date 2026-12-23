@@ -1,12 +1,4 @@
-<mat-toolbar>
-  <button class="titlebar" mat-icon-button (click)="goBack()">
-    <mat-icon>arrow_back</mat-icon>
-  </button>
-  <span class="titlebar" i18n>AI Chat</span>
-  @if (selectedConversationTitle) {
-    <span class="conversation-header-title" [matTooltip]="selectedConversationTitle | truncateText:100">{{ selectedConversationTitle }}</span>
-  }
-  <span class="toolbar-fill"></span>
+<ng-template #providerPicker>
   @if (displayToggle) {
     <mat-form-field class="mdc-toolbar-input">
       <mat-select [(ngModel)]="activeService" (selectionChange)="toggleAIService()">
@@ -18,8 +10,24 @@
       </mat-select>
     </mat-form-field>
   }
-</mat-toolbar>
+</ng-template>
+
+@if (!teamId) {
+  <mat-toolbar>
+    <button class="titlebar" mat-icon-button (click)="goBack()">
+      <mat-icon>arrow_back</mat-icon>
+    </button>
+    <span class="titlebar" i18n>AI Chat</span>
+    @if (selectedConversationTitle) {
+      <span class="conversation-header-title" [matTooltip]="selectedConversationTitle | truncateText:100">{{ selectedConversationTitle }}</span>
+    }
+    <span class="toolbar-fill"></span>
+    <ng-container [ngTemplateOutlet]="providerPicker"></ng-container>
+  </mat-toolbar>
+}
 
 <div class="space-container view-full-height">
-  <planet-chat-sidebar></planet-chat-sidebar>
+  <planet-chat-sidebar [teamId]="teamId" [providerPicker]="teamId ? providerPicker : null">
+    <ng-content></ng-content>
+  </planet-chat-sidebar>
 </div>

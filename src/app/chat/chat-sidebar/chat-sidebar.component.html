@@ -13,6 +13,7 @@
           </button>
         }
       </div>
+      <ng-container [ngTemplateOutlet]="providerPicker"></ng-container>
       <planet-search-field label="Search" i18n-label [value]="titleSearch" (valueChange)="$event ? onSearchChange($event) : resetFilter()"></planet-search-field>
       <div class="full-conversation-row">
         <div class="full-conversation-label-row">
@@ -34,6 +35,7 @@
       }
       <hr>
     </div>
+    <ng-content></ng-content>
     @if (!isLoading && filteredConversations?.length) {
       <ul>
         @for (conversation of filteredConversations; track trackByFn($index, conversation)) {
@@ -67,9 +69,11 @@
                   <button type="button" mat-icon-button class="sidebar-icon" (click)="toggleEditTitle()" i18n-matTooltip matTooltip="Edit title">
                     <mat-icon>edit</mat-icon>
                   </button>
-                  <button type="button" mat-icon-button class="sidebar-icon" (click)="openShareDialog(conversation)" i18n-matTooltip matTooltip="Share conversation">
-                    <mat-icon>share</mat-icon>
-                  </button>
+                  @if (!teamId) {
+                    <button type="button" mat-icon-button class="sidebar-icon" (click)="openShareDialog(conversation)" i18n-matTooltip matTooltip="Share conversation">
+                      <mat-icon>share</mat-icon>
+                    </button>
+                  }
                 }
               </div>
             }
@@ -87,12 +91,14 @@
   </mat-drawer>
 
   <div class="window-box">
-    <div class="expand-button">
-      <button type="button" mat-mini-fab (click)="drawer.toggle()">
-        <mat-icon class="material-icons">{{ drawer.opened && deviceType() !== deviceTypes.DESKTOP ? 'chevron_left' : 'chevron_right' }}</mat-icon>
-      </button>
-    </div>
-    <planet-chat-window [isEditing]="isEditing" [hidden]="readingShare"></planet-chat-window>
+    @if (!drawer.opened || deviceType() !== deviceTypes.DESKTOP) {
+      <div class="expand-button">
+        <button type="button" mat-mini-fab (click)="drawer.toggle()">
+          <mat-icon class="material-icons">{{ drawer.opened ? 'chevron_left' : 'chevron_right' }}</mat-icon>
+        </button>
+      </div>
+    }
+    <planet-chat-window [isEditing]="isEditing" [teamId]="teamId" [hidden]="readingShare"></planet-chat-window>
     <router-outlet></router-outlet>
   </div>
 </mat-drawer-container>

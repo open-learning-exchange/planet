@@ -63,8 +63,11 @@ export function registerChatApiRoutes(app: Router) {
   });
 
   app.get('/chat/conversations', (req: any, res: any, next: any) => {
-    void req;
-    listConversations(res.locals.session).then((conversations) => res.status(200).json(conversations)).catch(next);
+    const { teamId } = req.query;
+    if (teamId !== undefined && !isPlainDocId(teamId)) {
+      return next(new HttpError(400, 'Send one "teamId"'));
+    }
+    return listConversations(res.locals.session, teamId).then((conversations) => res.status(200).json(conversations)).catch(next);
   });
 
   app.get('/chat/conversations/:id', (req: any, res: any, next: any) => {
