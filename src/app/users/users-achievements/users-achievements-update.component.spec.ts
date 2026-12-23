@@ -184,7 +184,7 @@ describe('UsersAchievementsUpdateComponent', () => {
     expect(userServiceMock.updateUser).toHaveBeenCalledTimes(1);
     expect(couchServiceMock.putDocumentWithFiles).toHaveBeenCalledWith(
       'achievements', expect.objectContaining({ _id: 'user1@undefined', resumeFileName: 'my cv.pdf' }), { 'resume.pdf': resume },
-      expect.any(Function)
+      expect.objectContaining({ onProgress: expect.any(Function) })
     );
     expect(couchServiceMock.post).not.toHaveBeenCalled();
   });

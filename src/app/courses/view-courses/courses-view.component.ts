@@ -79,6 +79,7 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
   currentUser = this.userService.get();
   planetConfiguration = this.stateService.configuration;
   examText: 'retake' | 'take' = 'take';
+  countActivity = true;
   readonly isMobile = this.deviceInfoService.isMobile;
   courseIcons = courseIcons;
   trackByFn = trackByIndex;
@@ -99,16 +100,19 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
     this.isLoading = true;
     this.coursesService.courseUpdated$.pipe(
       switchMap(({ course, progress = [ { stepNum: 0 } ] }: { course: any, progress: any }) =>
-        this.coursesService.libraryStepResources(course, this.parent).pipe(map(library => ({ course, progress, library })))
+        this.coursesService.libraryStepResources(course, this.parent).pipe(
+          map((library, reads) => ({ course, progress, library, reread: reads > 0 }))
+        )
       ),
-      switchMap(({ course, progress, library }) => {
+      switchMap(({ course, progress, library, reread }) => {
+        const shown = reread ? this.courseDetail : course;
         // A new object, because course is the service's cache and the step page reads its steps
         this.courseDetail = {
-          ...course,
+          ...shown,
           steps: course.steps.map((step, index) => {
             const { resources, unavailableResources } = openableResources(step, library);
             return {
-              ...step,
+              ...shown.steps[index],
               resources: resources.sort(this.coursesService.stepResourceSort),
               unavailableResources,
               progress: stepProgress(progress, index + 1)
@@ -116,7 +120,10 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
           })
         };
         this.isLoading = false;
-        this.coursesService.courseActivity('visit', course);
+        if (this.countActivity) {
+          this.coursesService.courseActivity('visit', course);
+          this.countActivity = false;
+        }
         this.progress = progress;
         this.isUserEnrolled = this.checkMyCourses(course._id);
         this.canManage = this.coursesService.canManageCourse(this.courseDetail, { readOnly: this.parent });
@@ -153,6 +160,7 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
     this.route.paramMap.pipe(takeUntil(this.onDestroy$)).subscribe((params: ParamMap) => {
       this.courseId = params.get('id');
       this.ratingService.resetRatingInteraction(this.courseId);
+      this.countActivity = true;
       this.coursesService.requestCourse({ courseId: this.courseId, forceLatest: true, parent: this.parent });
     });
   }

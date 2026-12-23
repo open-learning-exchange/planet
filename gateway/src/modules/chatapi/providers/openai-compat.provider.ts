@@ -23,7 +23,8 @@ export async function compatChat(client: OpenAI, request: ProviderChatRequest): 
   if (!request.onDelta) {
     const completion = await client.chat.completions.create({ 'model': request.model, messages }, { 'signal': request.signal });
     const choice = completion.choices?.[0];
-    return { 'text': requireUsableText(choice?.message?.content || '', choice?.finish_reason), 'citations': [] };
+    const text = requireUsableText(choice?.message?.content || '', choice?.finish_reason);
+    return { text, 'citations': [], 'truncated': choice?.finish_reason === 'length' };
   }
 
   const stream = await client.chat.completions.create({ 'model': request.model, messages, 'stream': true }, { 'signal': request.signal });
@@ -42,5 +43,5 @@ export async function compatChat(client: OpenAI, request: ProviderChatRequest): 
       request.onThinking?.(reasoning);
     }
   }
-  return { 'text': requireUsableText(text, finishReason), 'citations': [] };
+  return { 'text': requireUsableText(text, finishReason), 'citations': [], 'truncated': finishReason === 'length' };
 }

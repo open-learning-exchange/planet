@@ -101,8 +101,6 @@ $chart-palette: (
 
 $white: rgba(255, 255, 255, 1);
 $shadow: rgba(0, 0, 0, 0.2);
-$disabled-button: map.get(mat.$m2-light-theme-background-palette, 'disabled-button');
-$disabled-button-text: map.get(mat.$m2-light-theme-foreground-palette, 'disabled-button');
 
 $font-family: Roboto, sans-serif;
 
@@ -114,17 +112,10 @@ $screen-xs: 480px;
 $short-viewport: '(max-height: 500px) and (pointer: coarse)';
 $toolbar-row-short: 48px;
 
-@mixin screen-sizes($md: 1000px, $sm: 780px, $xs: 480px) {
-  --screen-md: #{$md};
-  --screen-sm: #{$sm};
-  --screen-xs: #{$xs};
-}
-
 $view-container-min-height: 40vh;
 $search-filters-height: 25vh;
 // Height of dashboard
 $dashboard-height: calc(var(--planet-vh) - 128px);
-$dashboard-tile-height: calc((#{$dashboard-height} - 3rem) / 4);
 $dashboard-tile-width: 125px;
 // Widths for forms fitting 1, 2, or 3 mat-input-fields horizontally
 $form-width-3: 550px;

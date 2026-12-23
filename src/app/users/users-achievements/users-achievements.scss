@@ -46,19 +46,7 @@
     gap: 1rem;
    }
 
-   .logo {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    margin: 2rem;
-   }
-
   .mat-mdc-list-base .mat-mdc-list-item {
-    &.mat-mdc-list-item-word-wrap {
-      height: initial;
-      margin: 0.75rem 0;
-    }
-
     .mat-mdc-list-item-line {
       word-wrap: break-word;
       white-space: pre-wrap;

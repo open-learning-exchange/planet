@@ -45,4 +45,14 @@ describe('CoursesProgressBarComponent', () => {
     component.routing(component.steps[1], 1);
     expect(routerMock.navigate).toHaveBeenCalledWith([ '/courses/view', 'c1', 'step', 2 ]);
   });
+
+  it('keeps started steps unclickable when the bar is not navigable', () => {
+    component.navigable = false;
+    component.courseProgress = [ { stepNum: 1, passed: true } ];
+    component.ngOnChanges();
+
+    expect(component.steps[0].clickable).toBe(false);
+    component.routing(component.steps[0], 0);
+    expect(routerMock.navigate).not.toHaveBeenCalled();
+  });
 });

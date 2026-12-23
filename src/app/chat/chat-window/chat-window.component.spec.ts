@@ -237,6 +237,17 @@ describe('ChatWindowComponent streaming', () => {
     expect(component.conversations[1]).toEqual(expect.objectContaining({ query: 'Again', response: 'Answer', error: false }));
   });
 
+  it('marks a reply the AI cut off, streamed or not', () => {
+    const component = sendTurn();
+    stream.next({ type: 'final', completionText: 'Hel', truncated: true, couchDBResponse: { id: 'c', rev: '1-a' } });
+    component.streaming = false;
+    component.promptForm.controls.prompt.setValue('Again');
+    component.submitPrompt();
+    completion.next({ chat: 'Ans', truncated: true, couchDBResponse: { id: 'c', rev: '2-b' } });
+
+    expect(component.conversations.map(({ truncated }) => truncated)).toEqual([ true, true ]);
+  });
+
   it('clears the window when a conversation fails to load, so selecting it again retries', () => {
     const component = sendTurn('b');
     conversation$ = throwError(() => new Error('Not found'));

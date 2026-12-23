@@ -327,6 +327,25 @@ describe('ExamsViewComponent', () => {
     expect(submissionsService.startNewSubmission).toHaveBeenCalledWith(expect.objectContaining({ parent: survey }));
   });
 
+  const wellAndBlankOther = [ { id: 'a', text: 'Well' }, { id: 'other', text: '', isOther: true } ];
+
+  it('shows a response\'s answers as text and ticks only the answered questions', () => {
+    component = createComponent();
+    component.mode = 'view';
+    component.questionNum = 2;
+    submissionsService.submissionUpdated$ = new Subject();
+    submissionsService.submissionName = vi.fn();
+    component.setSubmissionListener();
+
+    submissionsService.submissionUpdated$.next({ submission: {
+      user: {}, parent: { questions: [ {}, {}, {}, {} ] },
+      answers: [ { value: [], passed: true }, { value: [ 'Well', 'Tap' ], passed: true }, { value: wellAndBlankOther, passed: true } ]
+    } });
+
+    expect(component.answeredQuestions).toEqual([ false, true, true, false ]);
+    expect(component.answer.value).toBe('Well, Tap');
+  });
+
   it('leaves an unanswered survey without promising a save', () => {
     component = createComponent({ surveyId: 'survey-1' });
     component.examType = 'survey';
@@ -334,6 +353,17 @@ describe('ExamsViewComponent', () => {
 
     expect(component.canDeactivate()).toBe(true);
     expect(dialog.open).not.toHaveBeenCalled();
+  });
+
+  it('warns before dropping ticked choices when their Other is still blank', () => {
+    component = createComponent({ surveyId: 'survey-1' });
+    component.examType = 'survey';
+    component.question = { correctChoice: '' } as any;
+    component.answer.setValue(wellAndBlankOther);
+
+    component.canDeactivate();
+
+    expect(dialog.open.mock.calls[0][1].data.extraMessage).toBe('Your current answer will not be saved.');
   });
 
   it('describes whether the current answer will be saved on exit', () => {

@@ -26,7 +26,7 @@ describe('OpenAI-compatible provider', () => {
   it('sends the instructions as a system message', async () => {
     const client = clientEnding('answer', 'stop', false);
 
-    expect(await compatChat(client, baseRequest())).toEqual({ 'text': 'answer', 'citations': [] });
+    expect(await compatChat(client, baseRequest())).toEqual({ 'text': 'answer', 'citations': [], 'truncated': false });
     expect(client.chat.completions.create.mock.calls[0][0].messages).toEqual([
       { 'role': 'system', 'content': 'BE HELPFUL' },
       { 'role': 'user', 'content': 'hello' }
@@ -43,7 +43,7 @@ describe('OpenAI-compatible provider', () => {
 
     const result = await compatChat(client, { ...baseRequest(), 'onDelta': (delta) => deltas.push(delta) });
 
-    expect(result).toEqual({ 'text': 'answer', 'citations': [] });
+    expect(result).toEqual({ 'text': 'answer', 'citations': [], 'truncated': false });
     expect(deltas).toEqual([ 'an', 'swer' ]);
     expect(create.mock.calls[0][0].stream).toBe(true);
   });
@@ -80,8 +80,16 @@ describe('OpenAI-compatible provider', () => {
       }
     );
 
-    it.each([ 'stop', 'length', 'end_turn', null ])('keeps text that ends with %s', async (reason) => {
-      await expect(run(clientEnding('partial', reason, streaming), streaming)).resolves.toEqual({ 'text': 'partial', 'citations': [] });
+    it.each([ 'stop', 'end_turn', null ])('keeps text that ends with %s', async (reason) => {
+      await expect(run(clientEnding('partial', reason, streaming), streaming)).resolves.toEqual({
+        'text': 'partial', 'citations': [], 'truncated': false
+      });
+    });
+
+    it('keeps text cut off by the length limit and flags it', async () => {
+      await expect(run(clientEnding('partial', 'length', streaming), streaming)).resolves.toEqual({
+        'text': 'partial', 'citations': [], 'truncated': true
+      });
     });
   });
 });

@@ -48,6 +48,7 @@ import { ExamsService, QuestionFormGroup, markdownText } from './exams.service';
 import { ExamsPreviewComponent } from './exams-preview.component';
 import { SubmissionsService } from './../submissions/submissions.service';
 import { ExamsQuestionComponent } from './exams-question.component';
+import { questionLabel } from './exams.utils';
 
 interface ExamFormControls {
   name: FormControl<string>;
@@ -351,9 +352,8 @@ export class ExamsAddComponent implements OnInit, CanComponentDeactivate, ErrorS
     this.questions.removeAt(index);
   }
 
-  getQuestionLabel(value: unknown, index: number): string {
-    const questionText = this.markdownRenderer.toPlainText(value);
-    return questionText || $localize`Question ${index + 1}`;
+  getQuestionLabel(body: string | ValueWithImages, index: number): string {
+    return questionLabel(this.markdownRenderer, markdownText(body)) || $localize`Question ${index + 1}`;
   }
 
   goBack() {
