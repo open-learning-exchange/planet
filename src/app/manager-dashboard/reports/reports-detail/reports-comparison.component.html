@@ -1,4 +1,4 @@
-<ng-template #weekStepper let-date="date" let-endDate="endDate">
+<ng-template #weekStepper let-date="date" let-endDate="endDate" let-lastEnd="lastEnd">
   <div class="week-stepper">
     <button mat-icon-button (click)="stepWeek(date, endDate, -1)" aria-label="Previous week" i18n-aria-label>
       <mat-icon>chevron_left</mat-icon>
@@ -6,7 +6,7 @@
     <button mat-button class="week-label" (click)="picker.open()" matTooltip="Pick any day to show its week" i18n-matTooltip>{{weekLabel(endDate)}}</button>
     <input [matDatepicker]="picker" [value]="endDate" [max]="latestWeekEnd()" (dateChange)="date.set($event.value)" tabindex="-1" aria-hidden="true">
     <mat-datepicker #picker></mat-datepicker>
-    <button mat-icon-button (click)="stepWeek(date, endDate, 1)" [disabled]="isSameDay(endDate, latestWeekEnd())" aria-label="Next week" i18n-aria-label>
+    <button mat-icon-button (click)="stepWeek(date, endDate, 1)" [disabled]="isSameDay(endDate, lastEnd)" aria-label="Next week" i18n-aria-label>
       <mat-icon>chevron_right</mat-icon>
     </button>
   </div>
@@ -15,7 +15,7 @@
 <div class="comparison-controls">
   <div class="comparison-week">
     <span class="summary-tile-label" i18n>Week</span>
-    <ng-container *ngTemplateOutlet="weekStepper; context: { date: weekDate, endDate: weekEnd() }"></ng-container>
+    <ng-container *ngTemplateOutlet="weekStepper; context: { date: weekDate, endDate: weekEnd(), lastEnd: latestWeekEnd() }"></ng-container>
   </div>
   <mat-form-field subscriptSizing="dynamic">
     <mat-label i18n>Compare with</mat-label>
@@ -27,7 +27,7 @@
   @if (compareDate()) {
     <div class="comparison-week">
       <span class="summary-tile-label" i18n>Compared week</span>
-      <ng-container *ngTemplateOutlet="weekStepper; context: { date: compareDate, endDate: compareEnd() }"></ng-container>
+      <ng-container *ngTemplateOutlet="weekStepper; context: { date: compareDate, endDate: compareEnd(), lastEnd: lastCompareEnd() }"></ng-container>
     </div>
   }
   <mat-form-field subscriptSizing="dynamic">

@@ -56,6 +56,18 @@ describe('ReportsComparisonComponent', () => {
     expect(cardOf(component, 'Total Member Visits')).toMatchObject({ change: 1, percent: 100 });
   });
 
+  it('never compares a week with itself', () => {
+    const component = create();
+    const picked = new Date(2026, 10, 26);
+
+    component.compareDate.set(picked);
+    expect(component.compareEnd()).toEqual(picked);
+
+    component.weekDate.set(picked);
+    expect(component.weekEnd()).toEqual(picked);
+    expect(component.compareEnd()).toEqual(new Date(2026, 10, 19));
+  });
+
   it('follows the member and source filters and data that loads late', () => {
     const component = create();
     fixture.componentRef.setInput('logins', [

@@ -56,10 +56,12 @@ export class ReportsComparisonComponent {
 
   readonly latestWeekEnd = computed(() => addDays(weekEndOf(this.today(), this.weekday()), -7));
   readonly weekEnd = computed(() => this.completeWeekEnd(this.weekDate() || this.latestWeekEnd()));
+  readonly weekBefore = computed(() => addDays(this.weekEnd(), -7));
   readonly compareEnd = computed(() => {
-    const compareDate = this.compareDate();
-    return compareDate ? this.completeWeekEnd(compareDate) : addDays(this.weekEnd(), -7);
+    const compareEnd = this.completeWeekEnd(this.compareDate() || this.weekBefore());
+    return this.isSameDay(compareEnd, this.weekEnd()) ? this.weekBefore() : compareEnd;
   });
+  readonly lastCompareEnd = computed(() => this.isSameDay(this.compareEnd(), this.weekBefore()) ? this.weekBefore() : this.latestWeekEnd());
   readonly weekEnds = computed(() => {
     const trend = Array.from({ length: trendWeeks }, (_, index) => addDays(this.weekEnd(), -7 * index).getTime());
     return [ ...new Set([ ...trend, this.compareEnd().getTime() ]) ].sort((a, b) => a - b).map(time => new Date(time));
