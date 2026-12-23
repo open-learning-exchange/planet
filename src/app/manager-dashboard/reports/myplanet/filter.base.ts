@@ -1,5 +1,8 @@
 import { FormControl, FormGroup, NonNullableFormBuilder, Validators } from '@angular/forms';
 import { debounceTime } from 'rxjs/operators';
+
+import { filterSpecificFieldsHybrid } from '@shared/tables/table.helpers';
+
 import { ReportsService } from '../reports.service';
 
 export interface MyPlanetFiltersForm {
@@ -79,6 +82,13 @@ export abstract class MyPlanetFiltersBase {
   filterData(filterValue: string) {
     this.searchValue = filterValue;
     this.applyFilters();
+  }
+
+  protected searchDevices(planet: any) {
+    const matches = filterSpecificFieldsHybrid([ 'name' ], [ 'code', 'androidId', 'deviceName', 'customDeviceName' ]);
+    return planet.children.filter(({ androidId, deviceName, customDeviceName }) => matches(
+      { name: planet.name, code: planet.doc.code, androidId, deviceName, customDeviceName }, this.searchValue
+    ));
   }
 
   onVersionChange(version: string) {

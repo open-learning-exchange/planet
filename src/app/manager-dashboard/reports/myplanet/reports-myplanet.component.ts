@@ -2,8 +2,8 @@ import { Component, Inject, LOCALE_ID, OnInit } from '@angular/core';
 import { formatDate } from '@angular/common';
 import { NonNullableFormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
-import { forkJoin, of } from 'rxjs';
-import { switchMap, map } from 'rxjs/operators';
+import { forkJoin } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { MatToolbar, MatToolbarRow } from '@angular/material/toolbar';
 import { MatButton } from '@angular/material/button';
 import { MatAccordion, MatExpansionPanel, MatExpansionPanelHeader, MatExpansionPanelTitle } from '@angular/material/expansion';
@@ -11,15 +11,13 @@ import { MatAccordion, MatExpansionPanel, MatExpansionPanelHeader, MatExpansionP
 import { StateService } from '@shared/state.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { CouchService } from '@shared/database/couchdb.service';
-import { findDocuments } from '@shared/database/mango-queries';
 import { CsvService } from '@shared/export/csv.service';
-import { filterSpecificFieldsHybrid } from '@shared/tables/table.helpers';
 import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
 import { appSourceLabel, appSourceOf } from '@shared/android/app-source';
 
 import { ManagerService } from '../../manager.service';
 import { ReportsService } from '../reports.service';
-import { attachNamesToPlanets, getDomainParams, areNoChildren, endOfDay } from '../reports.utils';
+import { areNoChildren, endOfDay } from '../reports.utils';
 import { MyPlanetFiltersBase } from './filter.base';
 import { TimePipe } from '../time.pipe';
 import { MyPlanetToolbarComponent } from './myplanet-toolbar.component';
@@ -51,8 +49,6 @@ export class ReportsMyPlanetComponent extends MyPlanetFiltersBase implements OnI
   isMobile: boolean;
   planetType = this.stateService.configuration.planetType;
   configuration = this.stateService.configuration;
-  hubId: string | null = null;
-  hub = { spokes: [] };
   get childType() {
     return this.planetType === 'center' ? $localize`Community` : $localize`Nation`;
   }
@@ -126,12 +122,10 @@ export class ReportsMyPlanetComponent extends MyPlanetFiltersBase implements OnI
   }
 
   applyFilters() {
-    this.planets = this.allPlanets
-      .filter(planet => !this.searchValue || filterSpecificFieldsHybrid([ 'name' ], [ 'doc.code' ])(planet, this.searchValue))
-      .map(planet => ({
-        ...planet,
-        children: this.filterMyPlanetData(planet.children)
-      }));
+    this.planets = this.allPlanets.map(planet => ({
+      ...planet,
+      children: this.filterMyPlanetData(this.searchDevices(planet))
+    }));
     this.isEmpty = areNoChildren(this.planets);
   }
 
@@ -158,9 +152,8 @@ export class ReportsMyPlanetComponent extends MyPlanetFiltersBase implements OnI
         this.updateMinDate(this.getEarliestDate(myPlanets));
         this.getUniqueVersions(myPlanets);
         this.setAllPlanets(
-          [ { doc: this.configuration } ].concat(
-            planets.filter(planet => planet.doc.docType !== 'parentName')
-          ).map((planet: any) => ({ ...planet, name: planet.nameDoc ? planet.nameDoc.name : planet.doc.name })),
+          [ { doc: this.configuration }, ...planets ]
+            .map((planet: any) => ({ ...planet, name: planet.nameDoc ? planet.nameDoc.name : planet.doc.name })),
           myPlanets
         );
         this.planets = this.allPlanets;
@@ -176,23 +169,10 @@ export class ReportsMyPlanetComponent extends MyPlanetFiltersBase implements OnI
   }
 
   myPlanetRequest(hubId) {
-    const { planetCode, domain } = getDomainParams(this.configuration, hubId !== undefined);
-    return (hubId ? this.couchService.findAll('hubs', findDocuments({ planetId: hubId }), { domain }) : of([])).pipe(
-      switchMap((hubs: any) => {
-        this.hub = hubs[0] || { spokes: [] };
-        const selector = findDocuments({ createdOn: { $in: this.hub.spokes } });
-        return forkJoin([
-          this.managerService.getChildPlanets(true, planetCode, domain),
-          this.couchService.findAll('myplanet_activities'),
-          hubId ? this.couchService.findAll('myplanet_activities', selector, { domain }) : of([])
-        ]);
-      }),
-      map(([ planets, myPlanets, hubMyPlanets ]) => {
-        const filteredPlanets = attachNamesToPlanets(planets)
-          .filter((planet: any) => planet.doc.docType !== 'parentName' && (!hubId || this.hub.spokes.indexOf(planet.doc.code) > -1));
-        return [ filteredPlanets, myPlanets.concat(hubMyPlanets) ];
-      })
-    );
+    return forkJoin([
+      this.managerService.loadChildMyPlanetData('myplanet_activities', {}, hubId),
+      this.couchService.findAll('myplanet_activities')
+    ]).pipe(map(([ { planets, docs }, myPlanets ]) => [ planets, [ ...myPlanets, ...docs ] ]));
   }
 
   private mapToCsvData(children: any[], planetName?: string): any[] {

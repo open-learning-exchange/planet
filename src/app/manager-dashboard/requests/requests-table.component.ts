@@ -221,24 +221,30 @@ export class RequestsTableComponent implements OnChanges, AfterViewInit, OnDestr
   }
 
   addHubClick(planetCode, hubName) {
-    const { children, ...hub } = this.hubs.find((hb: any) => hb.name === hubName);
-    hub.spokes.push(planetCode);
-    this.couchService.post('hubs', hub).pipe(switchMap(() => {
+    const hub = this.hubs.find((hb: any) => hb.name === hubName);
+    this.saveSpokes(hub, [ ...new Set<string>([ ...hub.spokes, planetCode ]) ]).pipe(switchMap(() => {
       if (this.hub !== 'sandbox') {
         return this.removeFromHub(planetCode);
       }
       return of({});
-    })).subscribe(() => {
-      this.requestUpdate.emit();
-    });
+    })).subscribe(() => this.requestUpdate.emit(), () => this.hubSaveError());
   }
 
   removeHubClick(planetCode) {
-    this.removeFromHub(planetCode).subscribe(() => this.requestUpdate.emit());
+    this.removeFromHub(planetCode).subscribe(() => this.requestUpdate.emit(), () => this.hubSaveError());
   }
 
   removeFromHub(planetCode) {
-    return this.couchService.post('hubs', { ...this.hub, spokes: this.hub.spokes.filter(code => code !== planetCode) });
+    return this.saveSpokes(this.hub, this.hub.spokes.filter(code => code !== planetCode));
+  }
+
+  saveSpokes({ children, hubPlanetDoc, ...hub }, spokes: string[]) {
+    return this.couchService.post('hubs', { ...hub, spokes });
+  }
+
+  hubSaveError() {
+    this.planetMessageService.showAlert($localize`There was a problem moving this planet`);
+    this.requestUpdate.emit();
   }
 
   openEditChildNameDialog(planet) {

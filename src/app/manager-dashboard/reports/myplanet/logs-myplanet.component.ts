@@ -1,8 +1,9 @@
 import { Component, Inject, LOCALE_ID, OnDestroy, OnInit } from '@angular/core';
 import { formatDate } from '@angular/common';
 import { NonNullableFormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { EMPTY, forkJoin, Subject } from 'rxjs';
-import { catchError, switchMap, takeUntil } from 'rxjs/operators';
+import { ActivatedRoute } from '@angular/router';
+import { EMPTY, forkJoin, of, Subject } from 'rxjs';
+import { catchError, map, switchMap, takeUntil } from 'rxjs/operators';
 import { MatToolbar, MatToolbarRow } from '@angular/material/toolbar';
 import { MatButton } from '@angular/material/button';
 import { MatAccordion, MatExpansionPanel, MatExpansionPanelHeader, MatExpansionPanelTitle } from '@angular/material/expansion';
@@ -11,12 +12,11 @@ import { CouchService } from '@shared/database/couchdb.service';
 import { findDocuments } from '@shared/database/mango-queries';
 import { StateService } from '@shared/state.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
-import { filterSpecificFieldsHybrid } from '@shared/tables/table.helpers';
 import { CsvService } from '@shared/export/csv.service';
 import { PlanetLoadingSpinnerComponent } from '@shared/ui/planet-loading-spinner.component';
 
 import { ManagerService } from '../../manager.service';
-import { attachNamesToPlanets, areNoChildren, endOfDay } from '../reports.utils';
+import { areNoChildren, endOfDay, getDomainParams } from '../reports.utils';
 import { ReportsService } from '../reports.service';
 import { MyPlanetFiltersBase } from './filter.base';
 import { MyPlanetToolbarComponent } from './myplanet-toolbar.component';
@@ -42,7 +42,6 @@ import { MyPlanetTableComponent } from './myplanet-table.component';
 })
 export class LogsMyPlanetComponent extends MyPlanetFiltersBase implements OnInit, OnDestroy {
 
-  private planets: any[] = [];
   private allPlanets: any[] = [];
   private datesChange$ = new Subject<void>();
   private onDestroy$ = new Subject<void>();
@@ -51,6 +50,7 @@ export class LogsMyPlanetComponent extends MyPlanetFiltersBase implements OnInit
   selectedChildren: any[] = [];
   types: string[] = [];
   selectedType = '';
+  hubId: string | undefined = this.route.snapshot.params.hubId;
   get childType() {
     return this.planetType === 'center' ? $localize`Community` : $localize`Nation`;
   }
@@ -61,6 +61,7 @@ export class LogsMyPlanetComponent extends MyPlanetFiltersBase implements OnInit
     private stateService: StateService,
     private planetMessageService: PlanetMessageService,
     private managerService: ManagerService,
+    private route: ActivatedRoute,
     fb: NonNullableFormBuilder,
     activityService: ReportsService,
     @Inject(LOCALE_ID) private localeId: string
@@ -72,14 +73,14 @@ export class LogsMyPlanetComponent extends MyPlanetFiltersBase implements OnInit
     this.datesChange$.pipe(
       switchMap(() => this.getApkLogs()),
       takeUntil(this.onDestroy$)
-    ).subscribe(apklogs => {
+    ).subscribe(({ planets, apklogs }) => {
       this.getUniqueVersions(apklogs);
       this.getUniqueTypes(apklogs);
-      this.setAllPlanets(this.planets, apklogs);
+      this.setAllPlanets(planets, apklogs);
       this.applyFilters();
       this.isLoading = false;
     });
-    this.getPlanets();
+    this.getEarliestDate();
   }
 
   ngOnDestroy() {
@@ -114,17 +115,18 @@ export class LogsMyPlanetComponent extends MyPlanetFiltersBase implements OnInit
     this.types = Array.from(new Set([ this.selectedType, ...logs.map(log => log.type) ])).filter(type => type).sort();
   }
 
-  getPlanets() {
+  getEarliestDate() {
     this.isLoading = true;
+    const { domain } = getDomainParams(this.stateService.configuration, !!this.hubId);
+    const query = findDocuments({ time: { $gt: null } }, [ 'time' ], [ { time: 'asc' } ], 1);
+    // Starting All Time at this planet's own earliest log would hide older ones from the hub's planets
+    const unknownDate = of({ docs: [ { time: 0 } ] });
     forkJoin([
-      this.managerService.getChildPlanets(),
-      this.couchService.findPage('apk_logs', findDocuments({ time: { $gt: null } }, [ 'time' ], [ { time: 'asc' } ], 1))
-    ]).pipe(takeUntil(this.onDestroy$)).subscribe(([ planets, { docs: [ earliestLog ] } ]) => {
-      this.planets = [ { doc: this.stateService.configuration } ].concat(attachNamesToPlanets(planets))
-        .filter((planet: any) => planet.doc.docType !== 'parentName')
-        .map((planet: any) => ({ ...planet, name: planet.nameDoc ? planet.nameDoc.name : planet.doc.name }));
+      this.couchService.findPage('apk_logs', query),
+      this.hubId ? this.couchService.findPage('apk_logs', query, { domain }).pipe(catchError(() => unknownDate)) : of({ docs: [] })
+    ]).pipe(takeUntil(this.onDestroy$)).subscribe(pages => {
       this.isLoading = false;
-      this.updateMinDate(earliestLog ? new Date(Number(earliestLog.time)) : new Date());
+      this.updateMinDate(new Date(Math.min(Date.now(), ...pages.flatMap(({ docs }) => docs).map(({ time }) => Number(time)))));
       if (this.showCustomDateFields) {
         this.onDatesChange();
       }
@@ -133,7 +135,15 @@ export class LogsMyPlanetComponent extends MyPlanetFiltersBase implements OnInit
 
   getApkLogs() {
     const time = { $gte: `${this.startDate.getTime()}`, $lte: `${endOfDay(this.endDate).getTime()}` };
-    return this.couchService.findAll('apk_logs', findDocuments({ time })).pipe(
+    return forkJoin([
+      this.managerService.loadChildMyPlanetData('apk_logs', { time }, this.hubId),
+      this.couchService.findAll('apk_logs', findDocuments({ time }))
+    ]).pipe(
+      map(([ { planets, docs }, ownLogs ]) => ({
+        planets: [ { doc: this.stateService.configuration }, ...planets ]
+          .map((planet: any) => ({ ...planet, name: planet.nameDoc ? planet.nameDoc.name : planet.doc.name })),
+        apklogs: [ ...ownLogs, ...docs ] as any[]
+      })),
       catchError(() => {
         this.showLoadError();
         return EMPTY;
@@ -165,12 +175,10 @@ export class LogsMyPlanetComponent extends MyPlanetFiltersBase implements OnInit
   }
 
   applyFilters() {
-    this.apklogs = this.allPlanets
-      .filter(planet => !this.searchValue || filterSpecificFieldsHybrid([ 'name' ], [ 'doc.code' ])(planet, this.searchValue))
-      .map(planet => ({
-        ...planet,
-        children: this.filterLogs(planet.children)
-      }));
+    this.apklogs = this.allPlanets.map(planet => ({
+      ...planet,
+      children: this.filterLogs(this.searchDevices(planet))
+    }));
     this.isEmpty = areNoChildren(this.apklogs);
   }
 

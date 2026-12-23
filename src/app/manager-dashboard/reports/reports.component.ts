@@ -14,7 +14,7 @@ import { trackById } from '@shared/tables/table.helpers';
 
 import { ReportsService } from './reports.service';
 import { ManagerService } from '../manager.service';
-import { arrangePlanetsIntoHubs, attachNamesToPlanets, getDomainParams } from './reports.utils';
+import { arrangePlanetsIntoHubs, getDomainParams } from './reports.utils';
 import { ReportsTableComponent } from './reports-table.component';
 
 @Component({
@@ -76,13 +76,9 @@ export class ReportsComponent implements OnInit, OnDestroy {
   }
 
   getLogs() {
-    const { planetCode, domain } = getDomainParams(this.configuration, this.hubId !== undefined && this.hubId !== null);
-    forkJoin([
-      this.managerService.getChildPlanets(true, planetCode, domain),
-      this.couchService.findAll('hubs', undefined, domain ? { domain } : {})
-    ]).pipe(
-      switchMap(([ planets, hubs ]) => {
-        this.planets = planets;
+    const { domain } = getDomainParams(this.configuration, this.hubId !== null);
+    this.managerService.loadPlanets({ acceptedOnly: true, hubId: this.hubId }).pipe(
+      switchMap(({ planets, hubs }) => {
         this.arrangePlanetData(planets, hubs);
         return forkJoin([
           this.activityService.getActivities('resource_activities', 'byPlanet', domain),
@@ -91,24 +87,23 @@ export class ReportsComponent implements OnInit, OnDestroy {
         ]);
       })
     ).subscribe(([ resourceVisits, loginActivities, adminActivities ]) => {
-      this.arrangePlanetData(this.planets.map((planet: any) => planet.docType === 'parentName' ? planet : ({
-        ...planet,
-        resourceViews: this.findByPlanet(resourceVisits, planet.code),
-        userVisits: this.findByPlanet(loginActivities, planet.code),
-        ...this.activityService.mostRecentAdminActivities(planet, [], adminActivities)
+      this.arrangePlanetData(this.planets.map(({ doc, nameDoc }) => ({
+        nameDoc,
+        doc: {
+          ...doc,
+          resourceViews: this.findByPlanet(resourceVisits, doc.code),
+          userVisits: this.findByPlanet(loginActivities, doc.code),
+          ...this.activityService.mostRecentAdminActivities(doc, [], adminActivities)
+        }
       })), this.hubs);
     }, (error) => this.planetMessageService.showAlert($localize`There was a problem getting Activity Logs`));
   }
 
-  arrangePlanetData(planetDocs, hubData) {
-    const { hubs, sandboxPlanets } = arrangePlanetsIntoHubs(attachNamesToPlanets(planetDocs), hubData);
-    if (this.hubId !== null) {
-      this.hubs = [ hubs.find(hub => hub.planetId === this.hubId) ];
-      this.sandboxPlanets = this.hubs[0].children;
-      return;
-    }
+  arrangePlanetData(planets, hubData) {
+    const { hubs, sandboxPlanets } = arrangePlanetsIntoHubs(planets, hubData);
+    this.planets = planets;
     this.hubs = hubs;
-    this.sandboxPlanets = sandboxPlanets.filter((planet: any) => planet.doc.docType !== 'parentName');
+    this.sandboxPlanets = sandboxPlanets;
   }
 
   viewReport(planet, event) {

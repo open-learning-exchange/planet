@@ -1,13 +1,15 @@
 import { Injectable } from '@angular/core';
-import { of, forkJoin } from 'rxjs';
-import { map, catchError } from 'rxjs/operators';
+import { of, forkJoin, throwError } from 'rxjs';
+import { map, catchError, switchMap } from 'rxjs/operators';
 
 import { CouchService } from '@shared/database/couchdb.service';
 import { UserService } from '@shared/auth/user.service';
 import { StateService } from '@shared/state.service';
 import { findDocuments } from '@shared/database/mango-queries';
+import { PlanetMessageService } from '@shared/ui/planet-message.service';
 
 import { ReportsService } from './reports/reports.service';
+import { attachNamesToPlanets, getDomainParams, sortPlanet } from './reports/reports.utils';
 import { environment } from '../../environments/environment';
 
 @Injectable({
@@ -23,7 +25,8 @@ export class ManagerService {
     private couchService: CouchService,
     private userService: UserService,
     private stateService: StateService,
-    private activityService: ReportsService
+    private activityService: ReportsService,
+    private planetMessageService: PlanetMessageService
   ) {}
 
   addAdminLog(type) {
@@ -84,6 +87,38 @@ export class ManagerService {
       { _id: { $gt: null } };
     return this.couchService.findAll('communityregistrationrequests',
       findDocuments(selector, 0, [ { createdDate: 'desc' } ] ), domain ? { domain } : undefined);
+  }
+
+  loadPlanets({ acceptedOnly = false, hubId }: { acceptedOnly?: boolean, hubId?: string } = {}) {
+    const { planetCode, domain } = getDomainParams(this.configuration, !!hubId);
+    return forkJoin([
+      this.getChildPlanets(acceptedOnly, planetCode, domain),
+      this.couchService.findAll('hubs', undefined, { domain })
+    ]).pipe(map(([ planetDocs, hubs ]: [ any[], any[] ]) => {
+      const planets = attachNamesToPlanets(planetDocs).filter(({ doc }) => doc.docType !== 'parentName');
+      if (!hubId) {
+        return { planets, hubs };
+      }
+      const hub = hubs.find(({ planetId }) => planetId === hubId);
+      return { planets: planets.filter(({ doc }) => hub?.spokes.includes(doc.code)).sort(sortPlanet), hubs };
+    }));
+  }
+
+  // A hub's planets send their myPlanet data to the parent planet, never to the hub
+  loadChildMyPlanetData(db: 'apk_logs' | 'myplanet_activities', selector: any, hubId?: string) {
+    const { domain } = getDomainParams(this.configuration, !!hubId);
+    return this.loadPlanets({ acceptedOnly: true, hubId }).pipe(switchMap(({ planets }) => {
+      const createdOn = { $in: planets.map(({ doc }) => doc.code) };
+      return (hubId ? this.couchService.findAll(db, findDocuments({ ...selector, createdOn }), { domain }) : of([])).pipe(
+        map((docs: any[]) => ({ planets, docs }))
+      );
+    }), catchError(error => {
+      if (!hubId) {
+        return throwError(() => error);
+      }
+      this.planetMessageService.showAlert($localize`There was a problem getting data from other planets. Showing only this planet's data.`);
+      return of({ planets: [], docs: [] });
+    }));
   }
 
   updateCredentialsYml({ name, password }) {
