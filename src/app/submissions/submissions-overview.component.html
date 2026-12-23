@@ -1,0 +1,88 @@
+@if (!survey) {
+  <planet-loading-spinner text="Loading overview..." i18n-text></planet-loading-spinner>
+} @else if (submissions.length === 0) {
+  <p class="overview-note" i18n>There are no responses to summarize.</p>
+} @else {
+  <div class="overview-tiles">
+    <div class="overview-card">
+      <span class="overview-note" i18n>Responses</span>
+      <span class="overview-value">{{submissions.length}}</span>
+    </div>
+    <div class="overview-card">
+      <span class="overview-note" i18n>First and last submitted</span>
+      <span>{{firstSubmitted | date: 'mediumDate'}}</span>
+      <span>{{lastSubmitted | date: 'mediumDate'}}</span>
+    </div>
+    <div class="overview-card">
+      <span class="overview-note" i18n>Unique submitters</span>
+      <span class="overview-value">{{submitters}}</span>
+      @if (withoutAccount) {
+        <span class="overview-note" i18n>{withoutAccount, plural, =1 {1 response without an account} other {{{withoutAccount}} responses without an account}}</span>
+      }
+    </div>
+    @if (teams) {
+      <div class="overview-card">
+        <span class="overview-note" i18n>Teams</span>
+        <span class="overview-value">{{teams}}</span>
+        @if (withoutTeam) {
+          <span class="overview-note" i18n>{withoutTeam, plural, =1 {1 response without a team} other {{{withoutTeam}} responses without a team}}</span>
+        }
+      </div>
+    }
+    <div class="overview-card overview-sources">
+      <span class="overview-note" i18n>Submitted from</span>
+      @for (source of sources; track source.label) {
+        <div class="overview-row"><span>{{source.label}}</span><span>{{source.count}}</span></div>
+      }
+    </div>
+  </div>
+  @if (ratingScales.length) {
+    <h2 class="mat-headline-6" i18n>Ratings</h2>
+    <div class="overview-ratings">
+      @for (scale of ratingScales; track scale.scaleMax) {
+        <section class="overview-card">
+          <h3 class="mat-subtitle-1" i18n>Rated 1 to {{scale.scaleMax}}</h3>
+          <span class="overview-note" i18n>Mean rating, lowest first</span>
+          @for (rating of expandedScales.has(scale.scaleMax) ? scale.ratings : scale.ratings.slice(0, shownRatings); track rating.index) {
+            <div class="overview-row">
+              <span>
+                <button class="overview-link" (click)="questionClick.emit(rating.index)">{{rating.label}}</button>
+                @if (rating.answered < submissions.length) {
+                  <span class="overview-note" i18n>Answered by {{rating.answered}} of {{submissions.length}}</span>
+                }
+              </span>
+              <span>{{rating.mean | number: '1.2-2'}}</span>
+              <span class="overview-bar"><span [style.width.%]="rating.width"></span></span>
+            </div>
+          }
+          @if (scale.ratings.length > shownRatings && !expandedScales.has(scale.scaleMax)) {
+            <button mat-button color="primary" (click)="expandedScales.add(scale.scaleMax)" i18n>Show All {{scale.ratings.length}}</button>
+          }
+        </section>
+      }
+    </div>
+  }
+  @if (topAnswers.length) {
+    <h2 class="mat-headline-6" i18n>Top Answers</h2>
+    <div class="overview-answers">
+      @for (question of showAllQuestions ? topAnswers : topAnswers.slice(0, shownQuestions); track question.index) {
+        <section class="overview-card">
+          <h3 class="mat-subtitle-2"><button class="overview-link" (click)="questionClick.emit(question.index)">{{question.title}}</button></h3>
+          @if (question.answered < submissions.length) {
+            <span class="overview-note" i18n>Answered by {{question.answered}} of {{submissions.length}}</span>
+          }
+          @for (answer of question.answers; track answer.label) {
+            <div class="overview-row">
+              <span>{{answer.label}}</span>
+              <span>{{answer.count}} <span class="overview-note">({{answer.percent | number}}%)</span></span>
+              <span class="overview-bar"><span [style.width.%]="answer.percent"></span></span>
+            </div>
+          }
+        </section>
+      }
+    </div>
+    @if (topAnswers.length > shownQuestions && !showAllQuestions) {
+      <button mat-stroked-button color="primary" (click)="showAllQuestions = true" i18n>Show All {{topAnswers.length}} Questions</button>
+    }
+  }
+}
