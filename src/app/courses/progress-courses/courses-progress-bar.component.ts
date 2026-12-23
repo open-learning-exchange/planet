@@ -15,6 +15,7 @@ export class CoursesProgressBarComponent implements OnChanges {
 
   @Input() course: any = { steps: [] };
   @Input() courseProgress: any[] = [];
+  @Input() attemptedTests: Set<string> | undefined;
   @Input() canManage = false;
   @Input() navigable = true;
   steps: any[] = [];
@@ -24,14 +25,14 @@ export class CoursesProgressBarComponent implements OnChanges {
   ) { }
 
   ngOnChanges() {
-    const blocking = this.canManage ? -1 : blockingStepIndex(this.course.steps, this.courseProgress);
+    const blocking = this.canManage ? -1 : blockingStepIndex(this.course, this.courseProgress, this.attemptedTests);
     this.steps = (this.course.steps || []).map((step: any, index: number) => {
       const status = this.progressStatus(stepProgress(this.courseProgress, index + 1));
       const locked = blocking > -1 && index > blocking;
       return {
         status,
         locked,
-        clickable: this.navigable && !locked && (this.canManage || status !== 'not started'),
+        clickable: this.navigable && !locked,
         tooltip: this.stepTooltip(step, index, status, locked)
       };
     });

@@ -24,6 +24,7 @@ import { CertificationsService } from '@shared/certifications/certifications.ser
 import { environment } from '../../environments/environment';
 import { CoursesComponent } from './courses.component';
 import { CoursesService } from './courses.service';
+import { SubmissionsService } from '../submissions/submissions.service';
 
 describe('CoursesComponent', () => {
   let component: CoursesComponent;
@@ -90,6 +91,7 @@ describe('CoursesComponent', () => {
         { provide: SearchService, useValue: { recordSearch: vi.fn() } },
         DeviceInfoService,
         { provide: CertificationsService, useValue: certificationsServiceMock },
+        { provide: SubmissionsService, useValue: { attemptedTests: () => of(new Set()) } },
         { provide: MatDialog, useValue: dialogMock },
         {
           provide: ActivatedRoute,

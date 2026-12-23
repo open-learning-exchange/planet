@@ -57,7 +57,9 @@ describe('ExamsViewComponent', () => {
           { _id: 'survey-1', name: 'Survey 1', type: 'surveys', questions: [ { body: 'Q1' } ] }
       ))
     };
-    submissionsService = { openSubmission: vi.fn(), startNewSubmission: vi.fn() };
+    submissionsService = {
+      openSubmission: vi.fn(), startNewSubmission: vi.fn(), attemptedTests: vi.fn().mockReturnValue(of(new Set()))
+    };
     planetMessageService = { showAlert: vi.fn() };
     dialogsLoadingService = { start: vi.fn(), stop: vi.fn() };
     dialog = { open: vi.fn().mockReturnValue({ afterClosed: () => of(false) }) };
@@ -89,6 +91,42 @@ describe('ExamsViewComponent', () => {
       expect(couchService.get).not.toHaveBeenCalled();
       expect(submissionsService.openSubmission).not.toHaveBeenCalled();
       expect(component.isInternalNavigation).toBe(true);
+      component.ngOnDestroy();
+    });
+
+    it.each([ 'exam', 'survey' ])('redirects a direct %s route past a test that was never attempted', (type) => {
+      const optional = { ...course, steps: [ { ...course.steps[0], passingRequired: false }, course.steps[1] ] };
+      const params = { id: course._id, stepNum: '2', questionNum: '1', type, examId: `${type}-2` };
+      component = createComponent(params);
+      component.setCourseListener();
+      component.setExam(paramMapOf(params));
+
+      coursesService.courseUpdated$.next({ course: optional, progress: [] });
+      expect(router.navigate).toHaveBeenCalledWith([ '/courses/view', course._id, 'step', 1 ], { replaceUrl: true });
+
+      router.navigate.mockClear();
+      submissionsService.attemptedTests.mockReturnValue(of(new Set([ 'exam-1@course-1' ])));
+      coursesService.courseUpdated$.next({ course: optional, progress: [] });
+      expect(router.navigate).not.toHaveBeenCalled();
+      component.ngOnDestroy();
+    });
+
+    it('drops a test still loading when newer course data arrives', () => {
+      const params = { id: course._id, stepNum: '1', questionNum: '1', type: 'exam', examId: 'exam-1' };
+      const oldExam$ = new Subject<any>();
+      component = createComponent(params);
+      const setTakingExam = vi.spyOn(component, 'setTakingExam').mockImplementation(() => {});
+      component.setCourseListener();
+      component.setExam(paramMapOf(params));
+      couchService.get.mockReturnValueOnce(oldExam$);
+      coursesService.courseUpdated$.next({ course, progress: [] });
+
+      submissionsService.attemptedTests.mockReturnValue(new Subject());
+      coursesService.courseUpdated$.next({ course, progress: [] });
+      oldExam$.next({ _id: 'exam-1' });
+      oldExam$.complete();
+
+      expect(setTakingExam).not.toHaveBeenCalled();
       component.ngOnDestroy();
     });
 

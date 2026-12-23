@@ -149,13 +149,16 @@ export class CoursesStepViewComponent implements OnInit, OnDestroy {
   ngOnInit() {
     combineLatest(
       this.coursesService.courseUpdated$.pipe(switchMap(({ course, progress }) =>
-        this.coursesService.libraryStepResources(course, this.parent).pipe(map(library => ({ course, progress, library })))
+        combineLatest([ this.coursesService.libraryStepResources(course, this.parent), this.submissionsService.attemptedTests() ])
+          .pipe(map(([ library, attemptedTests ]) => ({ course, progress, library, attemptedTests })))
       )),
       this.stateService.getCouchState('exams', 'local')
     ).pipe(takeUntil(this.onDestroy$)).subscribe(
-      ([ { course, progress = [], library }, exams ]: [ { course: any, progress: any, library: Map<string, any> }, any[] ]) => {
+      ([ { course, progress = [], library, attemptedTests }, exams ]: [
+        { course: any, progress: any, library: Map<string, any>, attemptedTests: Set<string> | undefined }, any[]
+      ]) => {
         this.canManage = this.coursesService.canManageCourse(course, { readOnly: this.parent });
-        if (this.redirectFromUnavailableStep(course, progress)) {
+        if (this.redirectFromUnavailableStep(course, progress, attemptedTests)) {
           return;
         }
         this.initCourse(course, progress, library, exams);
@@ -209,12 +212,12 @@ export class CoursesStepViewComponent implements OnInit, OnDestroy {
     this.onDestroy$.complete();
   }
 
-  redirectFromUnavailableStep(course, progress): boolean {
+  redirectFromUnavailableStep(course, progress, attemptedTests: Set<string> | undefined): boolean {
     if (course.steps.length === 0) {
       this.router.navigate([ '../../' ], { relativeTo: this.route, replaceUrl: true });
       return true;
     }
-    const blocking = this.parent || this.canManage ? -1 : blockingStepIndex(course.steps, progress);
+    const blocking = this.parent || this.canManage ? -1 : blockingStepIndex(course, progress, attemptedTests);
     const lastOpenStep = blocking === -1 ? course.steps.length : blocking + 1;
     // Math.max(NaN, 1) is NaN
     const targetStep = Math.min(Math.max(Math.floor(this.stepNum) || 1, 1), lastOpenStep);

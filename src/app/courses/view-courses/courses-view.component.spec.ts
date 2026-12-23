@@ -118,7 +118,8 @@ describe('CoursesViewComponent', () => {
     };
     component = new CoursesViewComponent(
       routerMock, { get: () => ({ name: 'u' }), shelf: { courseIds: [] } } as any,
-      { snapshot: { data: {} }, paramMap: of(new Map([ [ 'id', 'c1' ] ])) } as any, coursesService as any, {} as any,
+      { snapshot: { data: {} }, paramMap: of(new Map([ [ 'id', 'c1' ] ])) } as any, coursesService as any,
+      { attemptedTests: () => of(new Set()) } as any,
       { configuration: {}, getCouchState: () => of([]) } as any, { isMobile: signal(false) } as any, {} as any, {} as any,
       { resetRatingInteraction: vi.fn() } as any
     );
@@ -151,7 +152,8 @@ describe('CoursesViewComponent', () => {
     };
     component = new CoursesViewComponent(
       routerMock, { get: () => ({ name: 'u' }), shelf: { courseIds: [] } } as any,
-      { snapshot: { data: {} }, paramMap: of(new Map([ [ 'id', 'c1' ] ])) } as any, coursesService as any, {} as any,
+      { snapshot: { data: {} }, paramMap: of(new Map([ [ 'id', 'c1' ] ])) } as any, coursesService as any,
+      { attemptedTests: () => of(new Set()) } as any,
       { configuration: {}, getCouchState: () => of([]) } as any, { isMobile: signal(false) } as any, {} as any, {} as any,
       { resetRatingInteraction: vi.fn() } as any
     );

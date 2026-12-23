@@ -36,6 +36,17 @@ describe('CoursesProgressBarComponent', () => {
     expect(component.steps[1].tooltip).toBe('Step 2 (Completed)');
   });
 
+  it('opens every step up to the first unattempted test for a new learner', () => {
+    component.course = { _id: 'c1', steps: [ {}, { exam: { _id: 'e1', questions: [ {} ] } }, {} ] };
+    component.attemptedTests = new Set();
+    component.ngOnChanges();
+    expect(component.steps.map(({ clickable }) => clickable)).toEqual([ true, true, false ]);
+
+    component.attemptedTests = new Set([ 'e1@c1' ]);
+    component.ngOnChanges();
+    expect(component.steps.map(({ clickable }) => clickable)).toEqual([ true, true, true ]);
+  });
+
   it('exempts course managers from step locks and allows routing', () => {
     component.canManage = true;
     component.courseProgress = [ { stepNum: 1, passed: false } ];

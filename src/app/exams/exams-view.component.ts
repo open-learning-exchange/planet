@@ -502,35 +502,40 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
 
   setCourseListener() {
     this.coursesService.courseUpdated$.pipe(
-      takeUntil(this.onDestroy$),
-      switchMap(({ course, progress }: { course: any, progress: any }) => {
-        if (this.route.snapshot.paramMap.has('submissionId') || this.route.snapshot.paramMap.has('surveyId') || this.fromSubmission) {
-          return EMPTY;
-        }
-        // To be readable by non-technical people stepNum & questionNum param will start at 1
-        const examId = this.route.snapshot.paramMap.get('examId');
-        const configuredStepIndex = examId ?
-          course.steps.findIndex(courseStep => courseStep[this.examType]?._id === examId) :
-          -1;
-        if (configuredStepIndex > -1) {
-          this.stepNum = configuredStepIndex + 1;
-        }
-        const step = course.steps[configuredStepIndex > -1 ? configuredStepIndex : this.stepNum - 1];
-        if (!step?.[this.examType]?._id) {
-          this.planetMessageService.showAlert($localize`This test is not available`);
-          this.isInternalNavigation = true;
-          this.goBack();
-          return EMPTY;
-        }
-        const blocking = this.previewMode || this.coursesService.canManageCourse(course) ? -1 : blockingStepIndex(course.steps, progress);
-        if (blocking > -1 && this.stepNum - 1 > blocking) {
-          this.isInternalNavigation = true;
-          this.router.navigate([ '/courses/view', course._id, 'step', blocking + 1 ], { replaceUrl: true });
-          return EMPTY;
-        }
-        this.title = step.stepTitle;
-        return forkJoin([ of(course), of(step), this.couchService.get(`exams/${step[this.examType]._id}`).pipe(catchError(() => of(0))) ]);
-      })
+      switchMap(({ course, progress }: { course: any, progress: any }) =>
+        this.submissionsService.attemptedTests().pipe(switchMap(attemptedTests => {
+          if (this.route.snapshot.paramMap.has('submissionId') || this.route.snapshot.paramMap.has('surveyId') || this.fromSubmission) {
+            return EMPTY;
+          }
+          // To be readable by non-technical people stepNum & questionNum param will start at 1
+          const examId = this.route.snapshot.paramMap.get('examId');
+          const configuredStepIndex = examId ?
+            course.steps.findIndex(courseStep => courseStep[this.examType]?._id === examId) :
+            -1;
+          if (configuredStepIndex > -1) {
+            this.stepNum = configuredStepIndex + 1;
+          }
+          const step = course.steps[configuredStepIndex > -1 ? configuredStepIndex : this.stepNum - 1];
+          if (!step?.[this.examType]?._id) {
+            this.planetMessageService.showAlert($localize`This test is not available`);
+            this.isInternalNavigation = true;
+            this.goBack();
+            return EMPTY;
+          }
+          const blocking = this.previewMode || this.coursesService.canManageCourse(course) ?
+            -1 : blockingStepIndex(course, progress, attemptedTests);
+          if (blocking > -1 && this.stepNum - 1 > blocking) {
+            this.isInternalNavigation = true;
+            this.router.navigate([ '/courses/view', course._id, 'step', blocking + 1 ], { replaceUrl: true });
+            return EMPTY;
+          }
+          this.title = step.stepTitle;
+          return forkJoin([
+            of(course), of(step), this.couchService.get(`exams/${step[this.examType]._id}`).pipe(catchError(() => of(0)))
+          ]);
+        }))
+      ),
+      takeUntil(this.onDestroy$)
     ).subscribe(([ course, step, exam ]: any[]) => {
       const type = this.examType;
       const takingExam = exam ? exam : step[type];

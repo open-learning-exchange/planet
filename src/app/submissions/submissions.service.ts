@@ -1,7 +1,7 @@
 import { Inject, Injectable, LOCALE_ID } from '@angular/core';
 import { formatDate as formatLocaleDate } from '@angular/common';
 import { Observable, Subject, of, firstValueFrom, forkJoin, lastValueFrom } from 'rxjs';
-import { filter, finalize, map, switchMap, tap } from 'rxjs/operators';
+import { catchError, filter, finalize, map, switchMap, tap } from 'rxjs/operators';
 import type { ChartConfiguration } from 'chart.js';
 
 import { findDocuments } from '@shared/database/mango-queries';
@@ -84,6 +84,18 @@ export class SubmissionsService {
 
   getSubmissions(query: any = findDocuments({}), opts: any = {}) {
     return this.couchService.findAll('submissions', query, opts);
+  }
+
+  // The parentIds of the tests the user has finished at least once, or undefined when the lookup fails.
+  // Counts what openSubmission counts, so a step's lock agrees with the Next button before it.
+  attemptedTests(): Observable<Set<string> | undefined> {
+    return this.getSubmissions(findDocuments(
+      { 'user.name': this.userService.get().name, type: 'exam', status: { $ne: 'pending' }, 'parent.questions': { $type: 'array' } },
+      [ 'parentId' ]
+    )).pipe(
+      map((docs: any[]) => new Set<string>(docs.map(({ parentId }) => parentId))),
+      catchError(() => of(undefined))
+    );
   }
 
   setSubmission(id: string) {
