@@ -251,6 +251,7 @@ describe('SubmissionsService survey exports', () => {
 
     expect(buildCharts).toHaveBeenCalled();
     expect(pdfContent().some(node => node.pageBreak === 'before' && node.html)).toBe(false);
+    expect(JSON.stringify(pdfContent())).not.toContain('Unique submitters');
     expect(dialogsLoadingService.stop).toHaveBeenCalledTimes(1);
   });
 
