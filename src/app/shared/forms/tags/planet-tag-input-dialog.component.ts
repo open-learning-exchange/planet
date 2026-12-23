@@ -7,7 +7,7 @@ import {
   MAT_DIALOG_DATA, MatDialogRef, MatDialog, MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose
 } from '@angular/material/dialog';
 import { Observable } from 'rxjs';
-import { finalize } from 'rxjs/operators';
+import { distinctUntilChanged, finalize, map, skip, startWith } from 'rxjs/operators';
 import { NgClass } from '@angular/common';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { MatFormField, MatLabel, MatError } from '@angular/material/form-field';
@@ -149,13 +149,7 @@ export class PlanetTagInputDialogComponent {
         this.tagChange(tag.tagId || tag, { tagOne: !this.selectMany });
         this.indeterminate.set(tag.tagId || tag, tag.indeterminate || false);
       });
-    this.addTagForm = this.fb.group({
-      name: ['', {
-        validators: this.tagNameSyncValidator(),
-        asyncValidators: this.tagNameAsyncValidator()
-      }],
-      attachedTo: ['']
-    });
+    this.addTagForm = this.tagForm();
     this.isUserAdmin = this.userService.get().isUserAdmin;
   }
 
@@ -267,7 +261,7 @@ export class PlanetTagInputDialogComponent {
   }
 
   subcollectionOfOptions(tag, tags) {
-    return tags.filter((t: any) => t.name !== tag.name && (t.attachedTo === undefined || t.attachedTo.length === 0))
+    return tags.filter((t: any) => t._id !== tag._id && (t.attachedTo === undefined || t.attachedTo.length === 0))
       .map((t: any) => ({ name: t.name, value: t._id || t.name }));
   }
 
@@ -302,13 +296,27 @@ export class PlanetTagInputDialogComponent {
 
   tagForm(tag: any = {}): TagFormGroup {
     const existingName = typeof tag.name === 'string' ? tag.name : '';
-    return this.fb.group({
+    const attachedTo = Array.isArray(tag.attachedTo) ? tag.attachedTo[0] || '' : tag.attachedTo || '';
+    const existingId = tag._id || (existingName ? `${attachedTo || this.data.db}_${existingName.toLowerCase()}` : '');
+    const form = this.fb.group({
       name: [existingName, {
         validators: this.tagNameSyncValidator(),
-        asyncValidators: this.tagNameAsyncValidator(existingName)
+        asyncValidators: this.tagNameAsyncValidator(existingId)
       }],
-      attachedTo: [ tag.attachedTo || '' ]
+      attachedTo: [ attachedTo ]
     });
+    form.controls.attachedTo.valueChanges.pipe(
+      map(value => value || ''),
+      startWith(attachedTo),
+      distinctUntilChanged(),
+      skip(1)
+    ).subscribe(() => {
+      if (form.controls.name.value) {
+        form.controls.name.markAsTouched();
+        form.controls.name.updateValueAndValidity();
+      }
+    });
+    return form;
   }
 
   tagNameSyncValidator(): ValidatorFn[] {
@@ -318,14 +326,16 @@ export class PlanetTagInputDialogComponent {
     ];
   }
 
-  tagNameAsyncValidator(existingName = ''): AsyncValidatorFn {
-    const existingNameLower = existingName.toLowerCase();
+  tagNameAsyncValidator(existingId = ''): AsyncValidatorFn {
+    const existingIdLower = existingId.toLowerCase();
     return (control: AbstractControl<string>): Observable<ValidationErrors | null> => {
       const controlValue = control.value;
-      const exception = controlValue.toLowerCase() === existingNameLower ? controlValue : '';
+      const attachedTo = control.parent?.get('attachedTo')?.value || '';
+      const targetId = `${attachedTo || this.data.db}_${controlValue.toLowerCase()}`;
+      const exception = existingIdLower && targetId.toLowerCase() === existingIdLower ? controlValue : '';
       return this.validatorService.isUnique$(
         'tags', '_id', control,
-        { exceptions: [ exception ], selectors: { _id: `${this.data.db}_${controlValue.toLowerCase()}` } }
+        { exceptions: [ exception ], selectors: { _id: targetId } }
       );
     };
   }
