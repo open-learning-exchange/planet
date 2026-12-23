@@ -1,0 +1,29 @@
+[
+  { "shape": "nothing", "value": null, "answered": false, "text": "" },
+  { "shape": "empty text", "value": "", "answered": false, "text": "" },
+  { "shape": "whitespace", "value": " \n", "answered": false, "text": "" },
+  { "shape": "an empty list", "value": [], "answered": false, "text": "" },
+  { "shape": "an Other left blank", "value": { "id": "other", "text": " ", "isOther": true }, "answered": false, "text": "" },
+  {
+    "shape": "a list with an Other left blank",
+    "value": [ { "id": "a", "text": "Well" }, { "id": "other", "text": "", "isOther": true } ],
+    "answered": false,
+    "text": "Well"
+  },
+  { "shape": "an Other with no id left blank", "value": { "text": "", "isOther": true }, "answered": false, "text": "" },
+  { "shape": "a choice with no text", "value": { "id": "a" }, "answered": false, "text": "" },
+  { "shape": "a choice whose text is an object", "value": { "id": "a", "text": { "toString": 1 } }, "answered": false, "text": "" },
+  { "shape": "false", "value": false, "answered": false, "text": "" },
+  { "shape": "a list inside a list", "value": [ [ { "id": "a", "text": "Well" } ] ], "answered": true, "text": "Well" },
+  { "shape": "text", "value": "Two wells", "answered": true, "text": "Two wells" },
+  { "shape": "a number", "value": 0, "answered": true, "text": "0" },
+  { "shape": "a choice", "value": { "id": "a", "text": "Well" }, "answered": true, "text": "Well" },
+  { "shape": "an Other", "value": { "id": "other", "text": "Rain", "isOther": true }, "answered": true, "text": "Rain" },
+  {
+    "shape": "a list of choices",
+    "value": [ { "id": "a", "text": "Well" }, { "id": "b", "text": "Tap" } ],
+    "answered": true,
+    "text": "Well, Tap"
+  },
+  { "shape": "a list of choices saved as text", "value": [ "Well", "Tap" ], "answered": true, "text": "Well, Tap" }
+]

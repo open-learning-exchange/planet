@@ -233,7 +233,7 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
 
   ngOnInit() {
     if (!this.isDialog && !this.isForm) {
-      this.tagFilter.setValue(routeCollections(this.route));
+      this.route.paramMap.pipe(takeUntil(this.onDestroy$)).subscribe(params => this.tagFilter.setValue(routeCollections(params)));
     }
     this.titleSearch = '';
     this.getCourses();

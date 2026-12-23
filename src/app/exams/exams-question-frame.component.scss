@@ -30,10 +30,6 @@
   .view-container {
     display: grid;
     grid-template-rows: min-content minmax(auto, min-content) max-content min-content;
-
-    planet-markdown {
-      overflow-y: auto;
-    }
   }
 
   .view-container.view-full-height {
@@ -48,11 +44,6 @@
     background: v.$primary-dark;
     height: 8px;
     transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-  }
-
-  .v-align-center, .v-align-center > * {
-    display: flex;
-    align-items: center;
   }
 
   ::ng-deep {

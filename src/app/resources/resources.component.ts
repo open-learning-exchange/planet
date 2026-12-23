@@ -216,7 +216,7 @@ export class ResourcesComponent implements OnInit, AfterViewInit, OnDestroy {
       this.displayedColumns = [ 'select', 'title', 'info', 'createdDate', 'rating' ];
     }
     if (!this.isDialog) {
-      this.tagFilter.setValue(routeCollections(this.route));
+      this.route.paramMap.pipe(takeUntil(this.onDestroy$)).subscribe(params => this.tagFilter.setValue(routeCollections(params)));
     }
     this.titleSearch = '';
     this.dialogsLoadingService.start();
