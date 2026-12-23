@@ -127,7 +127,7 @@ export class ReportsHealthComponent implements OnChanges {
     const labels = this.weeklyHealthData.map(week => weekDataLabels(week.weekOf, this.localeId));
     this.setChart({
       data: { labels, datasets: [ { label: diagnosis, data, borderColor: styleVariables.primary, lineTension: 0 } ] },
-      chartName: 'diagnosesTrend'
+      chartName: 'diagnoses-trend'
     });
   }
 

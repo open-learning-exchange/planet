@@ -39,7 +39,7 @@
         </mat-form-field>
         <mat-form-field (click)="datepickerStart.open()">
           <mat-label i18n>Start Date</mat-label>
-          <input matInput [matDatepicker]="datepickerStart" required="true" formControlName="startDate">
+          <input matInput [matDatepicker]="datepickerStart" required formControlName="startDate">
           <mat-datepicker-toggle matIconSuffix [for]="datepickerStart"></mat-datepicker-toggle>
           <mat-datepicker #datepickerStart></mat-datepicker>
           <mat-error><planet-form-error-messages [control]="meetupForm.controls.startDate"></planet-form-error-messages></mat-error>
