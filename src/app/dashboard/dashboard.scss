@@ -1,6 +1,5 @@
 @use '../variables' as v;
 
-$card-width: calc(106px + 2rem);
 $top-row-height: calc(#{v.$dashboard-tile-width} + 0.5rem);
 
 :host {
@@ -131,7 +130,7 @@ $top-row-height: calc(#{v.$dashboard-tile-width} + 0.5rem);
       }
     }
 
-    h1, h2, h3 {
+    h1 {
       margin: 0;
     }
 
