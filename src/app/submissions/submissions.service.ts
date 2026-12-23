@@ -432,8 +432,8 @@ export class SubmissionsService {
     }
   }
 
-  async buildAnalysisSection(exam, updatedSubmissions, docContent) {
-    const analysisPayload = await this.analyseResponses(exam, updatedSubmissions);
+  async buildAnalysisSection(exam, updatedSubmissions, docContent, teamNames: Map<string, string>) {
+    const analysisPayload = await this.analyseResponses(exam, updatedSubmissions, teamNames);
     this.setHeader(docContent, $localize`AI Analysis`);
     docContent.push({
       html: this.markdownRenderer.render(normalizeMarkdownWhitespace(analysisPayload.chat), '', 'chat'),
@@ -457,7 +457,7 @@ export class SubmissionsService {
         await this.buildChartSection(survey, submissions, docContent);
       }
       if (includeAnalysis) {
-        await this.buildAnalysisSection(survey, submissions, docContent);
+        await this.buildAnalysisSection(survey, submissions, docContent, teamNames);
       }
       if (includeResponses) {
         const planets = attachNamesToPlanets(await firstValueFrom(this.managerService.getChildPlanets(true)));
@@ -549,11 +549,16 @@ export class SubmissionsService {
     }
   }
 
-  async analyseResponses(survey: any, submissions: any[]) {
+  async analyseResponses(survey: any, submissions: any[], teamNames: Map<string, string>) {
     let response;
     try {
       const language = new Intl.DisplayNames(this.localeId, { type: 'language' }).of(this.localeId);
-      const payload = JSON.stringify(surveyAnalysisPayload(survey, submissions));
+      const savedNames = submissions.filter(({ team }) => team?.name).map(({ team }): [ string, string ] => [ team._id, team.name ]);
+      const allNames = new Map([ ...savedNames, ...teamNames ]);
+      const payload = JSON.stringify(surveyAnalysisPayload(survey, submissions, submission => {
+        const id = submissionTeamId(submission);
+        return { id, name: allNames.get(id) };
+      }));
       const status = this.dialogsLoadingService.status;
       const final = await lastValueFrom(this.chatService.streamPrompt({
         content: surveyAnalysisPrompt(language, payload),
