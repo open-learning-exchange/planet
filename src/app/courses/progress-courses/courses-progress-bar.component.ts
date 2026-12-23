@@ -16,6 +16,7 @@ export class CoursesProgressBarComponent implements OnChanges {
   @Input() course: any = { steps: [] };
   @Input() courseProgress: any[] = [];
   @Input() canManage = false;
+  @Input() navigable = true;
   steps: any[] = [];
 
   constructor(
@@ -30,7 +31,7 @@ export class CoursesProgressBarComponent implements OnChanges {
       return {
         status,
         locked,
-        clickable: !locked && (this.canManage || status !== 'not started'),
+        clickable: this.navigable && !locked && (this.canManage || status !== 'not started'),
         tooltip: this.stepTooltip(step, index, status, locked)
       };
     });

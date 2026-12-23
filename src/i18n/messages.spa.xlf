@@ -4727,7 +4727,7 @@ Otras notas</target>
   Busca siempre aclaración antes de asumir la intención del usuario y orienta las respuestas hacia el empoderamiento, el aprendizaje y el trabajo en equipo.
   </target>
       </trans-unit>
-      <trans-unit id="3699382781929461239" datatype="html" approved="yes">
+      <trans-unit id="7737072929576384294" datatype="html" approved="yes">
         <source>The following JSON holds the results of a survey, with the answers already counted.
   <x id="PH" equiv-text="payload"/>
 
@@ -4739,6 +4739,8 @@ Otras notas</target>
       Never round them, estimate them or make up a figure.
       Never add them up either, such as combining two choices or two ratings into one percentage.
     - Write every count with its percentage and the % sign, such as 12 (34.5%).
+    - Say &quot;all&quot; or &quot;everyone&quot; only when the count equals the number who answered, and &quot;none&quot; or &quot;no one&quot; only when it is 0.
+    - Claim no more than the question asked. If it asks who owns a phone, write that they do not own one, not that they have no access.
     - &quot;answered&quot; is how many respondents answered a question and &quot;skipped&quot; is how many did not.
       Percentages are of those who answered, so a selectMultiple question can add up to more than 100%.
     - &quot;answers&quot; lists the different answers to a text question and how many respondents gave each one.
@@ -4758,6 +4760,7 @@ Otras notas</target>
         - Create a hypothesis for the selections.
     If the question type is ratingScale:
         - Give the mean out of &quot;scaleMax&quot; and say where the ratings concentrate.
+          If a rating has a &quot;meaning&quot;, always write it beside the number, such as 4 “Satisfied”: 12 (34.5%).
         - Create a hypothesis for the ratings.
     If the question type is input or textarea:
         - Group the answers into themes, most common first. Describe how common each theme is in words.
@@ -4766,17 +4769,24 @@ Otras notas</target>
         - Describe the sentiment and the keywords.
         - Highlight any singular but high-impact outlier suggestions, and how actionable the suggestions are.
 
-  2. CORRELATIONS BETWEEN QUESTIONS
-    - &quot;links&quot; lists pairs of choice answers that go together more often than chance explains, strongest first.
-      Its numbers count only the respondents who answered both questions.
-    - Choose the links that tell the reader most, four at most, even if more look interesting.
+  2. HOW GROUPS ANSWERED DIFFERENTLY
+    - &quot;groupFindings&quot; lists where a group answered differently from everyone else by more than chance explains.
+      A group is an age range, a gender, both together, a team, or the respondents who chose an &quot;answer&quot; to a &quot;question&quot;.
+      Differences by age, gender and team come first, then those by answer, each with the strongest first.
+    - &quot;inGroup&quot; and &quot;everyoneElse&quot; count only the respondents who answered the question, not the whole group.
+      For a group by answer they must have answered both questions, and for one by age or gender, theirs must be known.
+    - Choose the findings that tell the reader most, eight at most, even if more look interesting. Prefer surprising ones.
       Skip those that are obvious, where one question follows from the other or where both ask the same thing.
-    - Present each as:
-      “Of those who answered both questions, X% who chose ‘A’ in Qn also chose ‘B’ in Qm (Y/Z), against W% of the others.”
-      X is &quot;percent&quot;, Y is &quot;both&quot;, Z is &quot;chose&quot; and W is &quot;percentOfRest&quot;.
-    - Present links as patterns to explore, never as causes.
-      If &quot;links&quot; is empty, say that no choice answers went together strongly enough to report,
-      and that this does not prove there is no relationship.
+    - Present a finding about a choice as:
+      “Of [the group], X% chose ‘B’ in Qm (Y of Z), against W% of everyone else (V of U).”
+      X, Y and Z are &quot;percent&quot;, &quot;count&quot; and &quot;of&quot; of &quot;inGroup&quot;; W, V and U are those of &quot;everyoneElse&quot;.
+    - Present a finding about a rating as:
+      “[The group] gave Qm a mean of X (Z respondents), against W for everyone else (U respondents).”
+    - Describe each group in words, such as women aged 60 or over.
+      Describe a group by answer as those who chose ‘A’ in Qn and answered Qm, since the figures leave out anyone who skipped Qm.
+    - Present findings as patterns to explore, never as causes. Make no other comparison between groups.
+    - If &quot;groupFindings&quot; is empty, say that no difference between groups was strong enough to report,
+      and that this does not prove there is none. With fewer than 30 &quot;respondents&quot;, say that there were too few to compare groups.
 
   3. RECOMMENDATIONS AND INSIGHTS
     - &quot;scorecards&quot; groups questions in a row rated on the same scale. Point out the weakest results of each group.
@@ -4798,6 +4808,8 @@ Otras notas</target>
       Nunca los redondees, los estimes ni inventes una cifra.
       Tampoco los sumes, por ejemplo al combinar dos opciones o dos calificaciones en un solo porcentaje.
     - Escribe cada conteo con su porcentaje y el signo %, por ejemplo 12 (34.5%).
+    - Di &quot;todos&quot; solo si el conteo es igual al número de quienes respondieron, y &quot;ninguno&quot; o &quot;nadie&quot; solo si es 0.
+    - No afirmes más de lo que la pregunta plantea. Si pregunta quién tiene teléfono propio, escribe que no tienen uno propio, no que no tienen acceso.
     - &quot;answered&quot; es cuántos encuestados respondieron una pregunta y &quot;skipped&quot; es cuántos no la respondieron.
       Los porcentajes son sobre quienes respondieron, así que una pregunta selectMultiple puede sumar más del 100%.
     - &quot;answers&quot; enumera las distintas respuestas a una pregunta de texto y cuántos encuestados dieron cada una.
@@ -4817,6 +4829,7 @@ Otras notas</target>
         - Crea una hipótesis para las selecciones.
     Si el tipo de pregunta es ratingScale:
         - Da el promedio sobre &quot;scaleMax&quot; e indica dónde se concentran las calificaciones.
+          Si una calificación tiene &quot;meaning&quot;, escríbelo siempre junto al número, por ejemplo 4 “Satisfecho”: 12 (34.5%).
         - Crea una hipótesis para las calificaciones.
     Si el tipo de pregunta es input o textarea:
         - Agrupa las respuestas en temas, del más al menos común. Describe con palabras qué tan común es cada tema.
@@ -4825,17 +4838,24 @@ Otras notas</target>
         - Describe el sentimiento y las palabras clave.
         - Destaca cualquier sugerencia atípica, singular pero de alto impacto, y qué tan accionables son las sugerencias.
 
-  2. CORRELACIONES ENTRE PREGUNTAS
-    - &quot;links&quot; enumera pares de opciones que coinciden más de lo que explica el azar, de mayor a menor fuerza.
-      Sus números cuentan solo a los encuestados que respondieron ambas preguntas.
-    - Elige los pares que más le digan al lector, cuatro como máximo, aunque haya más que parezcan interesantes.
+  2. CÓMO RESPONDIERON DE FORMA DISTINTA LOS GRUPOS
+    - &quot;groupFindings&quot; enumera dónde un grupo respondió distinto de todos los demás, más de lo que explica el azar.
+      Un grupo es un rango de edad, un género, ambos juntos, un equipo o los encuestados que eligieron una &quot;answer&quot; en una &quot;question&quot;.
+      Primero van las diferencias por edad, género y equipo, y luego las diferencias por respuesta, cada una de mayor a menor fuerza.
+    - &quot;inGroup&quot; y &quot;everyoneElse&quot; cuentan solo a los encuestados que respondieron la pregunta, no a todo el grupo.
+      En un grupo por respuesta, deben haber respondido ambas preguntas; en uno por edad o género, se debe conocer el suyo.
+    - Elige los hallazgos que más le digan al lector, ocho como máximo, aunque haya más que parezcan interesantes. Prefiere los sorprendentes.
       Omite los que sean obvios, aquellos en los que una pregunta se deriva de la otra y aquellos en los que ambas preguntan lo mismo.
-    - Presenta cada uno así:
-      “De quienes respondieron ambas preguntas, el X% que eligió ‘A’ en Pn también eligió ‘B’ en Pm (Y/Z), frente al W% de los demás.”
-      X es &quot;percent&quot;, Y es &quot;both&quot;, Z es &quot;chose&quot; y W es &quot;percentOfRest&quot;.
-    - Presenta los pares como patrones por explorar, nunca como causas.
-      Si &quot;links&quot; está vacío, indica que ningún par de opciones coincidió con fuerza suficiente para reportarlo,
-      y que eso no demuestra que no haya relación.
+    - Presenta un hallazgo sobre una opción así:
+      “De [el grupo], el X% eligió ‘B’ en Pm (Y de Z), frente al W% de todos los demás (V de U).”
+      X, Y y Z son &quot;percent&quot;, &quot;count&quot; y &quot;of&quot; de &quot;inGroup&quot;; W, V y U son los de &quot;everyoneElse&quot;.
+    - Presenta un hallazgo sobre una calificación así:
+      “[El grupo] dio a Pm un promedio de X (Z encuestados), frente a W de todos los demás (U encuestados).”
+    - Describe cada grupo con palabras, por ejemplo mujeres de 60 años o más.
+      Describe un grupo por respuesta como quienes eligieron ‘A’ en Pn y respondieron Pm, ya que las cifras excluyen a quienes omitieron Pm.
+    - Presenta los hallazgos como patrones por explorar, nunca como causas. No hagas ninguna otra comparación entre grupos.
+    - Si &quot;groupFindings&quot; está vacío, indica que ninguna diferencia entre grupos fue lo bastante fuerte para reportarla,
+      y que eso no demuestra que no haya ninguna. Con menos de 30 &quot;respondents&quot;, indica que hubo muy pocos para comparar grupos.
 
   3. RECOMENDACIONES E INSIGHTS
     - &quot;scorecards&quot; agrupa preguntas consecutivas calificadas en la misma escala. Señala los resultados más débiles de cada grupo.

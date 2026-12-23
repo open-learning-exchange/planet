@@ -40,7 +40,7 @@ describe('chat socket', () => {
       await new Promise((resolve) => setTimeout(resolve, 70000));
       send({ 'type': 'thinking', 'text': 'Reading' });
       send({ 'type': 'partial', 'response': 'Analy' });
-      return 'Analysis';
+      return { 'text': 'Analysis', 'truncated': true };
     });
     const ws = openSocket();
 
@@ -52,16 +52,18 @@ describe('chat socket', () => {
     expect(sent(ws)).toEqual([
       { 'type': 'thinking', 'text': 'Reading' },
       { 'type': 'partial', 'response': 'Analy' },
-      { 'type': 'final', 'completionText': 'Analysis' }
+      { 'type': 'final', 'completionText': 'Analysis', 'truncated': true }
     ]);
     expect(ws.ping).toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(60000);
     expect(ws.ping).toHaveBeenCalledTimes(2);
   });
 
-  it('saves a turn sent without the flag, as before, and sends its citations with the final frame', async () => {
+  it('saves a turn sent without the flag, as before, and sends its citations and cut-off flag with the final frame', async () => {
     const citations = [ { 'title': 'guide.pdf', 'startPage': 2, 'endPage': 2, 'quote': 'Hello' } ];
-    mocks.chat.mockResolvedValue({ 'completionText': 'Hello', citations, 'couchSaveResponse': { 'id': 'chat-1', 'rev': '1-a' } });
+    mocks.chat.mockResolvedValue({
+      'completionText': 'Hello', citations, 'truncated': false, 'couchSaveResponse': { 'id': 'chat-1', 'rev': '1-a' }
+    });
     const ws = openSocket();
 
     ws.emit('message', Buffer.from(JSON.stringify({ 'content': 'Hi' })));
@@ -70,7 +72,7 @@ describe('chat socket', () => {
     expect(mocks.chatNoSave).not.toHaveBeenCalled();
     expect(mocks.chat).toHaveBeenCalledWith({ 'content': 'Hi' }, amara, true, expect.any(Function));
     expect(sent(ws)).toEqual([
-      { 'type': 'final', 'completionText': 'Hello', citations, 'couchDBResponse': { 'id': 'chat-1', 'rev': '1-a' } }
+      { 'type': 'final', 'completionText': 'Hello', citations, 'truncated': false, 'couchDBResponse': { 'id': 'chat-1', 'rev': '1-a' } }
     ]);
   });
 });

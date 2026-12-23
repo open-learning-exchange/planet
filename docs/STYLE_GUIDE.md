@@ -100,11 +100,6 @@ $screen-sm: 780px;   // Small screen breakpoint
 $screen-xs: 480px;   // Extra small screen breakpoint
 ```
 
-Components can override these for specific needs using the `screen-sizes` mixin:
-```scss
-@include screen-sizes($screen-md: 1200px, $screen-sm: 780px);
-```
-
 ### Reusability
 We would like to make our classes reusable across components when possible.  When creating a new class, make sure to consider if this can be used across current or in development components.  If so, please create the class in the `styles.scss` file.
 

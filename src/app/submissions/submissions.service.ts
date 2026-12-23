@@ -432,13 +432,18 @@ export class SubmissionsService {
     }
   }
 
-  async buildAnalysisSection(exam, updatedSubmissions, docContent) {
-    const analysisPayload = await this.analyseResponses(exam, updatedSubmissions);
+  async buildAnalysisSection(exam, updatedSubmissions, docContent, teamNames: Map<string, string>) {
+    const analysisPayload = await this.analyseResponses(exam, updatedSubmissions, teamNames);
     this.setHeader(docContent, $localize`AI Analysis`);
     docContent.push({
       html: this.markdownRenderer.render(normalizeMarkdownWhitespace(analysisPayload.chat), '', 'chat'),
       margin: [ 0, 10, 0, 10 ]
     });
+    if (analysisPayload.truncated) {
+      docContent.push({
+        text: $localize`The AI reached its length limit, so this reply is cut off.`, italics: true, margin: [ 0, 0, 0, 10 ]
+      });
+    }
   }
 
   async exportSurveyPdf(
@@ -457,7 +462,7 @@ export class SubmissionsService {
         await this.buildChartSection(survey, submissions, docContent);
       }
       if (includeAnalysis) {
-        await this.buildAnalysisSection(survey, submissions, docContent);
+        await this.buildAnalysisSection(survey, submissions, docContent, teamNames);
       }
       if (includeResponses) {
         const planets = attachNamesToPlanets(await firstValueFrom(this.managerService.getChildPlanets(true)));
@@ -549,11 +554,16 @@ export class SubmissionsService {
     }
   }
 
-  async analyseResponses(survey: any, submissions: any[]) {
+  async analyseResponses(survey: any, submissions: any[], teamNames: Map<string, string>) {
     let response;
     try {
       const language = new Intl.DisplayNames(this.localeId, { type: 'language' }).of(this.localeId);
-      const payload = JSON.stringify(surveyAnalysisPayload(survey, submissions));
+      const savedNames = submissions.filter(({ team }) => team?.name).map(({ team }): [ string, string ] => [ team._id, team.name ]);
+      const allNames = new Map([ ...savedNames, ...teamNames ]);
+      const payload = JSON.stringify(surveyAnalysisPayload(survey, submissions, submission => {
+        const id = submissionTeamId(submission);
+        return { id, name: allNames.get(id) };
+      }));
       const status = this.dialogsLoadingService.status;
       const final = await lastValueFrom(this.chatService.streamPrompt({
         content: surveyAnalysisPrompt(language, payload),
@@ -563,7 +573,7 @@ export class SubmissionsService {
         finalize(() => status.set(null)),
         filter(message => message.type === 'final')
       ));
-      response = { chat: final.completionText };
+      response = { chat: final.completionText, truncated: final.truncated };
 
       this.planetMessageService.showMessage($localize`AI analysis completed successfully.`);
     } catch (error) {

@@ -94,9 +94,9 @@ const sanitizeTeam = (team: TeamDoc) => ({
   'type': team.type || 'team'
 });
 
-const isValidAnswer = (answer: any) => {
+const isValidAnswer = (answer: any): boolean => {
   if (Array.isArray(answer)) {
-    return answer.length > 0;
+    return answer.length > 0 && answer.every(isValidAnswer);
   }
   return answer !== undefined && answer !== null && answer !== '';
 };
@@ -172,6 +172,7 @@ const buildPublicSubmission = (
     'grade': 0,
     'status': 'complete',
     'team': sanitizeTeam(team),
+    'app': 'public-link',
     'source': configuration.code,
     'parentCode': configuration.parentCode,
     'startTime': now,
