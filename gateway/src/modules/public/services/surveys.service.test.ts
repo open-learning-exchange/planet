@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Request } from 'express';
 
@@ -17,6 +19,10 @@ vi.mock('../../../services/config.service', () => ({ 'getCurrentConfiguration': 
 
 import { HttpError } from '../../../middleware/errors';
 import { createPublicSurveySubmission, getPublicSurvey } from './surveys.service';
+
+const answerShapes: Array<{ shape: string; value: unknown; answered: boolean }> = JSON.parse(
+  readFileSync(join(__dirname, '../../../../../src/app/exams/exams-take/exam-answer.shapes.json'), 'utf8')
+);
 
 const well = { 'id': 'a', 'text': 'Well' };
 const tap = { 'id': 'b', 'text': 'Tap' };
@@ -72,6 +78,15 @@ describe('public surveys', () => {
     expect(read.status).toHaveBeenCalledWith(404);
     expect(submit.status).toHaveBeenCalledWith(404);
     expect(mocks.insertSubmission).not.toHaveBeenCalled();
+  });
+
+  it.each(answerShapes)('takes $shape as answered: $answered', async ({ value, answered }) => {
+    mocks.insertSubmission.mockResolvedValue({ 'id': 'submission-1', 'rev': '1-a' });
+    const res = response();
+
+    await createPublicSurveySubmission(request({ 'questionsVersion': await openForm(), 'answers': [ value, '4' ] }), res);
+
+    expect(res.status).toHaveBeenCalledWith(answered ? 201 : 400);
   });
 
   it.each([
