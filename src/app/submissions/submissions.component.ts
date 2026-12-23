@@ -48,7 +48,7 @@ import { AnswerPick, SubmissionsResultsComponent } from './submissions-results.c
 import { SubmissionsDataComponent } from './submissions-data.component';
 import { SubmissionsOverviewComponent } from './submissions-overview.component';
 import { AnswerFilter, AnswerQuestion, SurveyAnswerFiltersComponent } from './survey-answer-filters.component';
-import { chartableQuestionIndexes, choiceOptions, choicePicker } from './survey-aggregates';
+import { answerMatcher, answerOptions, chartableQuestionIndexes } from './survey-aggregates';
 import { markCollected } from './survey-group-findings';
 import { CoursesService } from '../courses/courses.service';
 import { endOfDay, startOfDay } from '../manager-dashboard/reports/reports.utils';
@@ -303,8 +303,10 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
       survey => {
         this.survey = survey;
         this.chartedQuestions = chartableQuestionIndexes(survey.questions);
-        this.answerQuestions = survey.questions.flatMap((question, index) => [ 'select', 'selectMultiple' ].includes(question.type) ?
-          [ { index, title: this.submissionsService.questionTitle(question, index), choices: choiceOptions(question) } ] : []);
+        this.answerQuestions = this.chartedQuestions.map(index => {
+          const question = survey.questions[index];
+          return { index, title: this.submissionsService.shortQuestionTitle(question, index), choices: answerOptions(question) };
+        });
         this.setSurveyAnswers(this.surveyAnswers);
         this.submissions.filter = this.submissions.filter || ' ';
         this.setActiveFilters();
@@ -451,10 +453,9 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
     this.surveyAnswers = this.survey ? answers
       .map(answer => ({ ...answer, choiceIds: this.pickedChoices(answer).map(({ id }) => id) }))
       .filter(answer => answer.choiceIds.length) : answers;
-    this.answerMatchers = this.survey ? this.surveyAnswers.map(answer => {
-      const pick = choicePicker(this.survey.questions[answer.question]);
-      const labels = new Set(this.pickedChoices(answer).map(choice => choice.text));
-      return submission => pick(submission.answers?.[answer.question]).some(label => labels.has(label));
+    this.answerMatchers = this.survey ? this.surveyAnswers.map(({ question, choiceIds }) => {
+      const matches = answerMatcher(this.survey.questions[question], choiceIds);
+      return submission => matches(submission.answers?.[question]);
     }) : [];
   }
 

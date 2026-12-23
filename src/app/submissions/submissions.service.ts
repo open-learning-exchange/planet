@@ -27,6 +27,7 @@ import { answerText, isAnswered } from '../exams/exams-take/exam-answer.helpers'
 import { ManagerService } from '../manager-dashboard/manager.service';
 import { attachNamesToPlanets, codeToPlanetName, fullLabel } from '../manager-dashboard/reports/reports.utils';
 import { environment } from '../../environments/environment';
+import { questionLabel } from '../exams/exams.utils';
 import { aggregateSurvey, isChartable, percent } from './survey-aggregates';
 import { surveyAnalysisPayload } from './survey-analysis';
 import { SurveyChart, questionChart } from './survey-charts';
@@ -387,8 +388,12 @@ export class SubmissionsService {
     for (const aggregate of aggregateSurvey(exam.questions, updatedSubmissions).questions.filter(isChartable)) {
       const body = this.markdownRenderer.render(normalizeMarkdownWhitespace(exam.questions[aggregate.index].body), this.imageHost);
       docContent.push({ ...pageBreak, html: `<strong>${aggregate.index + 1}:</strong> ${body}` });
-      const image = await this.generateChartImage(questionChart(aggregate, updatedSubmissions.length));
+      const chart = questionChart(aggregate, updatedSubmissions.length);
+      const image = await this.generateChartImage(chart);
       docContent.push({ image, width: aggregate.type === 'ratingScale' ? 300 : 250, alignment: 'center', margin: [ 0, 10, 0, 10 ] });
+      if (aggregate.answered === 0) {
+        docContent.push({ text: chart.summary, alignment: 'center' });
+      }
       if (aggregate.type === 'selectMultiple') {
         const { answered, selections } = aggregate;
         const tableData = [
@@ -493,6 +498,10 @@ export class SubmissionsService {
 
   questionTitle(question, index: number) {
     return `${index + 1}: ${this.markdownRenderer.toPlainText(question.body).replace(/\s+/g, ' ')}`;
+  }
+
+  shortQuestionTitle(question, index: number) {
+    return `${index + 1}: ${questionLabel(this.markdownRenderer, question.body)}`;
   }
 
   responseHtml(survey, submission, index: number, planets: any[], teamNames: Map<string, string>) {

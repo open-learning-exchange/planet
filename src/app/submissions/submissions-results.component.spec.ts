@@ -52,7 +52,10 @@ describe('SubmissionsResultsComponent', () => {
       labels: [ [ '1', 'Poor' ], '2', [ '3', 'Good' ] ], options: { scales: { x: { ticks: { autoSkip: false } } } }
     });
     expect(select.picks.map(pick => [ pick.choiceId, pick.count ])).toEqual([ [ 'a', 2 ], [ 'b', 1 ] ]);
-    expect(ratingScale.picks).toEqual([]);
+    expect(ratingScale.picks.map(pick => [ pick.choiceId, pick.label, pick.count ]))
+      .toEqual([ [ '1', '1', 0 ], [ '2', '2', 1 ], [ '3', '3', 2 ] ]);
+    expect(labelledScale.picks.map(pick => [ pick.choiceId, pick.label ])).toEqual([ [ '1', '1 Poor' ], [ '2', '2' ], [ '3', '3 Good' ] ]);
+    expect(results().textQuestions).toBe(1);
   });
 
 });

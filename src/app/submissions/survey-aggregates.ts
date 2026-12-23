@@ -59,6 +59,12 @@ export const choiceOptions = (question): { id: string, text: string }[] => [
   ...(question.hasOtherOption ? [ { id: 'other', text: $localize`Other` } ] : [])
 ];
 
+export const answerOptions = (question): { id: string, text: string }[] => question.type === 'ratingScale' ?
+  Array.from({ length: scaleMaxOf(question) }, (_, point) => ({
+    id: `${point + 1}`, text: `${point + 1} ${question.scaleLabels?.[point] ?? ''}`.trim()
+  })) :
+  choiceOptions(question);
+
 const groupedTexts = (texts: any[]): Count[] => {
   const counts = new Map<string, number>();
   texts.map(text => `${text ?? ''}`.trim()).filter(text => text).forEach(text => counts.set(text, (counts.get(text) ?? 0) + 1));
@@ -83,6 +89,17 @@ export const choicePicker = (question): (answer) => string[] => {
   // myPlanet Lite saves a translated label with the original choice id
   const label = selection => isOther(selection) ? other : textById.get(selection.id) ?? selection.text ?? selection;
   return answer => [ ...new Set<string>(selectionsOf(answer).map(label)) ];
+};
+
+const ratingOf = (answer): string | undefined => answer?.value?.toString();
+
+export const answerMatcher = (question, optionIds: string[]): (answer) => boolean => {
+  if (question.type === 'ratingScale') {
+    return answer => optionIds.includes(ratingOf(answer));
+  }
+  const pick = choicePicker(question);
+  const labels = new Set(choiceOptions(question).filter(({ id }) => optionIds.includes(id)).map(({ text }) => text));
+  return answer => pick(answer).some(label => labels.has(label));
 };
 
 const otherAnswers = (question, index: number, submissions: any[]): Count[] => {
@@ -116,7 +133,7 @@ const ratingAggregate = (question, index: number, submissions: any[]): RatingAgg
   let answered = 0;
   let sum = 0;
   submissions.forEach(submission => {
-    const value = submission.answers[index]?.value?.toString();
+    const value = ratingOf(submission.answers[index]);
     const point = counts.find(({ label }) => label === value);
     if (point) {
       point.count++;

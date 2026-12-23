@@ -109,7 +109,7 @@ describe('SubmissionsComponent', () => {
       snapshot: { paramMap: { get: (key: string) => ({ surveyId: 'survey-1' })[key] ?? null }, data: {} },
       queryParamMap
     } as any,
-    { submissionsUpdated$: new Subject(), updateSubmissions: vi.fn(), questionTitle: () => '' } as any,
+    { submissionsUpdated$: new Subject(), updateSubmissions: vi.fn(), shortQuestionTitle: () => '' } as any,
     {} as any,
     { requestCourses: vi.fn(), coursesListener$: () => new Subject() } as any,
     { configuration: {} } as any,
@@ -279,6 +279,19 @@ describe('SubmissionsComponent', () => {
     component.activeFilters[1].clear();
     expect(component.submissions.filteredData.map((s: any) => s._id))
       .toEqual([ 'planet', 'lite', 'myplanet', 'typed-other', 'well-only' ]);
+  });
+
+  it('filters by rating points, naming each point by its label', () => {
+    const survey = { questions: [ { type: 'ratingScale', body: 'Water?', scaleMax: 5, scaleLabels: [ 'Bad', '', '', 'Good', '' ] } ] };
+    const component = createResultsComponent(new BehaviorSubject(convertToParamMap({ answer: [ '1:4', '1:5', '1:9' ] })));
+    (component as any).couchService.get = () => of(survey);
+    component.ngOnInit();
+    component.submissions.data = [ '5', 4, '1', '' ].map(value => ({
+      _id: `rated-${value}`, type: 'survey', status: 'complete', parent: { name: 'Survey' }, answers: [ { value } ]
+    }));
+
+    expect(component.submissions.filteredData.map((s: any) => s._id)).toEqual([ 'rated-5', 'rated-4' ]);
+    expect(component.activeFilters.map(filter => filter.label)).toEqual([ 'Q1: 4 Good, 5' ]);
   });
 
   it('shows a team only its own survey\'s answers, with no team column, picker or url team filter', () => {

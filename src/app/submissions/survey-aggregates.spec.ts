@@ -1,4 +1,4 @@
-import { aggregateSurvey, chartLabels, isChartable, percent } from './survey-aggregates';
+import { aggregateSurvey, answerMatcher, answerOptions, chartLabels, isChartable, percent } from './survey-aggregates';
 
 describe('survey aggregates', () => {
   const answers = (...values: any[]) => ({ answers: values.map(value => value === undefined ? undefined : { value }) });
@@ -71,6 +71,15 @@ describe('survey aggregates', () => {
     const [ rating ] = aggregateSurvey(questions, [ answers('1') ]).questions.filter(isChartable);
 
     expect(chartLabels(rating)).toEqual([ [ '1', 'Not willing', 'at all' ], '2', [ '3', 'Willing' ] ]);
+  });
+
+  it('matches a rating on its point, saved as text or a number, and shows the point label only in the option', () => {
+    const question = { type: 'ratingScale', scaleMax: 3, scaleLabels: [ 'Poor', '', 'Good' ] };
+    const matches = answerMatcher(question, [ '1', '3' ]);
+
+    expect(answerOptions(question)).toEqual([ { id: '1', text: '1 Poor' }, { id: '2', text: '2' }, { id: '3', text: '3 Good' } ]);
+    expect([ { value: '3' }, { value: 1 }, { value: '2' }, { value: '' }, undefined ].map(matches))
+      .toEqual([ true, true, false, false, false ]);
   });
 
   it('groups text answers by identical text, most frequent first', () => {
