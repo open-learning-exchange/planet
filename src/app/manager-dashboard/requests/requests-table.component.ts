@@ -163,7 +163,10 @@ export class RequestsTableComponent implements OnChanges, AfterViewInit, OnDestr
     // Return a function with community on its scope to pass to delete dialog
     const { _id: id, _rev: rev } = community;
     return {
-      request: this.pipeRemovePlanetUser(this.couchService.delete(`${this.dbName}/${id}?rev=${rev}`), community),
+      request: this.pipeRemovePlanetUser(
+        this.removeNameDocs(community).pipe(switchMap(() => this.couchService.delete(`${this.dbName}/${id}?rev=${rev}`))),
+        community
+      ),
       onNext: ([ data, userRes ]) => {
         this.requestUpdate.emit();
         this.editDialog.close();
@@ -186,6 +189,12 @@ export class RequestsTableComponent implements OnChanges, AfterViewInit, OnDestr
       this.addDeleteObservable(user, '_users/'),
       this.addDeleteObservable(shelf, 'shelf/')
     ])));
+  }
+
+  removeNameDocs(community) {
+    return this.couchService.findAll(this.dbName, findDocuments({ docType: 'parentName', planetId: community._id })).pipe(
+      switchMap((nameDocs: any[]) => this.couchService.bulkDocs(this.dbName, nameDocs.map(doc => ({ ...doc, _deleted: true }))))
+    );
   }
 
   // Gives the requesting user the 'learner' role & access to all DBs (as of April 2018)
