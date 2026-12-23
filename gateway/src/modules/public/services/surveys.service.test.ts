@@ -20,7 +20,6 @@ vi.mock('../../../services/config.service', () => ({ 'getCurrentConfiguration': 
 import { HttpError } from '../../../middleware/errors';
 import { createPublicSurveySubmission, getPublicSurvey } from './surveys.service';
 
-// The gateway can't import from src/app, so it reads the client's table to keep the two rules the same
 const answerShapes: Array<{ shape: string; value: unknown; answered: boolean }> = JSON.parse(
   readFileSync(join(__dirname, '../../../../../src/app/exams/exams-take/exam-answer.shapes.json'), 'utf8')
 );
