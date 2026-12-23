@@ -38,6 +38,8 @@ export interface SurveyAggregates {
   scorecards: ScorecardRun[];
 }
 
+export const submissionTeamId = (submission): string | null => submission.team?._id ?? submission.parent?.teamId ?? null;
+
 const chartableTypes = [ 'select', 'selectMultiple', 'ratingScale' ];
 
 export const isChartable = (aggregate: QuestionAggregate): aggregate is ChoiceAggregate | RatingAggregate =>

@@ -2,32 +2,26 @@ import { TestBed } from '@angular/core/testing';
 
 import { MarkdownRenderService } from '@shared/markdown/markdown-render.service';
 
-import { SubmissionsOverviewComponent } from './submissions-overview.component';
+import { surveyOverview } from './survey-overview';
 
-describe('SubmissionsOverviewComponent', () => {
-  const overview = (questions: any[], submissions: any[]) => {
-    const component = new SubmissionsOverviewComponent(TestBed.inject(MarkdownRenderService));
-    component.survey = { questions };
-    component.submissions = submissions;
-    component.ngOnChanges();
-    return component;
-  };
+describe('surveyOverview', () => {
+  const overview = (questions: any[], submissions: any[]) => surveyOverview(questions, submissions, TestBed.inject(MarkdownRenderService));
   const response = (fields: object, ...values: any[]) => (
     { user: {}, source: 'planet-1', lastUpdateTime: 1, answers: values.map(value => ({ value })), ...fields }
   );
 
   it('counts submitters by account, keeping responses without an account or a team apart', () => {
-    const component = overview([], [
+    const totals = overview([], [
       response({ user: { name: 'ann' }, app: 'myplanet-lite', lastUpdateTime: 30, team: { _id: 'team-1' } }),
       response({ user: { name: 'ann' }, app: 'myplanet-lite', lastUpdateTime: 10, parent: { teamId: 'team-2' } }),
       response({ user: { name: 'ann' }, source: 'planet-2', lastUpdateTime: 20 }),
       response({ user: { age: 30 }, app: 'public-link', lastUpdateTime: 20, team: { _id: 'team-1' } })
     ]);
 
-    expect(component).toMatchObject({
+    expect(totals).toMatchObject({
       submitters: 2, withoutAccount: 1, teams: 2, withoutTeam: 1, firstSubmitted: 10, lastSubmitted: 30
     });
-    expect(component.sources).toEqual([
+    expect(totals.sources).toEqual([
       { label: 'myPlanet Lite', count: 2 }, { label: 'Planet', count: 1 }, { label: 'Public link', count: 1 }
     ]);
   });

@@ -27,7 +27,7 @@ import { answerText, isAnswered } from '../exams/exams-take/exam-answer.helpers'
 import { ManagerService } from '../manager-dashboard/manager.service';
 import { attachNamesToPlanets, codeToPlanetName, fullLabel } from '../manager-dashboard/reports/reports.utils';
 import { environment } from '../../environments/environment';
-import { aggregateSurvey, isChartable, percent } from './survey-aggregates';
+import { aggregateSurvey, isChartable, percent, submissionTeamId } from './survey-aggregates';
 import { surveyAnalysisPayload } from './survey-analysis';
 import { SurveyChart, questionChart } from './survey-charts';
 
@@ -36,8 +36,6 @@ export interface SurveyPdfOptions extends DialogFormValueMap {
   includeResponses: boolean;
   includeAnalysis: boolean;
 }
-
-export const submissionTeamId = (submission): string | null => submission.team?._id ?? submission.parent?.teamId ?? null;
 
 @Injectable({
   providedIn: 'root'

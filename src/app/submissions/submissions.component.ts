@@ -43,12 +43,12 @@ import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { SearchFieldComponent } from '@shared/search/search-field.component';
 import { formatDate, parseDate } from '@shared/utils';
 
-import { SubmissionsService, SurveyPdfOptions, submissionTeamId } from './submissions.service';
+import { SubmissionsService, SurveyPdfOptions } from './submissions.service';
 import { AnswerPick, SubmissionsResultsComponent } from './submissions-results.component';
 import { SubmissionsDataComponent } from './submissions-data.component';
 import { SubmissionsOverviewComponent } from './submissions-overview.component';
 import { AnswerFilter, AnswerQuestion, SurveyAnswerFiltersComponent } from './survey-answer-filters.component';
-import { chartableQuestionIndexes, choiceOptions, choicePicker } from './survey-aggregates';
+import { chartableQuestionIndexes, choiceOptions, choicePicker, submissionTeamId } from './survey-aggregates';
 import { markCollected } from './survey-group-findings';
 import { CoursesService } from '../courses/courses.service';
 import { endOfDay, startOfDay } from '../manager-dashboard/reports/reports.utils';
