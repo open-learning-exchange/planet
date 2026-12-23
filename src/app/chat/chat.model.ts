@@ -62,6 +62,15 @@ export interface Message {
   truncated?: boolean;
 }
 
+export interface ChatTurn extends Omit<Message, 'id'> {
+  error?: boolean;
+  thinking?: string;
+  thinkingStep?: string;
+  thinkingTime?: string;
+  thinkingLive?: boolean;
+  thinkingOpen?: boolean;
+}
+
 export type ChatStreamMessage =
   | { type: 'partial', response: string }
   | { type: 'thinking', text: string }

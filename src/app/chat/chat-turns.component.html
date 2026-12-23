@@ -1,0 +1,44 @@
+@for (turn of turns; track $index) {
+  <div>
+    <planet-markdown class="conversation-query" [content]="turn.query" profile="chat"></planet-markdown>
+    @if (turn.thinking) {
+      <div class="conversation-thinking">
+        <button type="button" class="thinking-header" [attr.aria-expanded]="!!turn.thinkingOpen" (click)="turn.thinkingOpen = !turn.thinkingOpen">
+          <mat-icon>lightbulb_outline</mat-icon>
+          @if (turn.thinkingLive) {
+            <span class="thinking-label" i18n>Thinking</span>
+            <span class="thinking-step">· {{ turn.thinkingStep }}</span>
+            <span>{{ turn.thinkingTime }}</span>
+          } @else {
+            <span class="thinking-step" i18n>Thought for {{ turn.thinkingTime }}</span>
+          }
+          <mat-icon>{{ turn.thinkingOpen ? 'expand_less' : 'expand_more' }}</mat-icon>
+        </button>
+        @if (turn.thinkingOpen) {
+          <div class="thinking-tail"><div>{{ turn.thinking }}</div></div>
+        }
+      </div>
+    }
+    @if (turn.response) {
+      <planet-markdown [ngClass]="{'conversation-error': turn.error, 'conversation-response': !turn.error}" [content]="turn.response" profile="chat"></planet-markdown>
+    }
+    @if (turn.truncated) {
+      <p class="conversation-truncated" i18n>This reply was cut off because it reached a length or time limit.</p>
+    }
+    @if (turn.citations?.length) {
+      <p class="conversation-sources">
+        <span i18n>Sources:</span>
+        @for (citation of turn.citations; track $index) {
+          <span class="conversation-source" [matTooltip]="citation.quote" [attr.tabindex]="citation.quote ? 0 : null">
+            {{ citation.title }}
+            @if (citation.startPage && citation.startPage === citation.endPage) {
+              <ng-container i18n>p. {{ citation.startPage }}</ng-container>
+            } @else if (citation.startPage) {
+              <ng-container i18n>pp. {{ citation.startPage }}–{{ citation.endPage }}</ng-container>
+            }
+          </span>
+        }
+      </p>
+    }
+  </div>
+}

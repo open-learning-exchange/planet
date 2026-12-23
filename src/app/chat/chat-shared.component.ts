@@ -4,15 +4,15 @@ import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 
 import { AiChatService } from '@shared/ai/ai-chat.service';
-import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.component';
 import { TimeAgoPipe } from '@shared/text/time-ago.pipe';
 
 import { SharedChat } from './chat.model';
+import { ChatTurnsComponent } from './chat-turns.component';
 
 @Component({
   templateUrl: './chat-shared.component.html',
   styleUrls: [ './chat-shared.component.scss' ],
-  imports: [ MatButton, MatIcon, PlanetMarkdownComponent, TimeAgoPipe ]
+  imports: [ ChatTurnsComponent, MatButton, MatIcon, TimeAgoPipe ]
 })
 export class ChatSharedComponent implements OnInit {
   shareId: string;
