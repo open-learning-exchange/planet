@@ -241,7 +241,7 @@ describe('SubmissionsService survey exports', () => {
   });
 
   const exportPdf = (options: SurveyPdfOptions) =>
-    service.exportSurveyPdf(exam, [ submissionWithEmbeddedTeam ], options, '', new Map());
+    service.exportSurveyPdf(exam, [ submissionWithEmbeddedTeam ], options, '', new Map(), null);
   const pdfContent = () => pdfService.download.mock.lastCall[0].content;
 
   it('exports the charts without a section per response by default', async () => {
@@ -260,6 +260,22 @@ describe('SubmissionsService survey exports', () => {
     await exportPdf({ includeCharts: false, includeResponses: true, includeAnalysis: false });
 
     expect(buildCharts).not.toHaveBeenCalled();
+  });
+
+  it('explains percentages over 100% under a compared pick-several chart, in place of the overall breakdown', async () => {
+    vi.spyOn(service, 'generateChartImage').mockResolvedValue('image');
+    const survey = { questions: [ { type: 'selectMultiple', body: 'Water?', choices: [ { id: 'well', text: 'Well' } ] } ] };
+    const submissions = [ { answers: [ { value: [ { id: 'well', text: 'Well' } ] } ] } ];
+    const byTeam = { value: 'team', label: 'Team', groups: [ { key: 'a', label: 'A' } ], keyOf: () => 'a' };
+    const compared: any[] = [];
+    const overall: any[] = [];
+
+    await service.buildChartSection(survey, submissions, compared, byTeam);
+    await service.buildChartSection(survey, submissions, overall, null);
+
+    expect(compared.at(-1).text).toContain('more than 100%');
+    expect(compared.some(({ stack }) => stack)).toBe(false);
+    expect(overall.some(({ stack }) => stack)).toBe(true);
   });
 
   it('adds one section per response, headed by who submitted it, when asked', async () => {
@@ -290,7 +306,7 @@ describe('SubmissionsService survey exports', () => {
 
   it('hands the survey description over as markdown', async () => {
     await service.exportSurveyPdf({ ...exam, description: '## Welcome' }, [ submissionWithEmbeddedTeam ],
-      { includeCharts: false, includeResponses: false, includeAnalysis: false }, '', new Map());
+      { includeCharts: false, includeResponses: false, includeAnalysis: false }, '', new Map(), null);
 
     expect(pdfContent()).toContainEqual({ markdown: '## Welcome' });
   });

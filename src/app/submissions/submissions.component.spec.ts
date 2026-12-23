@@ -109,7 +109,7 @@ describe('SubmissionsComponent', () => {
       snapshot: { paramMap: { get: (key: string) => ({ surveyId: 'survey-1' })[key] ?? null }, data: {} },
       queryParamMap
     } as any,
-    { submissionsUpdated$: new Subject(), updateSubmissions: vi.fn(), questionTitle: () => '' } as any,
+    { submissionsUpdated$: new Subject(), updateSubmissions: vi.fn(), questionTitle: () => '', shortQuestionTitle: () => '1: Age?' } as any,
     {} as any,
     { requestCourses: vi.fn(), coursesListener$: () => new Subject() } as any,
     { configuration: {} } as any,
@@ -215,7 +215,7 @@ describe('SubmissionsComponent', () => {
 
     component.setSurveyFilter({ from: new Date(2026, 10, 10), teamId: '' });
     expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
-      queryParams: { view: null, from: '2026-11-10', to: null, team: null, answer: [] },
+      queryParams: { view: null, from: '2026-11-10', to: null, team: null, compare: null, answer: [] },
       replaceUrl: true
     }));
 
@@ -279,6 +279,31 @@ describe('SubmissionsComponent', () => {
     component.activeFilters[1].clear();
     expect(component.submissions.filteredData.map((s: any) => s._id))
       .toEqual([ 'planet', 'lite', 'myplanet', 'typed-other', 'well-only' ]);
+  });
+
+  it('compares by team or by a question from the url, never together with one team\'s filter', () => {
+    const query = new BehaviorSubject(convertToParamMap({ compare: 'team', team: 'team-a' }));
+    const component = createResultsComponent(query);
+    const router = (component as any).router;
+    const urlParams = () => router.navigate.mock.lastCall[1].queryParams;
+    const survey = { questions: [ { type: 'select', body: 'Age?', choices: [ { id: 'old', text: 'Old' } ] } ] };
+    (component as any).couchService.get = () => of(survey);
+    component.ngOnInit();
+    expect(component.surveyFilter.teamId).toBe('');
+    expect(component.comparisons.map(({ value }) => value)).toEqual([ 'q1' ]);
+
+    (component as any).loadTeamNames([ { team: { _id: 'team-b', name: 'B' } }, { team: { _id: 'team-a', name: 'A' } } ]);
+    expect(component.comparison).toMatchObject({ value: 'team', groups: [ { label: 'A' }, { label: 'B' } ] });
+
+    component.setSurveyFilter({ teamId: 'team-a' });
+    expect(component.comparison).toBeNull();
+    expect(urlParams()).toMatchObject({ team: 'team-a', compare: null });
+
+    component.setCompareBy('q1');
+    expect(urlParams()).toMatchObject({ team: 'team-a', compare: 'q1' });
+
+    component.setCompareBy('team');
+    expect(urlParams()).toMatchObject({ team: null, compare: 'team' });
   });
 
   it('shows a team only its own survey\'s answers, with no team column, picker or url team filter', () => {

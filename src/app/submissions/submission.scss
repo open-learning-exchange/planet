@@ -79,3 +79,12 @@
     display: none;
   }
 }
+
+.survey-compare span {
+  display: inline-block;
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  white-space: nowrap;
+}

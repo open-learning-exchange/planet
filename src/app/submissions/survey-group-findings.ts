@@ -4,7 +4,7 @@ import { ageFromUser } from '@shared/utils';
 import { QuestionAggregate, choicePicker, isChartable, percent, rounded } from './survey-aggregates';
 
 const maxFindings = 30;
-const minGroupSize = 15;
+export const minGroupSize = 15;
 const minExpectedUncommonRatings = 5;
 const maxChanceOfFalseFinding = 0.05;
 const ageRanges = [

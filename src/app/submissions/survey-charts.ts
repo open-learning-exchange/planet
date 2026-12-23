@@ -4,7 +4,11 @@ import { LabelledDataset } from '@shared/charts/chart-value-labels';
 import { PlanetChartType, chartColors } from '@shared/charts/chart.utils';
 import { styleVariables, truncateText } from '@shared/utils';
 
-import { ChoiceAggregate, RatingAggregate, chartLabels, percent } from './survey-aggregates';
+import {
+  ChoiceAggregate, QuestionAggregate, RatingAggregate, aggregateSurvey, chartLabels, isChartable, percent, wrapWords
+} from './survey-aggregates';
+import { SurveyComparison, surveyGroups } from './survey-comparison';
+import { minGroupSize } from './survey-group-findings';
 
 export interface SurveyChart {
   type: PlanetChartType;
@@ -12,9 +16,17 @@ export interface SurveyChart {
   datasets: LabelledDataset[];
   options: ChartOptions;
   summary: string;
+  height?: number;
+}
+
+interface GroupAggregate {
+  label: string;
+  aggregate: QuestionAggregate;
 }
 
 const ratingColor = styleVariables.chartPalette[0];
+const groupBarHeight = 15;
+const labelLineHeight = 15;
 
 const summaryLines = (mean: string | null, answeredBy: string, gapBelow: number): ChartOptions['plugins'] => ({
   title: { display: mean !== null, text: mean ?? '', font: { size: 15, weight: 'bold' }, color: 'black' },
@@ -66,5 +78,76 @@ export const questionChart = (aggregate: ChoiceAggregate | RatingAggregate, resp
           ...summaryLines(mean, answeredBy, 8)
         }
       }
+  };
+};
+
+const groupLabel = ({ label, aggregate }: GroupAggregate) => {
+  const { answered } = aggregate;
+  const name = truncateText(label, 30);
+  const size = answered < minGroupSize ?
+    $localize`${name}:group: (${answered}:count:, indicative)` : `${name} (${answered})`;
+  return aggregate.type === 'ratingScale' && aggregate.mean !== null ? `${size} · ${$localize`mean ${aggregate.mean}`}` : size;
+};
+
+const comparisonChart = (
+  aggregate: ChoiceAggregate | RatingAggregate, groups: GroupAggregate[], comparedBy: string, respondents: number
+): SurveyChart => {
+  const labels = chartLabels(aggregate).map(label => wrapWords(truncateText([].concat(label).join(' '), 60)));
+  const answered = groups.reduce((total, group) => total + group.aggregate.answered, 0);
+  const summary = [ $localize`Compared by ${truncateText(comparedBy, 45)}`, $localize`Answered by ${answered} of ${respondents}` ];
+  const barsHeight = labels.reduce(
+    (height, lines) => height + Math.max(groups.length * groupBarHeight, lines.length * labelLineHeight) + 12, 0
+  );
+  return {
+    type: 'bar',
+    labels,
+    datasets: groups.map((group, index) => {
+      const share = (count: number) => percent(count, group.aggregate.answered);
+      return {
+        label: groupLabel(group),
+        data: group.aggregate.counts.map(({ count }) => share(count)),
+        backgroundColor: styleVariables.chartPalette[index],
+        valueLabels: group.aggregate.counts.map(({ count }) => count ? `${share(count)}% (${count})` : '')
+      };
+    }),
+    summary: summary.join(' · '),
+    height: barsHeight + groups.length * 20 + 120,
+    options: {
+      indexAxis: 'y',
+      layout: { padding: { right: 80 } },
+      plugins: {
+        subtitle: { display: true, text: summary, padding: { bottom: 8 } },
+        tooltip: { callbacks: { label: ({ dataset, dataIndex }) => {
+          const { label, valueLabels } = dataset as LabelledDataset;
+          return `${label}: ${valueLabels[dataIndex] || '0%'}`;
+        } } }
+      },
+      scales: {
+        x: { beginAtZero: true, max: 100, title: { display: true, text: $localize`% of each group's answers` } },
+        y: { ticks: { autoSkip: false } }
+      }
+    }
+  };
+};
+
+export const surveyCharts = (questions: any[], submissions: any[], comparison: SurveyComparison | null) => {
+  const aggregates = aggregateSurvey(questions, submissions).questions.filter(isChartable);
+  if (!comparison) {
+    return { notes: [], charts: aggregates.map(aggregate => ({ aggregate, chart: questionChart(aggregate, submissions.length) })) };
+  }
+  const { groups, notes } = surveyGroups(submissions, comparison);
+  const grouped = groups.map(group => ({ label: group.label, questions: aggregateSurvey(questions, group.submissions).questions }));
+  const respondents = groups.reduce((total, group) => total + group.submissions.length, 0);
+  return {
+    notes,
+    charts: aggregates.map(aggregate => ({
+      aggregate,
+      chart: aggregate.index === comparison.question ?
+        questionChart(aggregate, submissions.length) :
+        comparisonChart(
+          aggregate, grouped.map(group => ({ label: group.label, aggregate: group.questions[aggregate.index] })),
+          comparison.label, respondents
+        )
+    }))
   };
 };

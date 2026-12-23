@@ -1,5 +1,5 @@
 @if (hasData) {
-  <div class="planet-chart">
+  <div class="planet-chart" [style.height.px]="height">
     @if (chart) {
       <div class="planet-chart-actions">
         <button mat-icon-button (click)="downloadChart()" matTooltip="Download as image" i18n-matTooltip aria-label="Download as image" i18n-aria-label>
