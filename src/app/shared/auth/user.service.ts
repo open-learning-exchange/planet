@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { switchMap, map, tap } from 'rxjs/operators';
+import { switchMap, map, tap, catchError } from 'rxjs/operators';
 import { of, Observable, Subject, BehaviorSubject, forkJoin, throwError } from 'rxjs';
 
 import { CouchService } from '@shared/database/couchdb.service';
@@ -187,9 +187,12 @@ export class UserService {
   }
 
   changeShelf(ids: string[], shelfName: string, type: string) {
-    const currentIds = this.shelf[shelfName];
-    const newIds: string[] = type === 'remove' ? removeFromArray(currentIds, ids) : addToArray(currentIds, ids);
-    return this.updateShelf(newIds, shelfName);
+    const save = () => {
+      const currentIds = this.shelf[shelfName];
+      const newIds: string[] = type === 'remove' ? removeFromArray(currentIds, ids) : addToArray(currentIds, ids);
+      return this.updateShelf(newIds, shelfName);
+    };
+    return save().pipe(catchError(error => error.status === 409 ? save() : throwError(() => error)));
   }
 
   updateShelf(ids: string[], shelfName: string) {
@@ -198,6 +201,16 @@ export class UserService {
     return this.couchService.put('shelf/' + this.user._id, newShelf).pipe(map((res) => {
       this.shelf = { ...newShelf, _rev: res.rev };
       return { shelf: this.shelf, countChanged };
+    }), catchError(error => error.status === 409 ?
+      this.reloadShelf().pipe(switchMap(() => throwError(() => error))) :
+      throwError(() => error)
+    ));
+  }
+
+  private reloadShelf() {
+    return this.couchService.findAll('shelf', { selector: { _id: this.user._id } }).pipe(tap(([ shelf ]: any[]) => {
+      this.skipNextShelfRefresh = false;
+      this.shelf = { ...this.emptyShelf, ...shelf };
     }));
   }
 

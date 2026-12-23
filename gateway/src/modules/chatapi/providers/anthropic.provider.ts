@@ -1,10 +1,13 @@
 import Anthropic from '@anthropic-ai/sdk';
 
+import { HttpError } from '../../../middleware/errors';
 import {
   ChatMessage, Citation, MAX_WEB_SEARCHES, ProviderChatRequest, ProviderChatResult, ProviderDocument
 } from '../models/chat.model';
 
-const MAX_TOKENS = 16000;
+// The smallest maximum output among the Claude models still offered (Haiku 4.5, Opus 4.5)
+const MAX_TOKENS = 64000;
+const LENGTH_STOP_REASONS = new Set([ 'max_tokens', 'model_context_window_exceeded' ]);
 const UNUSABLE_STOP_REASONS = new Set([ 'refusal', 'tool_use', 'pause_turn' ]);
 const THINKS_BY_DEFAULT = /^claude-[a-z]+-([5-9]|[1-9]\d)/;
 
@@ -89,8 +92,9 @@ export async function anthropicChat(client: Anthropic, request: ProviderChatRequ
     throw new Error(`AI response ended with ${message.stop_reason}`);
   }
   const text = replyText(message.content);
+  const truncated = LENGTH_STOP_REASONS.has(message.stop_reason || '');
   if (!text.trim()) {
-    throw new Error('Unexpected AI response');
+    throw truncated ? new HttpError(502, 'The AI ran out of room before it could answer') : new Error('Unexpected AI response');
   }
-  return { text, 'citations': collectCitations(message) };
+  return { text, 'citations': collectCitations(message), truncated };
 }

@@ -34,7 +34,7 @@ export interface ChatShare {
 
 export interface SharedChat {
   title: string;
-  turns: Pick<Message, 'query' | 'response' | 'citations'>[];
+  turns: Pick<Message, 'query' | 'response' | 'citations' | 'truncated'>[];
   totalTurns: number;
   live: boolean;
   sharedDate: number;
@@ -60,12 +60,13 @@ export interface Message {
   query: string;
   response: string;
   citations?: Citation[];
+  truncated?: boolean;
 }
 
 export type ChatStreamMessage =
   | { type: 'partial', response: string }
   | { type: 'thinking', text: string }
-  | { type: 'final', completionText: string, citations?: Citation[], couchDBResponse?: { id: string, rev: string } };
+  | { type: 'final', completionText: string, citations?: Citation[], truncated?: boolean, couchDBResponse?: { id: string, rev: string } };
 
 export type ProviderName = string;
 

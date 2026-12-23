@@ -28,6 +28,7 @@ export interface ChatItem {
   query: string;
   response: string;
   citations?: Citation[];
+  truncated?: boolean;
 }
 
 export interface ProviderDocument {
@@ -60,5 +61,6 @@ export type StreamFrame = { type: 'partial'; response: string } | { type: 'think
 export interface ProviderChatResult {
   text: string;
   citations: Citation[];
+  truncated: boolean;
 }
 

@@ -87,6 +87,7 @@ async function addTurn(stored: DbDoc, session: SessionInfo, change: Partial<DbDo
 export async function chat(data: any, session: SessionInfo, stream?: boolean, sendFrame?: (frame: StreamFrame) => void): Promise<{
   completionText: string;
   citations: Citation[];
+  truncated: boolean;
   couchSaveResponse: DocumentInsertResponse;
 }> {
   const { content } = data;
@@ -104,16 +105,17 @@ export async function chat(data: any, session: SessionInfo, stream?: boolean, se
 
   const instructions = (context && promptProfiles.course_help) || promptProfiles.general_chat;
 
-  const { 'text': completionText, citations } = await aiChat(
+  const { 'text': completionText, citations, truncated } = await aiChat(
     messages, provider, instructions, context, stream ? sendFrame : undefined, { webSearch }
   );
 
   const turn: ChatItem = {
-    'id': Date.now().toString(), 'query': content, 'response': completionText, ...(citations.length ? { citations } : {})
+    'id': Date.now().toString(), 'query': content, 'response': completionText,
+    ...(citations.length ? { citations } : {}), ...(truncated && { truncated })
   };
   const change = { 'aiProvider': provider.name, 'context': data.context };
   if (stored) {
-    return { completionText, citations, 'couchSaveResponse': await addTurn(stored, session, change, turn) };
+    return { completionText, citations, truncated, 'couchSaveResponse': await addTurn(stored, session, change, turn) };
   }
   const created: Partial<DbDoc> = {
     ...change,
@@ -123,7 +125,7 @@ export async function chat(data: any, session: SessionInfo, stream?: boolean, se
     'createdDate': Date.now(),
     ...(copied && { 'forkedFrom': copied.forkedFrom })
   };
-  return { completionText, citations, 'couchSaveResponse': await chatDB.insert(created) };
+  return { completionText, citations, truncated, 'couchSaveResponse': await chatDB.insert(created) };
 }
 
 export async function chatNoSave(
@@ -131,12 +133,13 @@ export async function chatNoSave(
   aiProvider?: AIProvider,
   context?: any,
   sendFrame?: (frame: StreamFrame) => void
-): Promise<string> {
+): Promise<{ text: string; truncated: boolean }> {
   const provider = await checkTurn(content, aiProvider);
   const messages: ChatMessage[] = [];
 
   messages.push({ 'role': 'user', content });
 
   // One-off prompts such as survey analysis carry their own instructions, so they skip the Planet prompt
-  return (await aiChat(messages, provider, '', context, sendFrame, { 'oneShot': true })).text;
+  const { text, truncated } = await aiChat(messages, provider, '', context, sendFrame, { 'oneShot': true });
+  return { text, truncated };
 }

@@ -25,6 +25,9 @@
           @if (conversation.response) {
             <planet-markdown [ngClass]="{'conversation-error': conversation.error, 'conversation-response': !conversation.error}" [content]="conversation.response" profile="chat"></planet-markdown>
           }
+          @if (conversation.truncated) {
+            <p class="conversation-truncated" i18n>The AI reached its length limit, so this reply is cut off.</p>
+          }
           <planet-chat-sources [citations]="conversation.citations"></planet-chat-sources>
         </div>
       }

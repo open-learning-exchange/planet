@@ -23,7 +23,7 @@ describe('Anthropic provider', () => {
   it('sends the instructions as the system prompt and caches the conversation', async () => {
     const client = clientEnding([ text('answer') ], 'end_turn');
 
-    expect(await anthropicChat(client, baseRequest())).toEqual({ 'text': 'answer', 'citations': [] });
+    expect(await anthropicChat(client, baseRequest())).toEqual({ 'text': 'answer', 'citations': [], 'truncated': false });
     expect(client.messages.stream.mock.calls[0][0]).toMatchObject({
       'model': 'model-test',
       'system': 'BE HELPFUL',
@@ -91,7 +91,7 @@ describe('Anthropic provider', () => {
     expect(plain.tools).toBeUndefined();
     expect(result).toEqual({ 'text': 'news', 'citations': [
       { 'title': 'A', 'url': 'https://a.org', 'quote': 'quote' }, { 'title': 'https://b.org', 'url': 'https://b.org', 'quote': 'quote' }
-    ] });
+    ], 'truncated': false });
   });
 
   it('starts a new paragraph after a search, streamed and saved alike, but not between cited pieces', async () => {
@@ -158,9 +158,15 @@ describe('Anthropic provider', () => {
     expect(thinking).toEqual([ 'Weighing the options', 'Weighing the options' ]);
   });
 
-  it.each([ 'max_tokens', 'model_context_window_exceeded' ])('keeps a reply cut off by %s', async (stopReason) => {
+  it.each([ 'max_tokens', 'model_context_window_exceeded' ])('keeps a reply cut off by %s and flags it', async (stopReason) => {
     const client = clientEnding([ text('partial') ], stopReason);
-    await expect(anthropicChat(client, baseRequest())).resolves.toMatchObject({ 'text': 'partial' });
+    await expect(anthropicChat(client, baseRequest())).resolves.toMatchObject({ 'text': 'partial', 'truncated': true });
+  });
+
+  it('asks for room for Claude 5 to think and still answer', async () => {
+    const client = clientEnding([ text('answer') ], 'end_turn');
+    await anthropicChat(client, baseRequest());
+    expect(client.messages.stream.mock.calls[0][0].max_tokens).toBe(64000);
   });
 
   it.each([ 'refusal', 'tool_use', 'pause_turn' ])('refuses a reply that ended with %s', async (stopReason) => {
@@ -169,7 +175,14 @@ describe('Anthropic provider', () => {
   });
 
   it('refuses a reply with no text', async () => {
-    const client = clientEnding([ { 'type': 'thinking', 'thinking': '' }, text('  ') ], 'max_tokens');
+    const client = clientEnding([ text('  ') ], 'end_turn');
     await expect(anthropicChat(client, baseRequest())).rejects.toThrow('Unexpected AI response');
+  });
+
+  it('says the AI ran out of room when it spent the whole cap thinking', async () => {
+    const client = clientEnding([ { 'type': 'thinking', 'thinking': 'Weighing' } ], 'max_tokens');
+    await expect(anthropicChat(client, baseRequest())).rejects.toMatchObject({
+      'statusCode': 502, 'message': 'The AI ran out of room before it could answer'
+    });
   });
 });

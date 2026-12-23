@@ -102,9 +102,9 @@ describe('chat shares', () => {
     }));
   });
 
-  it('opens every turn a share keeps, uncut, for a reader in its audience', async () => {
+  it('opens every turn a share keeps, uncut and still marked if the AI cut it off, for a reader in its audience', async () => {
     const citations = [ { 'title': 'Halves', 'url': 'https://example.org/halves' } ];
-    const long = { ...turns[0], 'response': 'x'.repeat(400), citations };
+    const long = { ...turns[0], 'response': 'x'.repeat(400), citations, 'truncated': true };
     const doc = { ...conversation([ communityShare, teamShare ]), 'conversations': [ long, ...turns.slice(1) ] };
     mocks.view.mockImplementation(async (design: string, view: string, { keys }: any) => viewRows(doc, keys));
     mocks.findTeams.mockResolvedValue({ 'docs': [] });
@@ -114,6 +114,8 @@ describe('chat shares', () => {
     expect(opened?.turns.map(({ query }) => query)).toEqual([ 'What is a half?', 'And a third?' ]);
     expect(opened?.turns[0].response).toHaveLength(400);
     expect(opened?.turns.map((turn) => turn.citations)).toEqual([ citations, undefined ]);
+    expect(opened?.turns[0].truncated).toBe(true);
+    expect(opened?.turns[1]).not.toHaveProperty('truncated');
     expect(await getSharedChat('share-t', brian)).toBeUndefined();
   });
 });

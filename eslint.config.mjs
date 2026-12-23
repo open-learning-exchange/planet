@@ -10,6 +10,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import js from "@eslint/js";
 import { FlatCompat } from "@eslint/eslintrc";
+import angularTemplate from "@html-eslint/eslint-plugin-angular-template";
+import templateParser from "@angular-eslint/template-parser";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -347,5 +349,16 @@ export default defineConfig([globalIgnores(["projects/**/*", "gateway/**/*"]), {
 }, {
     files: ["**/*.html"],
     extends: compat.extends("plugin:@angular-eslint/template/recommended"),
-    rules: {},
+    plugins: {
+      "@html-eslint/angular-template": angularTemplate,
+    },
+    languageOptions: {
+      parser: templateParser,
+    },
+    rules: {
+      ...angularTemplate.configs.recommended.rules,
+      "@html-eslint/angular-template/id-naming-convention": ["error", "kebab-case"],
+      "@html-eslint/angular-template/no-ineffective-attrs": "warn",
+      "@html-eslint/angular-template/no-invalid-attr-value": "warn"
+    }
 }]);

@@ -134,6 +134,9 @@ const mayBeModelGone = (error: any): boolean =>
   error?.status === 404 || (error?.status === 400 && /model/i.test(String(error?.message)));
 
 async function providerFailure(provider: ProviderClient, error: any): Promise<HttpError> {
+  if (error instanceof HttpError) {
+    return error;
+  }
   const { label } = PROVIDER_REGISTRY[provider.name];
   if (refusesWebSearch(error)) {
     return new HttpError(

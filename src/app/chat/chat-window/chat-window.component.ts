@@ -259,6 +259,7 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
       next: (message) => {
         if (message.type === 'final') {
           turn.citations = message.citations;
+          turn.truncated = message.truncated;
           this.selectedConversationId = message.couchDBResponse.id;
           this.postSubmit();
         } else if (message.type === 'thinking') {
@@ -339,6 +340,7 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
         (completion: any) => {
           turn.response = completion?.chat;
           turn.citations = completion?.citations;
+          turn.truncated = completion?.truncated;
           this.selectedConversationId = completion.couchDBResponse.id;
           this.postSubmit();
         },

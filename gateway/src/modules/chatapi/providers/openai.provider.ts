@@ -103,7 +103,8 @@ export async function openaiChat(client: OpenAI, request: ProviderChatRequest): 
     const response = await client.responses.create(buildParams(request), { 'signal': request.signal });
     return {
       'text': requireUsableResponse(response, response.output_text),
-      'citations': collectCitations(response)
+      'citations': collectCitations(response),
+      'truncated': reachedOutputLimit(response)
     };
   }
 
@@ -131,5 +132,5 @@ export async function openaiChat(client: OpenAI, request: ProviderChatRequest): 
     throw new Error('Unexpected AI response');
   }
   const text = requireUsableResponse(finalResponse, finalResponse.output_text || streamedText);
-  return { text, 'citations': collectCitations(finalResponse) };
+  return { text, 'citations': collectCitations(finalResponse), 'truncated': reachedOutputLimit(finalResponse) };
 }

@@ -37,7 +37,7 @@ import { ExamsPageComponent } from './exams-page.component';
 import { ExamsQuestionListComponent } from './exams-question-list.component';
 import { ExamsTakeWidgetComponent } from './exams-take/exams-take-widget.component';
 import {
-  ExamAnswerOption, ExamAnswerValue, isExamAnswerOption, examAnswerValidator
+  ExamAnswerValue, answerText, isExamAnswerOption, examAnswerValidator
 } from './exams-take/exam-answer.helpers';
 
 interface ExamViewForm {
@@ -206,9 +206,7 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
     if (this.mode !== 'take' || this.previewMode) {
       return true;
     }
-    const answer = this.answer.value;
-    const hasAnswer = answer !== null && answer !== undefined && answer !== '' &&
-      (!Array.isArray(answer) || answer.length > 0);
+    const hasAnswer = !!answerText(this.answer.value);
     const recordingSurvey = this.route.snapshot.paramMap.has('surveyId');
     if (recordingSurvey && !hasAnswer && !this.submissionId) {
       return true;
@@ -553,7 +551,7 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
       this.currentSubmission = submission;
       this.answeredQuestions = questions.map((_, index) =>
         this.mode === 'grade' ? submission.answers[index]?.grade !== undefined :
-        this.mode === 'view' ? this.submissionsService.validAnswer(submission.answers[index]?.value) :
+        this.mode === 'view' ? !!answerText(submission.answers[index]?.value) :
         !this.unansweredQuestions.includes(index + 1));
       const ans = submission.answers[this.questionNum - 1] || {};
       if (this.fromSubmission === true) {
@@ -624,8 +622,7 @@ export class ExamsViewComponent implements OnInit, OnDestroy, CanComponentDeacti
   }
 
   setViewAnswerText(answer: any) {
-    const answerValue = answer.value as ExamAnswerValue | null;
-    this.answer.setValue(Array.isArray(answerValue) ? answerValue.map((a: ExamAnswerOption) => a.text).join(', ').trim() : answerValue);
+    this.answer.setValue(answerText(answer.value));
     this.grade = answer.grade;
     this.comment = answer.gradeComment;
   }

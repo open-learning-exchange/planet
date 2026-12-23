@@ -73,9 +73,13 @@ describe('chat ownership', () => {
     expect(mocks.providerClient).not.toHaveBeenCalled();
   });
 
-  it('streams a turn it does not save as one-shot, without the Planet prompt', async () => {
+  it('streams a turn it does not save as one-shot, without the Planet prompt, and returns whether it was cut off', async () => {
     const send = vi.fn();
-    await chatNoSave('Analyse this survey', { 'name': 'openai' }, undefined, send);
+    mocks.aiChat.mockResolvedValueOnce({ 'text': 'Analysis', 'citations': [], 'truncated': true });
+
+    const reply = await chatNoSave('Analyse this survey', { 'name': 'openai' }, undefined, send);
+
+    expect(reply).toEqual({ 'text': 'Analysis', 'truncated': true });
 
     const turn = [ { 'role': 'user', 'content': 'Analyse this survey' } ];
     expect(mocks.aiChat).toHaveBeenCalledWith(turn, expect.anything(), '', undefined, send, { 'oneShot': true });
@@ -206,6 +210,19 @@ describe('chat saving', () => {
     expect(reply.citations).toEqual(citations);
     expect(cited.citations).toEqual(citations);
     expect(uncited).not.toHaveProperty('citations');
+  });
+
+  it('marks a cut-off reply on its turn and returns the flag, and adds no field to a complete one', async () => {
+    mocks.aiChat.mockResolvedValueOnce({ 'text': 'One of three', 'citations': [], 'truncated': true })
+      .mockResolvedValueOnce({ 'text': 'One of four', 'citations': [], 'truncated': false });
+
+    const reply = await chat({ 'content': 'And a third?', '_id': 'chat-1' }, amara, false);
+    await chat({ 'content': 'And a quarter?', '_id': 'chat-1' }, amara, false);
+
+    const [ cut, complete ] = mocks.insert.mock.calls.map(([ doc ]) => doc.conversations.at(-1));
+    expect(reply.truncated).toBe(true);
+    expect(cut.truncated).toBe(true);
+    expect(complete).not.toHaveProperty('truncated');
   });
 
   it('records the provider that answered', async () => {
