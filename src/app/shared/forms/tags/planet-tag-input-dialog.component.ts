@@ -261,7 +261,7 @@ export class PlanetTagInputDialogComponent {
   }
 
   subcollectionOfOptions(tag, tags) {
-    return tags.filter((t: any) => t.name !== tag.name && (t.attachedTo === undefined || t.attachedTo.length === 0))
+    return tags.filter((t: any) => t._id !== tag._id && (t.attachedTo === undefined || t.attachedTo.length === 0))
       .map((t: any) => ({ name: t.name, value: t._id || t.name }));
   }
 

@@ -54,7 +54,6 @@ describe('PlanetTagInputDialogComponent', () => {
     component = fixture.componentInstance;
     fixture.detectChanges();
     vi.clearAllMocks();
-    return { validatorService };
   };
 
   const row = (name: string): HTMLElement => Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('mat-list-item'))
@@ -161,5 +160,18 @@ describe('PlanetTagInputDialogComponent', () => {
     form.controls.attachedTo.setValue('other');
     expect(form.controls.name.errors).toEqual({ duplicate: true });
     expect(form.controls.name.touched).toBe(true);
+  });
+
+  it('lists a parent with the same name as the edited subcollection', () => {
+    createComponent('add');
+    const topLevel = [
+      { _id: 'resources_alpha', name: 'Alpha', attachedTo: [] },
+      { _id: 'resources_beta', name: 'Beta', attachedTo: [] }
+    ];
+    const optionIds = (tag) => component.subcollectionOfOptions(tag, topLevel).map(({ value }) => value);
+    const subcollection = { _id: 'resources_alpha_alpha', name: 'Alpha', attachedTo: [ 'resources_alpha' ] };
+
+    expect(optionIds(subcollection)).toEqual([ 'resources_alpha', 'resources_beta' ]);
+    expect(optionIds(topLevel[0])).toEqual([ 'resources_beta' ]);
   });
 });
