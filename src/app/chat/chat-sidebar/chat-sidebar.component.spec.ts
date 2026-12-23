@@ -22,7 +22,7 @@ describe('ChatSidebarComponent', () => {
   let showAlert: ReturnType<typeof vi.fn>;
   let loading: { start: ReturnType<typeof vi.fn>, stop: ReturnType<typeof vi.fn> };
 
-  const createSidebar = () => {
+  const createSidebar = (teamId?: string) => {
     saved = new Subject<string>();
     continued = new Subject<SharedChatCopy>();
     showAlert = vi.fn();
@@ -51,13 +51,15 @@ describe('ChatSidebarComponent', () => {
     });
     TestBed.overrideComponent(ChatSidebarComponent, { set: { template: '', imports: [] } });
     const component = TestBed.createComponent(ChatSidebarComponent).componentInstance;
+    component.teamId = teamId;
+    component.chatWindow = { continueShare: vi.fn(), selectedConversationId: null } as any;
+    saved.subscribe((id) => component.chatWindow.selectedConversationId = id);
     component.ngOnInit();
     return component;
   };
 
   it('continues a share as a new chat, with nothing selected and no provider held', () => {
     const component = createSidebar();
-    component.chatWindow = { continueShare: vi.fn() } as any;
     component.selectedConversation = conversation('a', 3);
     const copy = { shareId: 'share-1', turns: [ { query: 'Hi', response: 'Hello' } ] };
 
@@ -73,6 +75,12 @@ describe('ChatSidebarComponent', () => {
     createSidebar();
 
     expect(chatService.listConversations).toHaveBeenCalledTimes(1);
+  });
+
+  it('lists the team\'s chats on a team page', () => {
+    createSidebar('team-1');
+
+    expect(chatService.listConversations).toHaveBeenCalledWith('team-1');
   });
 
   it('moves a continued conversation to the top from its saved copy, without reloading the list', () => {
@@ -98,6 +106,21 @@ describe('ChatSidebarComponent', () => {
     expect(component.filteredConversations.map(({ _id }) => _id)).toEqual([ 'c', 'a', 'b' ]);
     expect(component.selectedConversation._id).toBe('c');
     expect(component.titleForm.c.controls.title.value).toBe('Chat c');
+  });
+
+  it('stays on the chat picked while the saved copy of another loads', () => {
+    const component = createSidebar();
+    const slow = new Subject<Conversation>();
+    (chatService.getConversation as ReturnType<typeof vi.fn>).mockReturnValue(slow);
+    saved.next('b');
+    component.selectConversation(component.conversations[0]);
+    component.chatWindow.selectedConversationId = 'a';
+
+    slow.next(conversation('b', 4));
+
+    expect(component.filteredConversations.map(({ _id }) => _id)).toEqual([ 'b', 'a' ]);
+    expect(component.selectedConversation._id).toBe('a');
+    expect(chatService.setSelectedConversationId).toHaveBeenLastCalledWith({ _id: 'a', title: 'Chat a' });
   });
 
   it('keeps updating after a saved conversation fails to load', () => {

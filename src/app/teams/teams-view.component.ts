@@ -42,6 +42,7 @@ import { ResourcesViewerDialogComponent } from '../resources/view-resources/reso
 import { CustomValidators } from '../validators/custom-validators';
 import { CoursesViewDetailDialogComponent } from '../courses/view-courses/courses-view-detail.component';
 import { enterpriseJoinAgreement, memberCompare, memberSort, requestDateCompare } from './teams.utils';
+import { ChatComponent } from '../chat/chat.component';
 import { NewsListComponent } from '../news/news-list.component';
 import { TeamsMemberComponent } from './teams-member.component';
 import { TasksComponent } from '../tasks/tasks.component';
@@ -73,6 +74,7 @@ import { assigneeMatches, isTaskAssignedTo } from '../tasks/tasks.utils';
     AuthorizedRolesDirective,
     MatTabGroup,
     MatTab,
+    ChatComponent,
     PlanetLoadingSpinnerComponent,
     NewsListComponent,
     MatTabLabel,

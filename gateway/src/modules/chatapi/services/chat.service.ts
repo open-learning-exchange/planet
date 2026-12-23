@@ -4,17 +4,18 @@ import { chatDB } from '../../../config/couch.config';
 import { SessionInfo } from '../../../middleware/auth';
 import { HttpError } from '../../../middleware/errors';
 import { getConfiguration } from '../../../services/config.service';
-import { isPlainDocId, isUserConversationOwner } from '../utils/db.utils';
+import { isPlainDocId } from '../utils/db.utils';
 import { aiChat, truncateText } from '../utils/chat-helpers.utils';
 import { AIProvider, ChatItem, ChatMessage, Citation, StreamFrame } from '../models/chat.model';
 import { DbDoc, ForkSource } from '../models/db-doc.model';
 import { ProviderClient, providerClient } from '../providers/clients';
+import { canUseConversation, isTeamMember } from './access.service';
 import { getSharedChat } from './share.service';
 
 const MAX_TURNS = 40;
 const TITLE_MAX_LENGTH = 60;
 
-const notOwner = () => new HttpError(403, 'Only the owner can continue this conversation');
+const notOwner = () => new HttpError(403, 'Only the owner, or members of its team, can continue this conversation');
 const missing = (error: any): never => {
   throw error?.statusCode === 404 ? new HttpError(404, 'Conversation not found') : error;
 };
@@ -32,7 +33,7 @@ const turnLimit = () => new HttpError(
 
 async function openConversation(id: string, session: SessionInfo): Promise<DbDoc> {
   const doc = await chatDB.get(id).catch(missing) as DbDoc;
-  if (!isUserConversationOwner(doc, session)) {
+  if (!await canUseConversation(doc, session)) {
     throw notOwner();
   }
   if (doc.conversations.length >= MAX_TURNS) {
@@ -99,6 +100,10 @@ export async function chat(data: any, session: SessionInfo, stream?: boolean, se
   }
   const stored = data._id ? await openConversation(data._id, session) : undefined;
   const copied = !stored && data.shareId !== undefined ? await openShare(String(data.shareId), session) : undefined;
+  if (!stored && data.teamId !== undefined && !await isTeamMember(data.teamId, session)) {
+    throw new HttpError(403, 'Only members of this team can start its chats');
+  }
+  const teamId = stored ? stored.teamId : data.teamId;
   const context = data.context ?? stored?.context;
   const earlierTurns = stored?.conversations ?? copied?.turns ?? [];
   const messages: ChatMessage[] = [ ...historyMessages(earlierTurns), { 'role': 'user', content } ];
@@ -109,7 +114,7 @@ export async function chat(data: any, session: SessionInfo, stream?: boolean, se
     await aiChat(messages, provider, instructions, context, stream ? sendFrame : undefined);
 
   const turn: ChatItem = {
-    'id': Date.now().toString(), 'query': content, 'response': completionText,
+    'id': Date.now().toString(), ...(teamId && { 'user': session.name }), 'query': content, 'response': completionText,
     ...(citations.length ? { citations } : {}), ...(truncated && { truncated })
   };
   const change = { 'aiProvider': provider.name, 'context': data.context };
@@ -119,6 +124,7 @@ export async function chat(data: any, session: SessionInfo, stream?: boolean, se
   const created: Partial<DbDoc> = {
     ...change,
     'user': session.name,
+    ...(teamId && { teamId }),
     'title': copied?.title ?? truncateText(content, TITLE_MAX_LENGTH),
     'conversations': [ ...earlierTurns, turn ],
     'createdDate': Date.now(),

@@ -1,9 +1,11 @@
-import { MangoResponse } from 'nano';
+import { MangoResponse, MangoSelector } from 'nano';
 
 import { chatDB } from '../../../config/couch.config';
 import { SessionInfo } from '../../../middleware/auth';
+import { HttpError } from '../../../middleware/errors';
 import { DbDoc } from '../models/db-doc.model';
-import { isPlainDocId, isUserConversationOwner } from '../utils/db.utils';
+import { isPlainDocId } from '../utils/db.utils';
+import { canUseConversation, isTeamMember } from './access.service';
 
 const PAGE_SIZE = 1000;
 
@@ -19,11 +21,15 @@ export interface ChatUsage {
   hasAttachments: boolean;
 }
 
-export async function listConversations(session: SessionInfo): Promise<DbDoc[]> {
+export async function listConversations(session: SessionInfo, teamId?: string): Promise<DbDoc[]> {
+  if (teamId && !await isTeamMember(teamId, session)) {
+    throw new HttpError(403, 'Only members of this team can read its chats');
+  }
+  const selector: MangoSelector = teamId ? { teamId } : { 'user': session.name, 'teamId': { '$exists': false } };
   const conversations: DbDoc[] = [];
   let page: MangoResponse<DbDoc> | undefined;
   do {
-    const query = { 'selector': { 'user': session.name }, 'limit': PAGE_SIZE, 'bookmark': page?.bookmark };
+    const query = { selector, 'limit': PAGE_SIZE, 'bookmark': page?.bookmark };
     page = await chatDB.find(query) as MangoResponse<DbDoc>;
     conversations.push(...page.docs);
   } while (page.docs.length === PAGE_SIZE);
@@ -36,7 +42,7 @@ export async function getConversation(id: string, session: SessionInfo): Promise
   }
   try {
     const doc = await chatDB.get(id) as DbDoc;
-    return isUserConversationOwner(doc, session) ? doc : undefined;
+    return await canUseConversation(doc, session) ? doc : undefined;
   } catch (error: any) {
     if (error.statusCode === 404) {
       return undefined;

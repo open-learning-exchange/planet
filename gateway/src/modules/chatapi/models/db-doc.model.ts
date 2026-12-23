@@ -19,6 +19,7 @@ export interface DbDoc {
   _id: string;
   _rev: string;
   user: any;
+  teamId?: string;
   title: string;
   createdDate: number;
   updatedDate?: number;

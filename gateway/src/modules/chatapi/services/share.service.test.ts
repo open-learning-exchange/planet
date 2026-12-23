@@ -54,6 +54,14 @@ describe('chat shares', () => {
     expect(mocks.insert).not.toHaveBeenCalled();
   });
 
+  it('refuses to share a team chat, even for its members', async () => {
+    mocks.get.mockResolvedValue({ ...conversation([]), 'teamId': 'team-1' });
+    mocks.findTeams.mockResolvedValue({ 'docs': [ { 'teamId': 'team-1' } ] });
+
+    await expect(shareConversation('chat-1', amara, { 'type': 'community' }, false)).rejects.toMatchObject({ 'statusCode': 403 });
+    expect(mocks.insert).not.toHaveBeenCalled();
+  });
+
   it('stops one share by its id and keeps the others', async () => {
     mocks.view.mockResolvedValueOnce(viewRows(conversation([ communityShare, teamShare ]), [ 'share-c' ]))
       .mockResolvedValueOnce({ 'rows': [] });

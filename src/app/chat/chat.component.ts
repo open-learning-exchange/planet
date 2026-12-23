@@ -1,4 +1,5 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, Input, OnDestroy, OnInit } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
@@ -22,6 +23,7 @@ import { ChatSidebarComponent } from './chat-sidebar/chat-sidebar.component';
   templateUrl: './chat.component.html',
   styleUrls: ['./chat.scss'],
   imports: [
+    NgTemplateOutlet,
     MatToolbar,
     MatIconButton,
     MatIcon,
@@ -35,6 +37,7 @@ import { ChatSidebarComponent } from './chat-sidebar/chat-sidebar.component';
   ]
 })
 export class ChatComponent implements OnInit, OnDestroy {
+  @Input() teamId?: string;
   private onDestroy$ = new Subject<void>();
   activeService?: ProviderName;
   aiServices: AIProvider[] = [];

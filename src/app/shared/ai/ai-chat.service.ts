@@ -85,8 +85,10 @@ import {
     });
   }
 
-  listConversations(): Observable<Conversation[]> {
-    return this.httpClient.get<Conversation[]>(this.conversationsUrl, { withCredentials: true });
+  listConversations(teamId?: string): Observable<Conversation[]> {
+    return this.httpClient.get<Conversation[]>(
+      this.conversationsUrl, { params: teamId ? { teamId } : {}, withCredentials: true }
+    );
   }
 
   getConversation(id: string): Observable<Conversation> {

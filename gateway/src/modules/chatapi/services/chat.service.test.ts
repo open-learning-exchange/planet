@@ -6,11 +6,13 @@ const mocks = vi.hoisted(() => ({
   'aiChat': vi.fn(),
   'providerClient': vi.fn(),
   'getSharedChat': vi.fn(),
+  'findTeams': vi.fn(),
   'promptProfiles': { 'general_chat': '', 'course_help': '' }
 }));
 
 vi.mock('../../../config/couch.config', () => ({
   'chatDB': { 'get': mocks.get, 'insert': mocks.insert },
+  'teamsDB': { 'find': mocks.findTeams },
   'couchBaseUrl': 'http://couchdb:5984',
   'resourceDB': {}
 }));
@@ -18,7 +20,7 @@ vi.mock('../utils/chat-helpers.utils', async (importOriginal) => ({
   ...await importOriginal<typeof import('../utils/chat-helpers.utils')>(), 'aiChat': mocks.aiChat
 }));
 vi.mock('../../../services/config.service', () => ({
-  'getConfiguration': async () => ({ 'promptProfiles': mocks.promptProfiles })
+  'getConfiguration': async () => ({ 'code': 'planet-a', 'promptProfiles': mocks.promptProfiles })
 }));
 vi.mock('../providers/clients', () => ({ 'providerClient': mocks.providerClient }));
 vi.mock('./share.service', () => ({ 'getSharedChat': mocks.getSharedChat }));
@@ -290,6 +292,75 @@ describe('chat copying a share', () => {
 
     expect(mocks.getSharedChat).not.toHaveBeenCalled();
     expect(mocks.insert).toHaveBeenLastCalledWith(expect.objectContaining({ '_id': 'chat-1' }));
+  });
+});
+
+describe('team chats', () => {
+  const teamConversation = { ...brianConversation, 'teamId': 'team-1' };
+  const membership = { 'docs': [ { 'teamId': 'team-1' } ] };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.get.mockResolvedValue(teamConversation);
+    mocks.findTeams.mockResolvedValue(membership);
+    mocks.insert.mockResolvedValue({ 'id': 'chat-1', 'rev': '2-b' });
+    mocks.aiChat.mockResolvedValue({ 'text': 'One of three equal parts.', 'citations': [] });
+    mocks.providerClient.mockResolvedValue({ 'name': 'openai', 'client': {}, 'model': 'model-test' });
+  });
+
+  it('starts a chat owned by the team, recording who started it and who sent the turn', async () => {
+    await chat({ 'content': 'Hello', 'teamId': 'team-1' }, amara, false);
+
+    expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({
+      'user': 'amara', 'teamId': 'team-1', 'conversations': [ expect.objectContaining({ 'user': 'amara', 'query': 'Hello' }) ]
+    }));
+  });
+
+  it('lets any member add a turn under their own name, and keeps the chat with its team', async () => {
+    await chat({ 'content': 'And a third?', '_id': 'chat-1', 'teamId': 'team-2' }, amara, false);
+
+    expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({
+      'user': 'brian',
+      'teamId': 'team-1',
+      'conversations': [ teamConversation.conversations[0], expect.objectContaining({ 'user': 'amara' }) ]
+    }));
+  });
+
+  it('refuses a query operator in place of a team id', async () => {
+    await expect(chat({ 'content': 'Hello', 'teamId': { '$gt': null } as any }, amara, false)).rejects.toMatchObject({ 'statusCode': 403 });
+    expect(mocks.findTeams).not.toHaveBeenCalled();
+  });
+
+  it('refuses non-members before asking the provider, the member who started the chat included', async () => {
+    mocks.findTeams.mockResolvedValue({ 'docs': [] });
+
+    await expect(chat({ 'content': 'Hello', 'teamId': 'team-1' }, amara, false)).rejects.toMatchObject({ 'statusCode': 403 });
+    await expect(chat({ 'content': 'Hello', '_id': 'chat-1' }, { 'name': 'brian', 'roles': [] }, false))
+      .rejects.toMatchObject({ 'statusCode': 403 });
+    expect(mocks.aiChat).not.toHaveBeenCalled();
+    expect(mocks.insert).not.toHaveBeenCalled();
+  });
+
+  it('keeps both turns when two members send at once', async () => {
+    const [ first ] = teamConversation.conversations;
+    const teammateTurn = { 'id': '2', 'user': 'brian', 'query': 'And a quarter?', 'response': 'One of four.' };
+    mocks.get.mockResolvedValueOnce(teamConversation)
+      .mockResolvedValueOnce({ ...teamConversation, '_rev': '2-b', 'conversations': [ first, teammateTurn ] });
+    mocks.insert.mockRejectedValueOnce({ 'statusCode': 409 });
+
+    await chat({ 'content': 'And a third?', '_id': 'chat-1' }, amara, false);
+
+    expect(mocks.insert).toHaveBeenLastCalledWith(expect.objectContaining({
+      '_rev': '2-b', 'conversations': [ first, teammateTurn, expect.objectContaining({ 'user': 'amara' }) ]
+    }));
+  });
+
+  it('names no sender on a personal chat\'s turns', async () => {
+    await chat({ 'content': 'Hello' }, amara, false);
+
+    expect(mocks.insert.mock.lastCall?.[0]).not.toHaveProperty('teamId');
+    expect(mocks.insert.mock.lastCall?.[0].conversations[0]).not.toHaveProperty('user');
+    expect(mocks.findTeams).not.toHaveBeenCalled();
   });
 });
 

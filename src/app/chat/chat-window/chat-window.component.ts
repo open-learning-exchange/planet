@@ -2,8 +2,8 @@ import {
   Component, OnInit, OnDestroy, AfterViewInit, ViewChild, ElementRef, ChangeDetectorRef, Input, afterNextRender
 } from '@angular/core';
 import { NonNullableFormBuilder, FormGroup, FormGroupDirective, FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { Subject, Subscription } from 'rxjs';
-import { filter, finalize, map, takeUntil } from 'rxjs/operators';
+import { EMPTY, Subject, Subscription } from 'rxjs';
+import { catchError, filter, finalize, map, takeUntil } from 'rxjs/operators';
 import { NgClass } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { CdkTextareaAutosize } from '@angular/cdk/text-field';
@@ -16,6 +16,7 @@ import { MatIcon } from '@angular/material/icon';
 import { AiChatService } from '@shared/ai/ai-chat.service';
 import { trackByIdVal } from '@shared/tables/table.helpers';
 import { StateService } from '@shared/state.service';
+import { UserService } from '@shared/auth/user.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.component';
 import { SubmitDirective } from '@shared/dialogs/submit.directive';
@@ -66,6 +67,7 @@ const elapsedTime = (since: number) => {
 export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
   @Input() context: any;
   @Input() isEditing: boolean;
+  @Input() teamId?: string;
   @Input() conversations: any[] | null = null;
   @ViewChild('chatInput') chatInput: ElementRef;
   @ViewChild('chat') chatContainer: ElementRef<HTMLElement>;
@@ -75,6 +77,7 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
   private onDestroy$ = new Subject<void>();
   private turnSubscription?: Subscription;
   private fetchSubscription?: Subscription;
+  private reloadSubscription?: Subscription;
   private messageObserver?: ResizeObserver;
   private lastScrollHeight = 0;
   private lastClientHeight = 0;
@@ -101,7 +104,8 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
     private chatService: AiChatService,
     private fb: NonNullableFormBuilder,
     private planetMessageService: PlanetMessageService,
-    private stateService: StateService
+    private stateService: StateService,
+    private userService: UserService
   ) {
     // Focusing during ngAfterViewInit left the label unfloated over the placeholder until something else ran change detection
     afterNextRender(() => this.focusInput());
@@ -219,6 +223,17 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
+  reloadTurns(id: string) {
+    this.reloadSubscription = this.chatService.getConversation(id).pipe(
+      catchError(() => EMPTY), takeUntil(this.onDestroy$)
+    ).subscribe(({ conversations }) => {
+      this.conversations = conversations.map((saved) => ({
+        ...this.conversations.find(({ query, response }) => query === saved.query && response === saved.response),
+        ...saved
+      }));
+    });
+  }
+
   followMessages() {
     const container = this.chatContainer.nativeElement;
     const wasAtBottom = this.lastScrollHeight - container.scrollTop - this.lastClientHeight < BOTTOM_TOLERANCE;
@@ -242,6 +257,7 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
 
   stopStreaming() {
     this.turnSubscription?.unsubscribe();
+    this.reloadSubscription?.unsubscribe();
     this.spinnerOn = true;
     this.isSubmitting = false;
   }
@@ -288,9 +304,9 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
   postSubmit() {
     this.spinnerOn = true;
     this.isSubmitting = false;
-    if (this.data.shareId) {
+    if (this.data.shareId || this.teamId) {
       this.shareId = undefined;
-      this.fetchConversation(this.selectedConversationId);
+      this.reloadTurns(this.selectedConversationId);
     }
     this.chatService.sendConversationSaved(this.selectedConversationId);
   }
@@ -318,14 +334,21 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
   submitPrompt() {
     this.isSubmitting = true;
     this.jumpToLatest = true;
+    this.reloadSubscription?.unsubscribe();
     const content = this.promptForm.controls.prompt.value;
     this.data = { ...this.data, content, aiProvider: this.selectProvider() };
-    const turn: Message & { error: boolean } = { id: Date.now().toString(), query: content, response: '', error: false };
+    const turn: Message & { error: boolean } = {
+      id: Date.now().toString(), query: content, response: '', error: false, ...(this.teamId && { user: this.userService.get().name })
+    };
     this.conversations.push(turn);
     this.promptFormDirective.resetForm();
 
     this.chatService.setChatAIProvider(this.data.aiProvider);
     this.setSelectedConversation();
+
+    if (this.teamId) {
+      this.data.teamId = this.teamId;
+    }
 
     if (this.context) {
       this.data.context = this.context;

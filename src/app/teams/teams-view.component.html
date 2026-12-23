@@ -144,6 +144,19 @@
         </planet-news-list>
       }
     </mat-tab>
+    @if (mode !== 'services' && userStatus === 'member') {
+      <mat-tab #aiChatTab i18n-label label="AI Chat">
+        @if (team._id === teamId) {
+          @defer (when aiChatTab.isActive) {
+            <planet-chat [teamId]="teamId">
+              @if (team.teamType === 'sync') {
+                <p class="mat-caption planet-only-note" i18n>These chats stay on this planet. Members on other planets can't see them.</p>
+              }
+            </planet-chat>
+          }
+        }
+      </mat-tab>
+    }
     <mat-tab>
       <ng-template mat-tab-label i18n>
           { mode, select, team {Plan} enterprise {Mission & Services} services {Services} }
