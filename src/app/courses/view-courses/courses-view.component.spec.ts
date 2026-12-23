@@ -138,13 +138,14 @@ describe('CoursesViewComponent', () => {
   it('shows a step resource once its upload lands, keeping the loaded test and tags and counting one visit', () => {
     const courseUpdated$ = new Subject<any>();
     const library$ = new Subject<Map<string, any>>();
+    const tags$ = new Subject<any>();
     const landed = { _id: 'uploading', _attachments: { 'video.mp4': {} } };
     const coursesService = {
       courseUpdated$,
       libraryStepResources: () => library$,
       courseActivity: vi.fn(),
       canManageCourse: () => false,
-      courseTagsListener$: () => NEVER,
+      courseTagsListener$: () => tags$,
       courseNotFound$: NEVER,
       requestCourse: vi.fn(),
       stepResourceSort: () => 0
@@ -162,12 +163,46 @@ describe('CoursesViewComponent', () => {
     expect(component.courseDetail.steps[0].unavailableResources).toBe(1);
     const loaded = { submission: { answers: [] }, attempts: 1, examText: 'retake', isPreviousTestTaken: true };
     Object.assign(component.courseDetail.steps[0], loaded);
-    component.courseDetail = { ...component.courseDetail, tags: [ 'math' ] };
+    tags$.next({ courseId: 'c1', tags: [ 'math' ] });
     library$.next(new Map([ [ 'uploading', landed ] ]));
 
     expect(component.courseDetail.steps[0]).toMatchObject({ ...loaded, resources: [ landed ], unavailableResources: 0 });
     expect(component.courseDetail.tags).toEqual([ 'math' ]);
     expect(coursesService.courseActivity).toHaveBeenCalledTimes(1);
+    component.ngOnDestroy();
+  });
+
+  it('keeps its tags when they load while the step resources are checked', () => {
+    const courseUpdated$ = new Subject<any>();
+    const library$ = new Subject<Map<string, any>>();
+    const tags$ = new Subject<any>();
+    const coursesService = {
+      courseUpdated$,
+      libraryStepResources: () => library$,
+      courseActivity: vi.fn(),
+      canManageCourse: () => false,
+      courseTagsListener$: () => tags$,
+      courseNotFound$: NEVER,
+      requestCourse: vi.fn(),
+      stepResourceSort: () => 0
+    };
+    component = new CoursesViewComponent(
+      routerMock, { get: () => ({ name: 'u' }), shelf: { courseIds: [] } } as any,
+      { snapshot: { data: {} }, paramMap: of(new Map([ [ 'id', 'c1' ] ])) } as any, coursesService as any, {} as any,
+      { configuration: {}, getCouchState: () => of([]) } as any, { isMobile: signal(false) } as any, {} as any, {} as any,
+      { resetRatingInteraction: vi.fn() } as any
+    );
+
+    component.ngOnInit();
+    courseUpdated$.next({ course: { _id: 'c1', tags: [], steps: [] } });
+    tags$.next({ courseId: 'c1', tags: [ 'math' ] });
+    tags$.next({ courseId: 'other-course', tags: [ 'art' ] });
+    library$.next(new Map());
+    expect(component.courseDetail.tags).toEqual([ 'math' ]);
+
+    courseUpdated$.next({ course: { _id: 'c1', tags: [ 'science' ], steps: [] } });
+    library$.next(new Map());
+    expect(component.courseDetail.tags).toEqual([ 'science' ]);
     component.ngOnDestroy();
   });
 
