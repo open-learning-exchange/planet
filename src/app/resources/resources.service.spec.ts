@@ -45,13 +45,13 @@ describe('ResourcesService', () => {
   it('saves an edit that replaces the file as one write carrying the doc and the new file', () => {
     const edit = { _id: 'res-1', _rev: '1-a', filename: 'canción__1.pdf', _attachments: {} };
 
-    const onProgress = vi.fn();
+    const transfer = { onProgress: vi.fn() };
 
     setup(vi.fn().mockReturnValue(of({ ok: true, id: 'res-1', rev: '2-b' })))
-      .updateResource(edit, { 'canción__1.pdf': file }, undefined, onProgress).subscribe();
+      .updateResource(edit, { 'canción__1.pdf': file }, undefined, transfer).subscribe();
 
     expect(couchService.putDocumentWithFiles)
-      .toHaveBeenCalledWith('resources', expect.objectContaining(edit), { 'canción__1.pdf': file }, onProgress);
+      .toHaveBeenCalledWith('resources', expect.objectContaining(edit), { 'canción__1.pdf': file }, transfer);
     expect(couchService.updateDocument).not.toHaveBeenCalled();
   });
 
@@ -87,12 +87,12 @@ describe('ResourcesService', () => {
     couchService.get.mockReturnValue(of({ _id: 'res-1', _rev: '1-a' }));
     couchService.findAll.mockReturnValue(of([ link ]));
 
-    const onProgress = vi.fn();
+    const transfer = { onProgress: vi.fn() };
 
-    service.updateResource(create, { 'canción__1.pdf': file }, { newTags: [ 'math' ], existingTags: undefined }, onProgress).subscribe();
+    service.updateResource(create, { 'canción__1.pdf': file }, { newTags: [ 'math' ], existingTags: undefined }, transfer).subscribe();
 
     expect(put)
-      .toHaveBeenLastCalledWith('resources', expect.objectContaining({ ...create, _rev: '1-a' }), { 'canción__1.pdf': file }, onProgress);
+      .toHaveBeenLastCalledWith('resources', expect.objectContaining({ ...create, _rev: '1-a' }), { 'canción__1.pdf': file }, transfer);
     expect(tagsService.tagBulkDocs).toHaveBeenCalledWith('res-1', 'resources', [ 'math' ], [ { tagId: 'math', tagLink: link } ]);
   });
 

@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { EMPTY, Subject, forkJoin, of, throwError } from 'rxjs';
+import { EMPTY, Subject, forkJoin, merge, of, throwError } from 'rxjs';
 import { switchMap, map, filter, take, tap, catchError, finalize } from 'rxjs/operators';
 
 import { CouchService } from '@shared/database/couchdb.service';
@@ -11,6 +11,7 @@ import { StateService } from '@shared/state.service';
 import { TagsService } from '@shared/forms/tags/tags.service';
 import { dedupeObjectArray } from '@shared/utils';
 import { MarkdownImagesService } from '@shared/markdown/markdown-images.service';
+import { UploadService } from '@shared/uploads/upload.service';
 
 import { UsersService } from '../users/users.service';
 
@@ -57,7 +58,8 @@ export class CoursesService {
     private stateService: StateService,
     private tagsService: TagsService,
     private markdownImagesService: MarkdownImagesService,
-    private usersService: UsersService
+    private usersService: UsersService,
+    private uploadService: UploadService
   ) {
     const handleStateRes = (res: any, dataName: string) => {
       if (res !== undefined) {
@@ -266,9 +268,11 @@ export class CoursesService {
       return of(new Map<string, any>());
     }
     const opts = { domain: parent ? this.stateService.configuration.parentDomain : '' };
-    return this.couchService.post('resources/_find', findDocuments({ _id: { $in: ids } }, 0, 0, ids.length), opts).pipe(
-      map(({ docs }: { docs: any[] }) => new Map<string, any>(docs.map(doc => [ doc._id, doc ]))),
-      catchError(() => of(new Map<string, any>(copies.map(resource => [ resource._id, resource ]))))
+    return merge(of(undefined), this.uploadService.saved$.pipe(filter(docId => ids.includes(docId)))).pipe(
+      switchMap(() => this.couchService.post('resources/_find', findDocuments({ _id: { $in: ids } }, 0, 0, ids.length), opts).pipe(
+        map(({ docs }: { docs: any[] }) => new Map<string, any>(docs.map(doc => [ doc._id, doc ]))),
+        catchError(() => of(new Map<string, any>(copies.map(resource => [ resource._id, resource ]))))
+      ))
     );
   }
 

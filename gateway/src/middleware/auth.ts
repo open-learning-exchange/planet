@@ -77,7 +77,7 @@ export const authSessionCookie = (cookieHeader: string | undefined): string | un
   return undefined;
 };
 
-const sessionCredentials = (headers: IncomingHttpHeaders): Record<string, string> | undefined => {
+export const sessionCredentials = (headers: IncomingHttpHeaders): Record<string, string> | undefined => {
   const credentials: Record<string, string> = {};
   const cookie = authSessionCookie(headers.cookie);
   if (cookie) {
