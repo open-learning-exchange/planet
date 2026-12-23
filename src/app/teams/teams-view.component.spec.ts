@@ -263,32 +263,47 @@ describe('TeamsViewComponent task projections', () => {
     expect(dialogsLoadingService.stop).toHaveBeenCalledTimes(1);
   });
 
-  it('closes the picker at once for a resource still uploading and links it once saved', () => {
+  const pickWhileUploading = (whenSaved: (id: string) => any) => {
     const component: any = Object.create(TeamsViewComponent.prototype);
     const dialogRef = { close: vi.fn() };
-    const saved = new Subject<string>();
-    const linkResourcesToTeam = vi.fn(() => of([]));
-    const team = { _id: 't1' };
+    const linkResourcesToTeam = vi.fn((resources: any[], team: any) => of([]));
     let dialogCfg: any;
     component.dialog = { open: vi.fn((_, cfg) => (dialogCfg = cfg, dialogRef)) };
     component.dialogsLoadingService = { stop: vi.fn() };
     component.teamsService = { linkResourcesToTeam };
-    component.uploadService = { isPending: () => true, whenSaved: () => saved };
+    component.uploadService = { isPending: () => true, whenSaved };
     component.resources = [];
-    component.team = team;
+    component.team = { _id: 't1' };
     component.getMembers = () => of([]);
-
     component.openResourcesDialog();
+    return { component, dialogRef, linkResourcesToTeam, okClick: dialogCfg.data.okClick };
+  };
+
+  it('closes the picker at once for a resource still uploading and links it once saved', () => {
+    const saved = new Subject<boolean>();
+    const { component, dialogRef, linkResourcesToTeam, okClick } = pickWhileUploading(() => saved);
     const picked = [ { doc: { _id: 'r1' } } ];
-    dialogCfg.data.okClick(picked);
+    okClick(picked);
 
     expect(dialogRef.close).toHaveBeenCalled();
     expect(component.dialogsLoadingService.stop).toHaveBeenCalledTimes(1);
     expect(linkResourcesToTeam).not.toHaveBeenCalled();
     component.team = { _id: 't2' };
-    saved.next('r1');
+    saved.next(true);
     saved.complete();
-    expect(linkResourcesToTeam).toHaveBeenCalledWith(picked, team);
+    expect(linkResourcesToTeam).toHaveBeenCalledWith(picked, { _id: 't1' });
+  });
+
+  it('links the rest of a pick when one of its uploads is removed', () => {
+    const removed = new Subject<boolean>();
+    const { linkResourcesToTeam, okClick } = pickWhileUploading(id => id === 'r1' ? of(true) : removed);
+    const existing = { doc: { _id: 'r1' } };
+    okClick([ existing, { doc: { _id: 'r2' } } ]);
+
+    removed.next(false);
+    removed.complete();
+
+    expect(linkResourcesToTeam).toHaveBeenCalledWith([ existing ], { _id: 't1' });
   });
 
   it('shows duplicate join requests as one card but deletes every copy when adding the member', () => {

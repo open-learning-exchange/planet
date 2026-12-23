@@ -85,13 +85,23 @@ describe('public surveys', () => {
     await createPublicSurveySubmission(request({ questionsVersion, 'answers': [ tap, '4' ], 'user': { 'gender': sent } }), res);
 
     expect(res.status).toHaveBeenCalledWith(201);
-    expect(mocks.insertSubmission.mock.calls[0][0].user.gender).toBe(stored);
+    expect(mocks.insertSubmission.mock.calls[0][0]).toMatchObject({ 'app': 'public-link', 'user': { 'gender': stored } });
   });
 
   it.each([ 'Other', 'nonbinary' ])('rejects the respondent gender "%s"', async (gender) => {
     const res = response();
 
     await createPublicSurveySubmission(request({ 'answers': [ tap, '4' ], 'user': { gender } }), res);
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(mocks.insertSubmission).not.toHaveBeenCalled();
+  });
+
+  it('rejects a choice answer with an empty selection', async () => {
+    const questionsVersion = await openForm();
+    const res = response();
+
+    await createPublicSurveySubmission(request({ questionsVersion, 'answers': [ [ null ], '4' ] }), res);
 
     expect(res.status).toHaveBeenCalledWith(400);
     expect(mocks.insertSubmission).not.toHaveBeenCalled();
