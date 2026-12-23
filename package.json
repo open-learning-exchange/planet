@@ -1,10 +1,10 @@
 {
   "name": "planet",
   "license": "AGPL-3.0",
-  "version": "0.27.35",
+  "version": "0.27.40",
   "myplanet": {
-    "latest": "v0.81.5",
-    "min": "v0.80.25"
+    "latest": "v0.81.30",
+    "min": "v0.80.72"
   },
   "scripts": {
     "ng": "ng",
@@ -18,9 +18,8 @@
     "i18n:check": "ng extract-i18n --output-path /tmp/planet-i18n-check && node scripts/i18n-normalize.mjs /tmp/planet-i18n-check/messages.xlf",
     "test": "ng test",
     "lint": "ng lint planet-app",
-    "lint:html": "htmlhint-ng2 --config .htmlhintrc",
     "lint:styles": "sass-lint -c ./sass-lint.yml -v -q",
-    "lint-all": "npm run lint:styles && npm run lint && npm run lint:html",
+    "lint-all": "npm run lint:styles && npm run lint",
     "install-hooks": "git config core.hooksPath git-hooks",
     "couchdb-setup": "bash scripts/couchdb-setup.sh"
   },
@@ -79,6 +78,7 @@
     "@eslint/eslintrc": "^3.3.5",
     "@eslint/js": "^9.39.4",
     "@fortawesome/fontawesome-free": "^5.13.0",
+    "@html-eslint/eslint-plugin-angular-template": "^0.69.0",
     "@stylistic/eslint-plugin": "^5.10.0",
     "@types/markdown-it": "^14.2.0",
     "@types/markdown-it-emoji": "^3.0.1",
@@ -88,11 +88,10 @@
     "@typescript-eslint/parser": "^8.57.1",
     "@typescript-eslint/types": "^8.69.0",
     "@typescript-eslint/utils": "^8.69.0",
-    "eslint": "^9.39.4",
+    "eslint": "^9.39.5",
     "eslint-plugin-import": "^2.29.1",
     "eslint-plugin-jsdoc": "^46.10.1",
     "eslint-plugin-prefer-arrow": "^1.2.3",
-    "htmlhint-ng2": "0.0.13",
     "jsdom": "^26.1.0",
     "sass-lint": "^1.13.1",
     "ts-node": "~8.5.4",

@@ -21,7 +21,7 @@ import {
 
 import { AttachmentInputState, ExistingAttachment, FileUploadComponent } from '@shared/forms/file-upload.component';
 import { UserService } from '@shared/auth/user.service';
-import { CouchService } from '@shared/database/couchdb.service';
+import { CouchService, FileTransfer } from '@shared/database/couchdb.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { StateService } from '@shared/state.service';
 import { languages } from '@shared/language/languages';
@@ -342,7 +342,7 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
             label: newResource.title,
             link: `/resources/view/${newResource._id}`,
             bytes: Object.values<File>(files).reduce((total, file) => total + file.size, 0),
-            save: (onProgress) => this.updateResource(resourceDoc, files, onProgress).pipe(
+            save: (transfer) => this.updateResource(resourceDoc, files, transfer).pipe(
               tap(() => this.planetMessageService.showMessage(message))
             )
           });
@@ -415,12 +415,12 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
     }
   }
 
-  updateResource(resourceInfo, files, onProgress?) {
+  updateResource(resourceInfo, files, transfer?: FileTransfer) {
     return this.resourcesService.updateResource(
       { ...resourceInfo, updatedDate: this.couchService.datePlaceholder, privateFor: resourceInfo.private ? this.privateFor : undefined },
       files,
       { newTags: this.tags.value, existingTags: this.existingResource.tags },
-      onProgress
+      transfer
     ).pipe(
       switchMap(([ res ]) => forkJoin([
         this.couchService.get(`resources/${res.id}`),

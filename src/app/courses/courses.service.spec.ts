@@ -25,7 +25,7 @@ describe('CoursesService', () => {
         { couchStateListener: vi.fn().mockReturnValue(of(undefined)) } as any,
         {} as any,
         {} as any,
-        {} as any
+        {} as any, {} as any
       );
       service.local.courses = [ { _id: 'a', courseTitle: 'Course A' }, { _id: 'b', courseTitle: 'Course B' } ];
       return service;
@@ -139,7 +139,7 @@ describe('CoursesService', () => {
     { configuration: {}, ...stateService } as any,
     new TagsService({} as any, {} as any),
     {} as any,
-    { usersListener: vi.fn().mockReturnValue(of([])), requestUserData: vi.fn() } as any
+    { usersListener: vi.fn().mockReturnValue(of([])), requestUserData: vi.fn() } as any, {} as any
   );
 
   [ 'local', 'parent' ].forEach(planetField => {
@@ -232,7 +232,7 @@ describe('CoursesService', () => {
       { couchStateListener: vi.fn().mockReturnValue(of(undefined)), configuration: { code } } as any,
       {} as any,
       {} as any,
-      {} as any
+      {} as any, {} as any
     );
     const admin = { isUserAdmin: true, name: 'admin' };
     const teacher = { isUserAdmin: false, name: 'teacher' };
@@ -265,7 +265,7 @@ describe('CoursesService', () => {
   it('keeps a pass held by a duplicate progress doc when merging a step', () => {
     const service = new CoursesService(
       {} as any, {} as any, { ratingsUpdated$: of(undefined) } as any, {} as any,
-      { couchStateListener: vi.fn().mockReturnValue(of(undefined)) } as any, {} as any, {} as any, {} as any
+      { couchStateListener: vi.fn().mockReturnValue(of(undefined)) } as any, {} as any, {} as any, {} as any, {} as any
     );
     const docs = service.newProgressDocs(
       [ { _id: 'planet', stepNum: 1, passed: false }, { _id: 'app', stepNum: 1, passed: true } ], { stepNum: 1, passed: false }
@@ -281,7 +281,7 @@ describe('CoursesService', () => {
     const service = new CoursesService(
       couchService as any, {} as any, { ratingsUpdated$: of(undefined) } as any, {} as any,
       { couchStateListener: vi.fn().mockReturnValue(of(undefined)), configuration: { code: 'ole', parentCode: 'earth' } } as any,
-      {} as any, {} as any, {} as any
+      {} as any, {} as any, {} as any, {} as any
     );
     const failed = [ { _id: 'progress-1', stepNum: 2, passed: false } ];
     const firstLookup = new Subject<any[]>();
@@ -310,7 +310,7 @@ describe('CoursesService', () => {
         { couchStateListener: vi.fn().mockReturnValue(of(undefined)) } as any,
         {} as any,
         markdownImagesService,
-        {} as any
+        {} as any, {} as any
       );
       const course = {
         description: 'Course description',
@@ -336,10 +336,10 @@ describe('CoursesService', () => {
   });
 
   describe('libraryStepResources', () => {
-    const createLookupService = (couchService: any) => new CoursesService(
+    const createLookupService = (couchService: any, saved$ = new Subject<string>()) => new CoursesService(
       couchService, {} as any, { ratingsUpdated$: of(undefined) } as any, {} as any,
       { couchStateListener: () => of(undefined), configuration: { parentDomain: 'nation.example' } } as any,
-      {} as any, {} as any, {} as any
+      {} as any, {} as any, {} as any, { saved$ } as any
     );
     const course = { steps: [
       { resources: [ { _id: 'with-file', _attachments: {} }, { _id: 'deleted', _attachments: {} } ] },
@@ -360,6 +360,19 @@ describe('CoursesService', () => {
       expect(query.limit).toBe(2);
       expect(opts.domain).toBe('nation.example');
       expect([ ...library.entries() ]).toEqual([ [ 'with-file', libraryDoc ] ]);
+    });
+
+    it('reads the library again once one of the steps\' resources finishes uploading', () => {
+      const saved$ = new Subject<string>();
+      const couchService = { post: vi.fn().mockReturnValue(of({ docs: [] })) };
+      const libraries: Map<string, any>[] = [];
+
+      createLookupService(couchService, saved$).libraryStepResources(course).subscribe(docs => libraries.push(docs));
+      saved$.next('another-course-resource');
+      saved$.next('deleted');
+
+      expect(couchService.post).toHaveBeenCalledTimes(2);
+      expect(libraries.length).toBe(2);
     });
 
     it('falls back to the course\'s own copies when the library can\'t be read', () => {
@@ -383,7 +396,7 @@ describe('CoursesService', () => {
       { couchStateListener: vi.fn().mockReturnValue(of(undefined)) } as any,
       {} as any,
       {} as any,
-      {} as any
+      {} as any, {} as any
     );
     localStorage.clear();
 

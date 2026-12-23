@@ -33,6 +33,7 @@ describe('app source utilities', () => {
     expect(appSourceLabel({})).toBe('Planet');
     expect(appSourceLabel({ androidId: 'abc' })).toBe('myPlanet');
     expect(appSourceLabel({ app: 'myplanet-lite' })).toBe('myPlanet Lite');
+    expect(appSourceLabel({ app: 'public-link' })).toBe('Public link');
   });
 
   it('matches every source when the filter is empty', () => {
