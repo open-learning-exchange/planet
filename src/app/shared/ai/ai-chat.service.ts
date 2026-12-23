@@ -5,7 +5,8 @@ import { map } from 'rxjs/operators';
 
 import { environment } from '../../../environments/environment';
 import {
-  AIServiceStatus, AIProvider, ChatStreamMessage, Conversation, ConversationChange, ProviderDiscovery, ProviderName
+  AIServiceStatus, AIProvider, ChatShare, ChatStreamMessage, Conversation, ConversationChange, ProviderDiscovery, ProviderName,
+  SelectedConversation, SharedChat, SharedChatCopy
 } from '../../chat/chat.model';
 
 @Injectable({
@@ -14,19 +15,21 @@ import {
   private baseUrl = `${environment.gatewayAddress}/chat`;
   private conversationsUrl = `${this.baseUrl}/conversations`;
 
-  private newChatAdded: Subject<void> = new Subject<void>();
+  private conversationSaved = new Subject<string>();
   private newChatSelected: Subject<void> = new Subject<void>();
+  private sharedChatContinued = new Subject<SharedChatCopy>();
   private toggleAIService = new ReplaySubject<ProviderName>(1);
-  private selectedConversationIdSubject = new BehaviorSubject<object | null>(null);
+  private selectedConversationIdSubject = new BehaviorSubject<SelectedConversation | null>(null);
   private providerDiscovery = new BehaviorSubject<ProviderDiscovery>({ state: 'loading' });
   private discoveryRequest: Subscription;
   private currentChatAIProvider = new BehaviorSubject<AIProvider>(undefined);
 
-  newChatAdded$ = this.newChatAdded.asObservable();
+  conversationSaved$ = this.conversationSaved.asObservable();
   newChatSelected$ = this.newChatSelected.asObservable();
+  sharedChatContinued$ = this.sharedChatContinued.asObservable();
   toggleAIService$: Observable<ProviderName> = this.toggleAIService.asObservable();
   providerDiscovery$ = this.providerDiscovery.asObservable();
-  selectedConversationId$: Observable<object | null> = this.selectedConversationIdSubject.asObservable();
+  selectedConversationId$: Observable<SelectedConversation | null> = this.selectedConversationIdSubject.asObservable();
   currentChatAIProvider$: Observable<AIProvider> = this.currentChatAIProvider.asObservable();
 
   constructor(
@@ -77,7 +80,7 @@ import {
           subscriber.complete();
         }
       };
-      socket.onclose = () => subscriber.error(new Error('WebSocket connection error'));
+      socket.onclose = () => subscriber.error(new Error($localize`The AI service cannot be reached`));
       return () => socket.close();
     });
   }
@@ -94,12 +97,34 @@ import {
     return this.httpClient.patch<Conversation>(`${this.conversationsUrl}/${id}`, change, { withCredentials: true });
   }
 
-  sendNewChatAddedSignal() {
-    this.newChatAdded.next();
+  shareConversation(id: string, share: { audience: 'community' } | { audience: 'team', teamId: string }, live: boolean) {
+    return this.httpClient.post<ChatShare>(`${this.conversationsUrl}/${id}/shares`, { ...share, live }, { withCredentials: true });
+  }
+
+  stopSharing(shareId: string) {
+    return this.httpClient.delete<void>(`${this.baseUrl}/shares/${encodeURIComponent(shareId)}`, { withCredentials: true });
+  }
+
+  getSharedChat(shareId: string): Observable<SharedChat> {
+    return this.httpClient.get<SharedChat>(`${this.baseUrl}/shares/${encodeURIComponent(shareId)}`, { withCredentials: true });
+  }
+
+  sharePreviews(shareIds: string[]): Observable<Record<string, SharedChat>> {
+    return this.httpClient.get<Record<string, SharedChat>>(
+      `${this.baseUrl}/shares`, { params: { ids: shareIds.join(',') }, withCredentials: true }
+    );
+  }
+
+  sendConversationSaved(id: string) {
+    this.conversationSaved.next(id);
   }
 
   sendNewChatSelectedSignal() {
     this.newChatSelected.next();
+  }
+
+  continueSharedChat(copy: SharedChatCopy) {
+    this.sharedChatContinued.next(copy);
   }
 
   toggleAIServiceSignal(aiService: ProviderName) {
@@ -114,7 +139,7 @@ import {
     return this.currentChatAIProvider.getValue();
   }
 
-  setSelectedConversationId(conversationId: object) {
-    this.selectedConversationIdSubject.next(conversationId);
+  setSelectedConversationId(conversation: SelectedConversation) {
+    this.selectedConversationIdSubject.next(conversation);
   }
 }

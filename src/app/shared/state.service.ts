@@ -46,8 +46,7 @@ export class StateService {
     const opts = this.optsFromPlanetField(planetField);
     this.state[planetField] = this.state[planetField] || {};
     this.state[planetField][db] = this.state[planetField][db] || { docs: [], lastSeq: 'now' };
-    const currentData = this.state[planetField][db].docs;
-    const isInitialFind = currentData.length === 0;
+    const isInitialFind = !this.state[planetField][db].loaded;
     const getData = isInitialFind ? this.getAll(db, opts, planetField, sort && [ sort ]) : this.getChanges(db, opts, planetField);
     return getData.pipe(
       map((changes) => {
@@ -55,6 +54,9 @@ export class StateService {
         // Paging stops at the first page that is not full
         const inProgress = isInitialFind && changes.length === pageSize;
         this.state[planetField][db].docs = newData;
+        if (!inProgress) {
+          this.state[planetField][db].loaded = true;
+        }
         this.stateUpdated.next({ newData, db, planetField, inProgress });
         this.inProgress[planetField].set(db, inProgress);
         return newData;
@@ -79,11 +81,14 @@ export class StateService {
   }
 
   getAll(db: string, opts: any, planetField: string, sort: any = 0) {
-    return this.getChanges(db, opts, planetField).pipe(switchMap(() =>
-      this.couchService.findAllStream(db, findDocuments({
+    return this.getChanges(db, opts, planetField).pipe(switchMap((changes) => {
+      // lastSeq has moved past these changes, and the pages can't show which rows were deleted
+      const state = this.state[planetField][db];
+      state.docs = this.combineChanges(state.docs, changes, undefined);
+      return this.couchService.findAllStream(db, findDocuments({
         _id: { $gt: null }
-      }, 0, sort, pageSize), opts)
-    ));
+      }, 0, sort, pageSize), opts);
+    }));
   }
 
   getChanges(db: string, opts: any, planetField: string) {

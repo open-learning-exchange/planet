@@ -165,19 +165,24 @@
       <ng-container matColumnDef="title">
         <mat-header-cell *matHeaderCellDef mat-sort-header="title" i18n>Title</mat-header-cell>
         <mat-cell *matCellDef="let element" class="list-content-menu card-title">
+          @if (element.coverUrl) {
+            <img class="list-cover" [src]="element.coverUrl" alt="" loading="lazy" decoding="async" />
+          }
           <h3 class="header">
             <ng-container *ngTemplateOutlet="headerText"></ng-container>
             <ng-template #headerText>
-              <planet-resource-icon [resource]="element.doc"></planet-resource-icon>
+              @if (!element.coverUrl) {
+                <planet-resource-icon [resource]="element.doc"></planet-resource-icon>
+              }
               <a [routerLink]="isDialog ? ['resources/view', element._id] : ['view', element._id]" [target]="isDialog ? '_blank' : null">
                 {{ element.doc.title | truncateText:180 }}
               </a>
               @if (!parent && !isDialog && myView !== 'myPersonals') {
                 @if (element.libraryInfo) {
-                  <mat-icon class="margin-lr-3 cursor-pointer" i18n-matTooltip matTooltip="In myLibrary" [inline]="true" (click)="libraryToggle([ element._id ], 'remove')">bookmark</mat-icon>
+                  <mat-icon class="margin-lr-3 cursor-pointer" i18n-matTooltip matTooltip="Remove from myLibrary" [inline]="true" (click)="libraryToggle([ element._id ], 'remove')">bookmark</mat-icon>
                 }
                 @if (!element.libraryInfo) {
-                  <mat-icon class="margin-lr-3 cursor-pointer" i18n-matTooltip matTooltip="Not in myLibrary" [inline]="true" (click)="libraryToggle([ element._id ], 'add')">bookmark_border</mat-icon>
+                  <mat-icon class="margin-lr-3 cursor-pointer" i18n-matTooltip matTooltip="Add to myLibrary" [inline]="true" (click)="libraryToggle([ element._id ], 'add')">bookmark_border</mat-icon>
                 }
               }
             </ng-template>
@@ -201,6 +206,9 @@
             }
           </mat-chip-set>
           <div class="card-meta">
+            @if (element.fileTypeLabel) {
+              <span>{{ element.fileTypeLabel }}</span>
+            }
             @if (element.doc.medium) {
               <span>{{ element.doc.medium }}</span>
             }
@@ -265,7 +273,7 @@
               <span i18n>View Ratings</span>
             </button>
             @if (element.downloadUrl) {
-              <a [href]="element.downloadUrl" mat-menu-item download [disabled]="!(myView === 'myPersonals') && !element.doc.isDownloadable">
+              <a [href]="element.downloadUrl" mat-menu-item [attr.download]="element.downloadName" [disabled]="!(myView === 'myPersonals') && !element.doc.isDownloadable">
                 <mat-icon>file_download</mat-icon>
                 <span i18n>Download file</span>@if (element.downloadFileSize) {<span> ({{ element.downloadFileSize }})</span>}
               </a>
@@ -284,6 +292,9 @@
         <mat-header-cell *matHeaderCellDef i18n>Information</mat-header-cell>
         <mat-cell *matCellDef="let element" class="info-cell">
           <div class="resource-info">
+            @if (element.fileTypeLabel) {
+              <p><ng-container i18n>Type:</ng-container>{{ " " }}{{ element.fileTypeLabel }}</p>
+            }
             @if (element.doc.medium) {
               <p><ng-container i18n>Medium:</ng-container>{{ " " }}{{element.doc.medium}}</p>
             }

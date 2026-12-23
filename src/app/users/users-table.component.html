@@ -65,6 +65,10 @@
       <mat-header-cell *matHeaderCellDef mat-sort-header="recentDate" i18n>Most Recent Activity</mat-header-cell>
       <mat-cell *matCellDef="let element">@if (element.activityDates.updatedDate) {<span class="card-label" i18n>Most Recent Activity</span>{{element.activityDates.updatedDate | date: 'mediumDate'}}}</mat-cell>
     </ng-container>
+    <ng-container matColumnDef="dateCertified">
+      <mat-header-cell *matHeaderCellDef mat-sort-header="dateCertified" i18n>Date Certified</mat-header-cell>
+      <mat-cell *matCellDef="let element">@if (element.dateCertified) {<span class="card-label" i18n>Date Certified</span>{{element.dateCertified | date: 'mediumDate'}}}</mat-cell>
+    </ng-container>
     <ng-container matColumnDef="contact">
       <mat-header-cell *matHeaderCellDef i18n>Emergency Contact</mat-header-cell>
       <mat-cell *matCellDef="let element">
@@ -162,14 +166,14 @@
             @if (!element.doc.isUserAdmin && element.doc.roles.length > 0) {
               <button class="km-promote-button" (click)="toggleStatus($event, element.doc, 'admin', false)" mat-raised-button color="primary">
                 <mat-icon>vertical_align_top</mat-icon>
-                <label i18n> Promote </label>
+                <label i18n>Make admin</label>
               </button>
             }
             @if (element.doc.isUserAdmin && filterType === 'local' && (element.doc.name + '@' + configuration.code) !== configuration.adminName) {
               <button
                 (click)="toggleStatus($event, element.doc, element.doc.roles.length === 0 ? 'admin' : 'manager', true)" mat-raised-button color="primary">
                 <mat-icon>vertical_align_bottom</mat-icon>
-                <label i18n> Demote </label>
+                <label i18n>Remove admin</label>
               </button>
             }
           }

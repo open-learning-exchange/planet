@@ -166,8 +166,11 @@ export class RequestsComponent implements OnInit, OnDestroy {
     event.stopPropagation();
   }
 
-  view(planetId) {
-    const hubPlanet = this.data.find(planet => planet.doc._id === planetId);
-    this.reportsService.viewPlanetDetails(hubPlanet.doc);
+  hubPlanet(planetId) {
+    return this.data.find(planet => planet.doc._id === planetId)?.doc;
+  }
+
+  view(planet) {
+    this.reportsService.viewPlanetDetails(planet);
   }
 }

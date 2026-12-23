@@ -2,7 +2,7 @@ import { Component, OnInit, Input, EventEmitter, Output, HostListener } from '@a
 import { FormArray, FormControl, FormGroup, NonNullableFormBuilder, Validators, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { interval, of, race } from 'rxjs';
-import { catchError, debounce, map, switchMap } from 'rxjs/operators';
+import { catchError, debounce, finalize, map, switchMap } from 'rxjs/operators';
 import { DatePipe, NgClass, NgTemplateOutlet } from '@angular/common';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconAnchor, MatButton, MatIconButton } from '@angular/material/button';
@@ -24,7 +24,7 @@ import { warningMsg } from '@shared/unsaved-changes/unsaved-changes-prompt.compo
 import { FormErrorMessagesComponent } from '@shared/forms/form-error-messages.component';
 import { PlanetMarkdownTextboxComponent } from '@shared/markdown/planet-markdown-textbox.component';
 import { PlanetNumberValidatorDirective } from '@shared/forms/planet-number-validator.directive';
-import { SubmitDirective } from '@shared/dialogs/submit.directive';
+import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 
 import * as constants from '../meetups.constants';
 import { CustomValidators } from '../../validators/custom-validators';
@@ -91,7 +91,6 @@ interface MeetupFormControls {
     MatDialogContent,
     MatDialogActions,
     MatButton,
-    SubmitDirective,
     DatePipe
   ]
 })
@@ -115,7 +114,10 @@ export class MeetupsAddComponent implements OnInit, CanComponentDeactivate {
   localizedDays = this.days.map((day, index) => ({ value: day, labelDate: new Date(2023, 0, 1 + index) }));
   meetupFrequency: string[] = [];
   initialFormValues = '';
+  private initialStartDate: string | Date | null = null;
+  private initialEndDate: string | Date | null = null;
   hasUnsavedChanges = false;
+  private saved = false;
   private meetupBeingEdited: any;
   get dayFormArray(): FormArray<FormControl<string>> {
     return this.meetupForm.controls.day as FormArray<FormControl<string>>;
@@ -130,7 +132,8 @@ export class MeetupsAddComponent implements OnInit, CanComponentDeactivate {
     private userService: UserService,
     private stateService: StateService,
     private meetupService: MeetupService,
-    private notificationsService: NotificationsService
+    private notificationsService: NotificationsService,
+    private dialogsLoadingService: DialogsLoadingService
   ) {
     this.createForm();
   }
@@ -195,6 +198,8 @@ export class MeetupsAddComponent implements OnInit, CanComponentDeactivate {
 
   private captureInitialState() {
     this.initialFormValues = this.serializeFormValue(this.meetupForm.getRawValue());
+    this.initialStartDate = this.meetupForm.controls.startDate.value;
+    this.initialEndDate = this.meetupForm.controls.endDate.value;
   }
 
   private serializeFormValue(formValue: any): string {
@@ -242,10 +247,21 @@ export class MeetupsAddComponent implements OnInit, CanComponentDeactivate {
     }, {
       validators: CustomValidators.meetupTimeValidator()
     });
+    this.endDateFollowsStart();
+  }
+
+  private endDateFollowsStart() {
+    const { startDate, endDate } = this.meetupForm.controls;
+    startDate.valueChanges.subscribe(start => {
+      if (start && this.initialEndDate && endDate.pristine) {
+        const oneDay = new Date(this.initialStartDate).toDateString() === new Date(this.initialEndDate).toDateString();
+        endDate.setValue(oneDay || new Date(start) > new Date(this.initialEndDate) ? start : this.initialEndDate);
+      }
+    });
   }
 
   onSubmit() {
-    if (this.meetupForm.invalid) {
+    if (this.meetupForm.invalid || this.saved) {
       return;
     }
     const dayFormArray = this.dayFormArray;
@@ -278,8 +294,8 @@ export class MeetupsAddComponent implements OnInit, CanComponentDeactivate {
       this.showEditDenied();
       return;
     }
-    // Ownership and placement stay with the stored meetup; form defaults and route inputs would otherwise rewrite them
     const { createdBy, sourcePlanet, link, sync } = this.meetupBeingEdited;
+    this.dialogsLoadingService.start();
     this.couchService.updateDocument(this.dbName, {
       ...meetupInfo,
       createdBy,
@@ -297,25 +313,31 @@ export class MeetupsAddComponent implements OnInit, CanComponentDeactivate {
           return of(null);
         }),
         map(() => res)
-      ))
+      )),
+      finalize(() => this.dialogsLoadingService.stop())
     ).subscribe((res) => {
+      this.saved = true;
       this.goBack(res);
       this.planetMessageService.showMessage($localize`Edited event: ${meetupInfo.title}`);
-    }, (err) => {
-      // Connect to an error display component to show user that an error has occurred
-      console.error(err);
-    });
+    }, () => this.saveFailed());
   }
 
   addMeetup(meetupInfo) {
+    this.dialogsLoadingService.start();
     this.couchService.updateDocument(this.dbName, {
       ...meetupInfo,
       startDate: this.parseDateValue(meetupInfo.startDate),
       endDate: this.parseDateValue(meetupInfo.endDate),
-    }).subscribe((res) => {
+    }).pipe(finalize(() => this.dialogsLoadingService.stop())).subscribe((res) => {
+      this.saved = true;
       this.goBack(res);
       this.planetMessageService.showMessage($localize` Added event: ${meetupInfo.title}`);
-    }, (err) => console.error(err));
+    }, () => this.saveFailed());
+  }
+
+  private saveFailed() {
+    this.hasUnsavedChanges = true;
+    this.planetMessageService.showAlert($localize`There was a problem saving your changes.`);
   }
 
   cancel() {

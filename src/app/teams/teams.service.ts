@@ -21,6 +21,22 @@ import { CustomValidators } from '../validators/custom-validators';
 import { ValidatorService } from '../validators/validator.service';
 import { memberCompare } from './teams.utils';
 
+export interface TransactionDoc {
+  _id?: string;
+  _rev?: string;
+  docType: 'transaction';
+  teamId: string;
+  teamType: string;
+  teamPlanetCode: string;
+  type: 'credit' | 'debit';
+  amount: number;
+  date: number;
+  description: string;
+  status?: string;
+  receiptImages?: any;
+  _attachments?: any;
+}
+
 const nameField = {
   type: 'textbox',
   name: 'name',
@@ -189,6 +205,10 @@ export class TeamsService {
 
   updateTeam(team: any) {
     return this.couchService.updateDocument(this.dbName, team).pipe(switchMap((res: any) => of({ ...team, _rev: res.rev, _id: res.id })));
+  }
+
+  updateTransaction(transaction: TransactionDoc) {
+    return this.couchService.updateDocumentGateway('/currency/transaction', transaction);
   }
 
   requestToJoinTeam(team, user) {
@@ -442,6 +462,17 @@ export class TeamsService {
     ));
   }
 
+  teamIdsWithMembers() {
+    const membershipSelector = { docType: 'membership', status: { $or: [ { $exists: false }, { $ne: 'archived' } ] } };
+    return forkJoin([
+      this.couchService.findAll(this.dbName, findDocuments(membershipSelector, [ 'teamId' ])),
+      this.couchService.findAll('shelf', findDocuments({ myTeamIds: { $exists: true } }, [ 'myTeamIds' ]))
+    ]).pipe(map(([ memberships, shelves ]: any[]) => new Set<string>([
+      ...memberships.map(membership => membership.teamId),
+      ...shelves.flatMap(shelf => shelf.myTeamIds)
+    ])));
+  }
+
   private isTeamEmpty(team) {
     const firstRow = (db: string, selector: any) => this.couchService.post(db + '/_find', findDocuments(selector, [ '_id' ], 0, 1));
     return firstRow(this.dbName, this.activeMembershipSelector(team)).pipe(
@@ -534,6 +565,18 @@ export class TeamsService {
       this.updateSendDocs(resources, teamPlanetCode);
     }
     return this.couchService.bulkDocs('teams', links);
+  }
+
+  removeResourceLinks(resourceIds: string[]) {
+    const selector = { docType: 'resourceLink', resourceId: { $in: resourceIds }, teamPlanetCode: this.stateService.configuration.code };
+    return this.couchService.findAll(this.dbName, findDocuments(selector)).pipe(
+      switchMap(links => this.couchService.post(`${this.dbName}/_bulk_docs`, { docs: links.map(link => ({ ...link, _deleted: true })) })),
+      map((rows: any[]) => {
+        if (rows.some(row => !row.ok)) {
+          throw new Error('Some resource links were not removed');
+        }
+      })
+    );
   }
 
   updateSendDocs(resources, sendTo) {

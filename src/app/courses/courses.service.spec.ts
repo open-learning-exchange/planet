@@ -1,4 +1,4 @@
-import { Subject, of, throwError } from 'rxjs';
+import { Subject, config, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { TagsService } from '@shared/forms/tags/tags.service';
@@ -135,7 +135,7 @@ describe('CoursesService', () => {
       getRatings: vi.fn().mockReturnValue(of([])),
       createItemList: vi.fn().mockImplementation((items: any[]) => items.map(item => ({ ...item, rating: {} })))
     } as any,
-    { showMessage: vi.fn() } as any,
+    { showMessage: vi.fn(), showAlert: vi.fn() } as any,
     { configuration: {}, ...stateService } as any,
     new TagsService({} as any, {} as any),
     {} as any,
@@ -189,6 +189,40 @@ describe('CoursesService', () => {
     expect(stateService.requestData).toHaveBeenCalledTimes(2);
   });
 
+  describe('missing courses', () => {
+    const requestFailing = (failing: 'course' | 'ratings', status: number) => {
+      const service = createService({ couchStateListener: vi.fn().mockReturnValue(of(undefined)), requestData: vi.fn() });
+      const failure = throwError(() => ({ status }));
+      if (failing === 'course') {
+        (service as any).couchService.get.mockReturnValue(failure);
+      } else {
+        (service as any).ratingService.getRatings.mockReturnValue(failure);
+      }
+      const notFound: string[] = [];
+      service.courseNotFound$.subscribe(courseId => notFound.push(courseId));
+      service.requestCourse({ courseId: 'course-1', forceLatest: true });
+      return { notFound, alerts: (service as any).planetMessageService.showAlert.mock.calls };
+    };
+
+    afterEach(() => {
+      config.onUnhandledError = null;
+      vi.useRealTimers();
+    });
+
+    it('reports a 404 on the course itself as a missing course', () => {
+      expect(requestFailing('course', 404)).toEqual({ notFound: [ 'course-1' ], alerts: [ [ 'Course does not exist' ] ] });
+    });
+
+    it.each([ [ 'course', 500 ], [ 'ratings', 404 ] ] as const)('leaves a %s read failing with %s as an error', (failing, status) => {
+      vi.useFakeTimers();
+      config.onUnhandledError = vi.fn();
+
+      expect(requestFailing(failing, status)).toEqual({ notFound: [], alerts: [] });
+      vi.runAllTimers();
+      expect(config.onUnhandledError).toHaveBeenCalledWith({ status });
+    });
+  });
+
   describe('canManageCourse', () => {
     const createPermissionService = (user: any, code = 'ole') => new CoursesService(
       {} as any,
@@ -240,6 +274,29 @@ describe('CoursesService', () => {
     expect(docs).toEqual([
       expect.objectContaining({ _id: 'planet', passed: true }), expect.objectContaining({ _id: 'app', _deleted: true })
     ]);
+  });
+
+  it('saves a progress update that arrives while another is running once that one finishes', () => {
+    const couchService = { bulkDocs: vi.fn().mockReturnValue(of({})), datePlaceholder: 'now' };
+    const service = new CoursesService(
+      couchService as any, {} as any, { ratingsUpdated$: of(undefined) } as any, {} as any,
+      { couchStateListener: vi.fn().mockReturnValue(of(undefined)), configuration: { code: 'ole', parentCode: 'earth' } } as any,
+      {} as any, {} as any, {} as any
+    );
+    const failed = [ { _id: 'progress-1', stepNum: 2, passed: false } ];
+    const firstLookup = new Subject<any[]>();
+    service.findOneCourseProgress = vi.fn().mockReturnValueOnce(firstLookup).mockReturnValueOnce(of(failed));
+    service.requestCourse = vi.fn();
+
+    service.updateProgress({ courseId: 'course-1', stepNum: 2, passed: false }, 'learner');
+    service.updateProgress({ courseId: 'course-1', stepNum: 2, passed: true }, 'learner');
+    firstLookup.next(failed);
+    firstLookup.complete();
+
+    expect(couchService.bulkDocs).toHaveBeenCalledTimes(1);
+    expect(couchService.bulkDocs).toHaveBeenCalledWith(
+      'courses_progress', [ expect.objectContaining({ _id: 'progress-1', passed: true }) ]
+    );
   });
 
   describe('storeMarkdownImages', () => {

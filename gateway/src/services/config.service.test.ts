@@ -12,12 +12,12 @@ const planetDoc = {
   'parentCode': 'earth',
   'keys': { 'openai': 'sk-1', 'currency': 'oxr-1' },
   'models': { 'openai': 'gpt-test' },
-  'promptProfiles': { 'general_chat': 'PLANET PROMPT' }
+  'promptProfiles': { 'general_chat': 'PLANET PROMPT', 'course_help': 'COURSE PROMPT' }
 };
 
 const loadService = async () => {
   vi.resetModules();
-  return await import('./config.service');
+  return await import('./config.service.js');
 };
 
 describe('configuration service', () => {
@@ -38,7 +38,7 @@ describe('configuration service', () => {
       'code': 'planet-1',
       'parentCode': 'earth',
       'models': { 'openai': 'gpt-test' },
-      'promptProfiles': { 'general_chat': 'PLANET PROMPT' }
+      'promptProfiles': { 'general_chat': 'PLANET PROMPT', 'course_help': 'COURSE PROMPT' }
     });
     expect(mocks.find).toHaveBeenCalledWith({ 'selector': { '_id': { '$gt': null } }, 'limit': 1 });
   });
@@ -59,7 +59,7 @@ describe('configuration service', () => {
     const { getConfiguration } = await loadService();
 
     expect((await getConfiguration()).models).toEqual({});
-    expect((await getConfiguration()).promptProfiles.general_chat).toEqual('');
+    expect((await getConfiguration()).promptProfiles).toEqual({ 'general_chat': '', 'course_help': '' });
   });
 
   it('reads again while the planet has no configuration yet, so setup after boot is picked up', async () => {

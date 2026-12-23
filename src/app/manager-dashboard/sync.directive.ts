@@ -9,7 +9,7 @@ import { SyncService } from '@shared/database/sync.service';
 import { findDocuments } from '@shared/database/mango-queries';
 import { StateService } from '@shared/state.service';
 import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
-import { planetAndParentId } from '@shared/utils';
+import { deepEqual, planetAndParentId } from '@shared/utils';
 
 import { ManagerService } from './manager.service';
 import { ReportsService } from './reports/reports.service';
@@ -43,30 +43,39 @@ export class SyncDirective {
   }
 
   syncPlanet() {
-    const defaultList = this.replicatorList((type) => (val) => this.syncService.replicatorId(val, type));
-    const deleteArray = (replicators) => replicators.filter(
-      rep => rep._replication_state === 'completed' || defaultList.indexOf(rep._id) > -1
-    ).map(rep => ({ ...rep, _deleted: true }));
-    this.couchService.findAll('_replicator').pipe(
-      switchMap((replicators) => this.syncService.deleteReplicators(deleteArray(replicators))),
-      switchMap(() => forkJoin(this.sendStatsToParent(), this.getParentUsers())),
-      map(([ res, users ]) => this.updateParentUsers(users)),
+    forkJoin([ this.sendStatsToParent(), this.getParentUsers() ]).pipe(
+      switchMap(([ res, users ]) => this.updateParentUsers(users)),
       switchMap(() => this.getAchievementsAndTeamAndNewsResources()),
       switchMap(([ achievements, teamResources, news ]: any[]) =>
         forkJoin(this.achievementResourceReplicator(achievements), this.teamAndNewsResourcesReplicator(teamResources, news))
       ),
-      // A failed tags request completes without a value
       throwIfEmpty(() => $localize`Sync could not start, please try again`),
       tap({ error: () => this.dialogsLoadingService.stop() }),
       switchMap((replicators: any) => {
         this.dialogsLoadingService.stop();
-        return this.syncService.confirmPasswordAndRunReplicators(this.replicatorList().concat(replicators.flat(2)));
+        return this.syncService.openPasswordConfirmation().pipe(
+          switchMap((credentials) => this.deleteOldReplicators().pipe(
+            switchMap(() => this.syncService.runReplicators(this.replicatorList().concat(replicators.flat(2)), credentials))
+          ))
+        );
       }),
       switchMap(res => this.managerService.addAdminLog('sync'))
     ).subscribe(data => {
       this.planetMessageService.showMessage($localize`Syncing started`);
       this.syncComplete.emit();
     }, error => this.planetMessageService.showMessage(error.error ? error.error.reason : error));
+  }
+
+  // Runs after the password prompt, because a finished replication changes its _rev while the prompt is open
+  deleteOldReplicators() {
+    const defaultList = this.replicatorList((type) => (val) => this.syncService.replicatorId(val, type));
+    return this.couchService.findAll('_replicator').pipe(
+      switchMap((replicators: any[]) => this.syncService.deleteReplicators(
+        replicators
+          .filter(rep => rep._replication_state === 'completed' || defaultList.indexOf(rep._id) > -1)
+          .map(rep => ({ ...rep, _deleted: true }))
+      ))
+    );
   }
 
   replicatorList(mapFunc = (type) => (val) => ({ continuous: this.planetConfiguration.alwaysOnline, ...val, type })) {
@@ -126,26 +135,32 @@ export class SyncDirective {
   updateReplicatorUsers() {
     return forkJoin([
       this.couchService.findAll('_users', findDocuments({ isUserAdmin: { $exists: true }, requestId: { $exists: false } })),
-      this.couchService.findAll('replicator_users', findDocuments({}, [ '_id', '_rev', 'couchId' ]))
+      this.couchService.findAll('replicator_users')
     ]).pipe(
-      switchMap(([ users, repUsers ]) => {
-        const newRepUsers = this.createReplicatorUserDoc(users, repUsers);
-        const deletedRepUsers = repUsers
-          .filter((rUser: any) => users.findIndex((user: any) => rUser.couchId === user._id) < 0)
-          .map((rUser: any) => ({ ...rUser, _deleted: true }));
-        return this.couchService.post('replicator_users/_bulk_docs', { docs: newRepUsers.concat(deletedRepUsers) });
-      })
+      switchMap(([ users, repUsers ]) => this.couchService.post(
+        'replicator_users/_bulk_docs', { docs: this.changedDocs(this.createReplicatorUserDocs(users), repUsers) }
+      ))
     );
   }
 
-  createReplicatorUserDoc(users: any[], repUsers: any[]) {
+  changedDocs(newDocs: any[], savedDocs: any[]) {
+    const deletedDocs = savedDocs
+      .filter(saved => !newDocs.some(doc => doc._id === saved._id))
+      .map(({ _id, _rev }) => ({ _id, _rev, _deleted: true }));
+    const updatedDocs = newDocs.flatMap(doc => {
+      const saved = savedDocs.find(({ _id }) => _id === doc._id);
+      const newDoc = { ...doc, _rev: saved?._rev };
+      return deepEqual(newDoc, saved) ? [] : [ newDoc ];
+    });
+    return [ ...deletedDocs, ...updatedDocs ];
+  }
+
+  createReplicatorUserDocs(users: any[]) {
     const planetCode = this.planetConfiguration.code;
     return users.map((user: any) => {
-      const repUser = repUsers.find((rUser: any) => rUser.couchId === user._id) || {};
       // Attachment stubs can not be saved on another doc, and credentials stay on this planet
       const { _id, _rev, _attachments, ...userProps } = this.userService.getUserProperties(user);
       return {
-        ...repUser,
         ...userProps,
         _id: user.name + '@' + planetCode,
         couchId: user._id,
@@ -190,17 +205,13 @@ export class SyncDirective {
   }
 
   updateParentUsers(newUsers: any[]) {
-    this.couchService.findAll('parent_users').pipe(switchMap((oldUsers: any[]) => {
-      const deleteArray = oldUsers
-        .filter(oldUser => !newUsers.some(newUser => newUser._id === oldUser._id))
-        .map(oldUser => ({ ...oldUser, _deleted: true }));
-      const updateArray = newUsers.map(newUser => {
-        const oldUser = oldUsers.find(old => newUser._id === old._id);
-        return { ...newUser, _rev: oldUser ? oldUser._rev : undefined };
-      });
-      const docs = [ ...deleteArray, ...updateArray ].map(({ _attachments, ...doc }) => doc);
-      return this.couchService.bulkDocs('parent_users', docs);
-    })).subscribe();
+    const userDocs = newUsers.map(newUser => {
+      const { _attachments, ...user } = this.userService.getUserProperties(newUser);
+      return user;
+    });
+    return this.couchService.findAll('parent_users').pipe(
+      switchMap((savedUsers: any[]) => this.couchService.bulkDocs('parent_users', this.changedDocs(userDocs, savedUsers)))
+    );
   }
 
   getAchievementsAndTeamAndNewsResources() {

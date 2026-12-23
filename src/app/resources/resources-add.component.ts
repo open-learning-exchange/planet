@@ -4,7 +4,7 @@ import {
 } from '@angular/forms';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { Observable, of, forkJoin, combineLatest, race, interval, from } from 'rxjs';
-import { switchMap, first, debounce, map, startWith } from 'rxjs/operators';
+import { switchMap, first, debounce, map, startWith, tap } from 'rxjs/operators';
 import { NgClass, AsyncPipe } from '@angular/common';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIconAnchor, MatIconButton, MatButton } from '@angular/material/button';
@@ -19,25 +19,30 @@ import {
   MatExpansionPanel, MatExpansionPanelHeader, MatExpansionPanelTitle, MatExpansionPanelDescription
 } from '@angular/material/expansion';
 
-import { FileUploadComponent } from '@shared/forms/file-upload.component';
+import { AttachmentInputState, ExistingAttachment, FileUploadComponent } from '@shared/forms/file-upload.component';
 import { UserService } from '@shared/auth/user.service';
 import { CouchService } from '@shared/database/couchdb.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { StateService } from '@shared/state.service';
 import { languages } from '@shared/language/languages';
-import { deepEqual, normalizedContentType, safeAttachmentName } from '@shared/utils';
+import {
+  deepEqual, normalizedContentType, normalizeImage, safeAttachmentName, UNPROCESSABLE_IMAGE_ERROR, withImageAttachment
+} from '@shared/utils';
+import { coverUrl } from '@shared/ui/cover';
 import { CanComponentDeactivate } from '@shared/unsaved-changes/unsaved-changes.guard';
 import { warningMsg } from '@shared/unsaved-changes/unsaved-changes-prompt.component';
 import { FormErrorMessagesComponent } from '@shared/forms/form-error-messages.component';
 import { PlanetMarkdownTextboxComponent } from '@shared/markdown/planet-markdown-textbox.component';
 import { PlanetTagInputComponent } from '@shared/forms/tags/planet-tag-input.component';
 import { SubmitDirective } from '@shared/dialogs/submit.directive';
+import { UploadService } from '@shared/uploads/upload.service';
 
 import * as constants from './resources.constants';
 import { ValidatorService } from '../validators/validator.service';
 import { CustomValidators } from '../validators/custom-validators';
 import { ResourcesService } from './resources.service';
 import { loadZipFile, unzipFiles, zipFileNames } from './resources-zip.utils';
+import { resourceFileNames } from './resources.utils';
 
 type DatePlaceholderType = CouchService['datePlaceholder'];
 
@@ -108,7 +113,7 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
   attachedZipFiles: string[] = [];
   filteredZipFiles: Observable<string[]>;
   resourceForm!: FormGroup<ResourceFormModel>;
-  readonly dbName = 'resources'; // make database name a constant
+  readonly dbName = 'resources';
   currentUsername = '';
   pageType: string | null = null;
   showDownloadCheckbox = false;
@@ -131,6 +136,8 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
   @Output() afterSubmit = new EventEmitter<any>();
   @Output() submitFailed = new EventEmitter<void>();
   attachmentMarkedForDeletion = false;
+  existingCoverAttachments: ExistingAttachment[] = [];
+  private coverState: AttachmentInputState = { retained: [], removed: [], added: [] };
   hasUnsavedChanges = false;
   submitAttempted = false;
   sectionsExpanded = { details: true, file: false, classification: false, attribution: false };
@@ -164,8 +171,8 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
     private route: ActivatedRoute,
     private stateService: StateService,
     private resourcesService: ResourcesService,
+    private uploadService: UploadService
   ) {
-    // Adds the dropdown lists to this component
     Object.assign(this, constants);
   }
 
@@ -243,17 +250,16 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
 
   setFormValues(resource: any) {
     this.privateFor = resource.doc.privateFor;
-    // If the resource does not have an attachment, disable file downloadable toggle
-    this.showDownloadCheckbox = !!resource.doc._attachments;
-    this.disableDelete = !resource.doc._attachments;
-    this.resourceFilename = resource.doc._attachments
-      ? Object.keys(resource.doc._attachments).join(', ')
-      : '';
-    if (resource.doc._attachments && Object.keys(resource.doc._attachments).length > 1) {
+    const fileNames = resourceFileNames(resource.doc);
+    this.showDownloadCheckbox = fileNames.length > 0;
+    this.disableDelete = fileNames.length === 0;
+    this.resourceFilename = fileNames.join(', ');
+    if (fileNames.length > 1) {
       this.resourceForm.controls.openWhichFile.enable();
-      this.attachedZipFiles = Object.keys(resource.doc._attachments);
+      this.attachedZipFiles = fileNames;
     }
     const doc = resource.doc || {};
+    this.setExistingCover(doc);
     this.resourceForm.patchValue({
       ...doc,
       title: doc.title ?? '',
@@ -298,8 +304,11 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
   }
 
   onSubmit() {
-    if (this.attachmentMarkedForDeletion) {
-      delete this.existingResource.doc._attachments;
+    if (this.existingResource._id && this.uploadService.isPending(this.existingResource._id)) {
+      this.submitDirective?.closeSpinner();
+      this.submitFailed.emit();
+      this.planetMessageService.showAlert($localize`This resource is still uploading. Save your changes once it finishes`);
+      return;
     }
     if (!this.resourceForm.valid) {
       this.submitFailed.emit();
@@ -324,10 +333,27 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
       const newResource = Object.assign({ _id: this.newResourceId }, existingData, this.resourceForm.value, resource);
       const message = (this.pageType === 'Edit' ? $localize`Edited resource: ` : $localize`Added resource: `) + newResource.title;
       const currentTags = (this.existingResource.tags || []).map(tag => tag._id);
-      if (JSON.stringify(existingData) !== JSON.stringify(newResource) || !deepEqual(currentTags, this.tags.value)) {
-        this.updateResource(newResource, files).subscribe(
+      const fileNames = Object.keys(files);
+      const coverChanged = this.coverState.added.length > 0 || this.coverState.removed.length > 0;
+      if (fileNames.length) {
+        from(this.withCover(newResource, fileNames)).subscribe((resourceDoc) => {
+          this.uploadService.start({
+            docId: newResource._id,
+            label: newResource.title,
+            link: `/resources/view/${newResource._id}`,
+            bytes: Object.values<File>(files).reduce((total, file) => total + file.size, 0),
+            save: (onProgress) => this.updateResource(resourceDoc, files, onProgress).pipe(
+              tap(() => this.planetMessageService.showMessage(message))
+            )
+          });
+          this.afterResourceUpdate($localize`Uploading: ${newResource.title}`, newResource);
+        }, (err) => this.saveFailed(err));
+      } else if (JSON.stringify(existingData) !== JSON.stringify(newResource) || !deepEqual(currentTags, this.tags.value) || coverChanged) {
+        from(this.withCover(newResource, fileNames)).pipe(
+          switchMap(resourceDoc => this.updateResource(resourceDoc, files))
+        ).subscribe(
           (resourceRes) => this.afterResourceUpdate(message, resourceRes),
-          () => this.saveFailed()
+          (err) => this.saveFailed(err)
         );
       } else {
         this.afterResourceUpdate(message);
@@ -335,14 +361,48 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
     }, () => this.saveFailed());
   }
 
-  private saveFailed() {
+  private saveFailed(err?: any) {
     this.submitDirective?.closeSpinner();
     this.submitFailed.emit();
-    this.planetMessageService.showAlert($localize`There was an error with this resource`);
+    this.planetMessageService.showAlert(err?.message === UNPROCESSABLE_IMAGE_ERROR ?
+      $localize`Cover image could not be processed. Please choose a JPEG or PNG image.` :
+      $localize`There was an error with this resource`
+    );
+  }
+
+  setExistingCover(doc: any) {
+    const attachment = doc._attachments?.[doc.coverFileName];
+    this.existingCoverAttachments = attachment ? [ {
+      name: doc.coverFileName,
+      contentType: attachment.content_type,
+      url: coverUrl(this.dbName, doc),
+      size: attachment.length
+    } ] : [];
+    this.coverState = { retained: [ ...this.existingCoverAttachments ], removed: [], added: [] };
+  }
+
+  onCoverStateChange(state: AttachmentInputState) {
+    this.coverState = state;
+    this.hasUnsavedChanges = JSON.stringify(this.getNormalizedState()) !== this.initialState;
+  }
+
+  // Replacing or removing the file rebuilds _attachments, so the saved cover's stub is carried over
+  private async withCover(resource: any, newFileNames: string[]) {
+    const existing = this.existingResource.doc;
+    const stub = existing?._attachments?.[existing.coverFileName];
+    const cover = stub ? { [existing.coverFileName]: stub } : {};
+    const doc = await withImageAttachment(
+      { ...resource, coverFileName: Object.keys(cover)[0], _attachments: { ...resource._attachments, ...cover } },
+      'coverFileName',
+      this.coverState,
+      (file, usedNames) => normalizeImage(file, { usedNames }).then(image => image && { ...image, fileName: `cover/${image.fileName}` })
+    );
+    const fileNames = [ ...resourceFileNames(doc), ...newFileNames ];
+    // Older Planets open openWhichFile, or else the first attachment, which can be the cover
+    return fileNames.length === 1 ? { ...doc, openWhichFile: fileNames[0] } : doc;
   }
 
   createFileObs() {
-    // If file doesn't exist, mediaType will be undefined or null
     const mediaType = this.file && this.resourcesService.simpleMediaType(normalizedContentType(this.file));
     if (!mediaType) {
       return of({ resource: {}, files: {} });
@@ -355,11 +415,12 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
     }
   }
 
-  updateResource(resourceInfo, files) {
+  updateResource(resourceInfo, files, onProgress?) {
     return this.resourcesService.updateResource(
       { ...resourceInfo, updatedDate: this.couchService.datePlaceholder, privateFor: resourceInfo.private ? this.privateFor : undefined },
       files,
-      { newTags: this.tags.value, existingTags: this.existingResource.tags }
+      { newTags: this.tags.value, existingTags: this.existingResource.tags },
+      onProgress
     ).pipe(
       switchMap(([ res ]) => forkJoin([
         this.couchService.get(`resources/${res.id}`),
@@ -408,7 +469,7 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
     this.file = null;
     this.fileUpload?.clear();
     this.disableOpenWhichFile();
-    this.showDownloadCheckbox = !!this.existingResource.doc?._attachments && !this.attachmentMarkedForDeletion;
+    this.showDownloadCheckbox = !!this.resourceFilename;
     this.resourceForm.updateValueAndValidity();
     this.hasUnsavedChanges = true;
   }
@@ -427,6 +488,7 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
     loadZipFile(this.file)
       .then((data) => {
         this.attachedZipFiles = zipFileNames(data);
+        this.resourceForm.controls.openWhichFile.updateValueAndValidity();
       })
       .catch(err => {
         console.log('error', err.message);
@@ -453,7 +515,8 @@ export class ResourcesAddComponent implements OnInit, CanComponentDeactivate {
       attachment: this.file
         ? { name: this.file.name, size: this.file.size, type: this.file.type }
         : null,
-      attachmentMarkedForDeletion: this.attachmentMarkedForDeletion
+      attachmentMarkedForDeletion: this.attachmentMarkedForDeletion,
+      cover: { added: this.coverState.added.map(({ safeName }) => safeName), removed: this.coverState.removed.map(({ name }) => name) }
     };
   }
 

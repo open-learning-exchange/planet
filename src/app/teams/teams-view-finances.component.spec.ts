@@ -153,6 +153,19 @@ describe('TeamsViewFinancesComponent', () => {
     expect(component.balanceChart.datasets[0].data).toEqual([ 750, 1250, 1150 ]);
   });
 
+  it('should show a zero amount in the column of its type', () => {
+    component.finances = [
+      ...mockFinances,
+      { _id: 'tx-4', date: new Date('2026-07-12T10:00:00Z').getTime(), description: 'Zero', type: 'credit', amount: 0, status: 'active' }
+    ];
+    component.ngOnChanges();
+    fixture.detectChanges();
+    const cellText = (column: string) => fixture.nativeElement.querySelector(`mat-cell.mat-column-${column}`).textContent.trim();
+
+    expect(cellText('credit')).toBe('+$0.00');
+    expect(cellText('debit')).toBe('');
+  });
+
   it('should bind MatSort to the table data source', () => {
     expect(component.table.sort).toBeTruthy();
   });
@@ -308,7 +321,7 @@ describe('TeamsViewFinancesComponent', () => {
   });
 
   it('saves kept receipts as stubs, inlines new ones and lists unusable ones in one write', async () => {
-    const updateTeam = vi.spyOn(TestBed.inject(TeamsService), 'updateTeam').mockReturnValue(of({}));
+    const updateTransaction = vi.spyOn(TestBed.inject(TeamsService), 'updateTransaction').mockReturnValue(of({}));
     const stub = { content_type: 'image/png', length: 4, stub: true };
     const oldTransaction: any = { ...mockFinances[1], _rev: '1-a', _attachments: { 'kept.png': stub, 'dropped.png': stub } };
     const receiptImages = {
@@ -323,8 +336,8 @@ describe('TeamsViewFinancesComponent', () => {
 
     const result = await component.submitTransaction({ ...oldTransaction, receiptImages }, oldTransaction).toPromise();
 
-    expect(updateTeam).toHaveBeenCalledOnce();
-    expect(updateTeam.mock.calls[0][0]._attachments).toEqual({
+    expect(updateTransaction).toHaveBeenCalledOnce();
+    expect(updateTransaction.mock.calls[0][0]._attachments).toEqual({
       'kept.png': stub,
       'new.png': { content_type: 'image/png', data: btoa('data') }
     });

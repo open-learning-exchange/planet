@@ -33,9 +33,13 @@ export async function compatChat(client: OpenAI, request: ProviderChatRequest): 
     const choice = chunk.choices?.[0];
     const delta = choice?.delta?.content || '';
     finishReason = choice?.finish_reason || finishReason;
+    const reasoning = (choice?.delta as { reasoning_content?: string } | undefined)?.reasoning_content;
     if (delta) {
       text += delta;
       request.onDelta(delta);
+    }
+    if (reasoning) {
+      request.onThinking?.(reasoning);
     }
   }
   return { 'text': requireUsableText(text, finishReason), 'citations': [] };

@@ -21,6 +21,7 @@ export class ExamsQuestionFrameComponent implements OnChanges {
   @Input() isDialog = false;
   @Input() disablePrevious = false;
   @Input() disableNext = false;
+  @Input() showArrows = true;
   @Input() slideDirection: 'right' | 'left' = 'right';
   @Input() slideAnimationVariant: 'a' | 'b' = 'a';
 

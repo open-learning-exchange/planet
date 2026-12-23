@@ -29,7 +29,7 @@ Every route lives under `/api/`, in dev and behind nginx alike, and needs a Plan
 - Up to `SESSION_VALIDATION_CONCURRENCY` checks (default 16) run against CouchDB at once; the rest wait their turn, and after 2 s get a 503. On the reference Pi 5, 16 at once was faster than 8 or 40, and a class of 40 arriving together all got through within 0.15 s.
 - An origin is trusted when it matches the request's `Host`, port included, and the scheme in `X-Forwarded-Proto` when a proxy sends one, or when it's listed in `CORS_ORIGINS`. Behind a proxy that rewrites `Host`, list the public origin there.
 
-Course-step chat reads PDF attachments with `pdftotext` from poppler-utils (`sudo apt install poppler-utils`; the Docker image already has it). Without it, chat answers without the PDF text.
+Course-step chat reads PDF attachments with `pdftotext` and `pdfinfo` from poppler-utils (`sudo apt install poppler-utils`; the Docker image already has it). Without it, chat answers without the PDF text. Claude gets up to 100 pages and 100,000 tokens a turn as whole PDFs, uploaded once through Anthropic's Files API and deleted by Anthropic after 30 days; other providers, and pages past that, get the extracted text.
 
 To run the gateway locally:
 
@@ -52,4 +52,4 @@ The gateway reads the planet configuration at startup and keeps it. Saving on th
 ## Public Endpoints
 
 - `GET /api/public/surveys/:teamId/:surveyId`
-- `POST /api/public/surveys/:teamId/:surveyId/submissions`
+- `POST /api/public/surveys/:teamId/:surveyId/submissions`: send `questionsVersion` from the `GET`; a survey whose questions changed since answers 409

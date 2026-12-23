@@ -3,7 +3,7 @@ import { of, throwError } from 'rxjs';
 
 import { MeetupsAddComponent } from './meetups-add.component';
 
-describe('MeetupsAddComponent authorization', () => {
+describe('MeetupsAddComponent', () => {
   const creator = { _id: 'org.couchdb.user:ann', name: 'ann', isUserAdmin: false };
   const admin = { _id: 'org.couchdb.user:admin', name: 'admin', isUserAdmin: true };
   const unrelated = { _id: 'org.couchdb.user:bob', name: 'bob', isUserAdmin: false };
@@ -18,6 +18,7 @@ describe('MeetupsAddComponent authorization', () => {
     const notificationsService = { notifyMeetupChange: vi.fn(() => of(null)) };
     const planetMessageService = { showAlert: vi.fn(), showMessage: vi.fn() };
     const router = { navigate: vi.fn() };
+    const dialogsLoadingService = { start: vi.fn(), stop: vi.fn() };
     const meetupService = {
       canEditMeetup: vi.fn((meetup: any, context: any = {}) =>
         !!activeUser?._id && !context.readOnly && (
@@ -36,7 +37,8 @@ describe('MeetupsAddComponent authorization', () => {
       { get: vi.fn(() => activeUser) } as any,
       { configuration: { code: 'planet' } } as any,
       meetupService as any,
-      notificationsService as any
+      notificationsService as any,
+      dialogsLoadingService as any
     );
     const setMeetupData = vi.spyOn(component, 'setMeetupData');
     const goBack = vi.spyOn(component, 'goBack').mockImplementation(() => {});
@@ -47,6 +49,7 @@ describe('MeetupsAddComponent authorization', () => {
       planetMessageService,
       router,
       meetupService,
+      dialogsLoadingService,
       setMeetupData,
       goBack,
       setUser: (newUser: any) => activeUser = newUser
@@ -162,6 +165,20 @@ describe('MeetupsAddComponent authorization', () => {
     }));
   });
 
+  it('releases the page and marks the edits unsaved again when the save fails', () => {
+    const { component, couchService, planetMessageService, dialogsLoadingService, goBack } = createComponent(creator);
+    component.setMeetupData({ _id: 'm1', _rev: '1-a', createdBy: 'ann' });
+    component.hasUnsavedChanges = false;
+    couchService.updateDocument = vi.fn(() => throwError(new Error('offline')));
+
+    component.updateMeetup({ title: 'Changed meetup', startDate: null, endDate: null });
+
+    expect(dialogsLoadingService.stop).toHaveBeenCalled();
+    expect(planetMessageService.showAlert).toHaveBeenCalledWith('There was a problem saving your changes.');
+    expect(component.hasUnsavedChanges).toBe(true);
+    expect(goBack).not.toHaveBeenCalled();
+  });
+
   it('rechecks authorization against the loaded meetup before persisting', () => {
     const { component, couchService, planetMessageService, setUser } = createComponent(creator);
     component.setMeetupData({ _id: 'm1', _rev: '1-a', createdBy: 'ann' });
@@ -185,5 +202,50 @@ describe('MeetupsAddComponent authorization', () => {
 
       expect(component.meetupForm.dirty).toBe(true);
     });
+  });
+
+  const openNewEvent = (startDate: Date, endDate: Date) => {
+    const { component } = createComponent(creator);
+    component.isDialog = true;
+    component.meetup = { startDate, endDate };
+    component.ngOnInit();
+    return component.meetupForm.controls;
+  };
+
+  it('keeps an untouched end date at the later of its opening value and the start', () => {
+    const { startDate, endDate } = openNewEvent(new Date(2026, 11, 3), new Date(2026, 11, 6));
+
+    startDate.setValue(new Date(2026, 11, 10));
+    expect(endDate.value).toEqual(new Date(2026, 11, 10));
+    startDate.setValue(new Date(2026, 11, 12));
+    expect(endDate.value).toEqual(new Date(2026, 11, 12));
+    startDate.setValue(new Date(2026, 11, 4));
+    expect(endDate.value).toEqual(new Date(2026, 11, 6));
+  });
+
+  it('moves a one-day event\'s untouched end date with its start, earlier too', () => {
+    const { startDate, endDate } = openNewEvent(new Date(2026, 11, 10), new Date(2026, 11, 10, 23, 59, 59, 999));
+
+    startDate.setValue(new Date(2026, 11, 3));
+
+    expect(endDate.value).toEqual(new Date(2026, 11, 3));
+  });
+
+  it('leaves an end date the member changed', () => {
+    const { startDate, endDate } = openNewEvent(new Date(2026, 11, 3), new Date(2026, 11, 3));
+    endDate.setValue(new Date(2026, 11, 4));
+    endDate.markAsDirty();
+
+    startDate.setValue(new Date(2026, 11, 5));
+
+    expect(endDate.value).toEqual(new Date(2026, 11, 4));
+  });
+
+  it('asks for no end time on a single day picked in the calendar', () => {
+    const { startTime, endTime } = openNewEvent(new Date(2026, 11, 3), new Date(2026, 11, 3, 23, 59, 59, 999));
+
+    startTime.setValue('10:00');
+
+    expect(endTime.hasError('required')).toBe(false);
   });
 });

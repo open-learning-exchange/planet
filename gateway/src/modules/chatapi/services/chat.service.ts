@@ -5,15 +5,14 @@ import { SessionInfo } from '../../../middleware/auth';
 import { HttpError } from '../../../middleware/errors';
 import { getConfiguration } from '../../../services/config.service';
 import { isPlainDocId, isUserConversationOwner } from '../utils/db.utils';
-import { aiChat } from '../utils/chat-helpers.utils';
-import { AIProvider, ChatItem, ChatMessage } from '../models/chat.model';
-import { DbDoc } from '../models/db-doc.model';
+import { aiChat, truncateText } from '../utils/chat-helpers.utils';
+import { AIProvider, ChatItem, ChatMessage, Citation, StreamFrame } from '../models/chat.model';
+import { DbDoc, ForkSource } from '../models/db-doc.model';
 import { ProviderClient, providerClient } from '../providers/clients';
+import { getSharedChat } from './share.service';
 
 const MAX_TURNS = 40;
 const TITLE_MAX_LENGTH = 60;
-// A reasoning model can think for minutes on a large prompt before its first word
-const ONE_SHOT_FIRST_TEXT_MS = 10 * 60 * 1000;
 
 const notOwner = () => new HttpError(403, 'Only the owner can continue this conversation');
 const missing = (error: any): never => {
@@ -27,29 +26,41 @@ async function checkTurn(content: unknown, aiProvider?: AIProvider): Promise<Pro
   return providerClient(aiProvider);
 }
 
+const turnLimit = () => new HttpError(
+  409, `This conversation has reached its ${MAX_TURNS}-turn limit; start a new one to continue`, 'conversation_turn_limit'
+);
+
 async function openConversation(id: string, session: SessionInfo): Promise<DbDoc> {
   const doc = await chatDB.get(id).catch(missing) as DbDoc;
   if (!isUserConversationOwner(doc, session)) {
     throw notOwner();
   }
   if (doc.conversations.length >= MAX_TURNS) {
-    throw new HttpError(
-      409, `This conversation has reached its ${MAX_TURNS}-turn limit; start a new one to continue`, 'conversation_turn_limit'
-    );
+    throw turnLimit();
   }
   return doc;
+}
+
+async function openShare(shareId: string, session: SessionInfo): Promise<{ title: string; turns: ChatItem[]; forkedFrom: ForkSource }> {
+  const shared = await getSharedChat(shareId, session);
+  if (!shared) {
+    throw new HttpError(404, 'Shared chat not found');
+  }
+  if (shared.totalTurns >= MAX_TURNS) {
+    throw turnLimit();
+  }
+  const copiedDate = Date.now();
+  return {
+    'title': shared.title,
+    'turns': shared.turns.map((turn, index) => ({ 'id': `${copiedDate}-${index}`, ...turn })),
+    'forkedFrom': { shareId, 'turns': shared.totalTurns }
+  };
 }
 
 const historyMessages = (turns: ChatItem[]): ChatMessage[] => turns.flatMap(({ query, response }) => [
   { 'role': 'user' as const, 'content': query },
   { 'role': 'assistant' as const, 'content': response }
 ]);
-
-// By code point: CouchDB refuses a title ending in half an emoji
-const truncateTitle = (content: string): string => {
-  const characters = Array.from(content);
-  return characters.length > TITLE_MAX_LENGTH ? `${characters.slice(0, TITLE_MAX_LENGTH - 1).join('')}…` : content;
-};
 
 async function addTurn(stored: DbDoc, session: SessionInfo, change: Partial<DbDoc>, turn: ChatItem): Promise<DocumentInsertResponse> {
   const withTurn = (doc: DbDoc) => ({
@@ -70,11 +81,12 @@ async function addTurn(stored: DbDoc, session: SessionInfo, change: Partial<DbDo
  * @param data - Chat data including content and additional information
  * @param session - The member chatting, from the gateway's session check
  * @param stream - Boolean to set streaming on or off
- * @param callback - Callback function used when streaming is enabled
+ * @param sendFrame - Sends each reply and thinking frame when streaming is enabled
  * @returns Object with completion text and CouchDB save response
  */
-export async function chat(data: any, session: SessionInfo, stream?: boolean, callback?: (response: string) => void): Promise<{
+export async function chat(data: any, session: SessionInfo, stream?: boolean, sendFrame?: (frame: StreamFrame) => void): Promise<{
   completionText: string;
+  citations: Citation[];
   couchSaveResponse: DocumentInsertResponse;
 }> {
   const { content } = data;
@@ -85,27 +97,38 @@ export async function chat(data: any, session: SessionInfo, stream?: boolean, ca
     throw notOwner();
   }
   const stored = data._id ? await openConversation(data._id, session) : undefined;
+  const copied = !stored && data.shareId !== undefined ? await openShare(String(data.shareId), session) : undefined;
   const context = data.context ?? stored?.context;
-  const messages: ChatMessage[] = [ ...historyMessages(stored?.conversations || []), { 'role': 'user', content } ];
+  const earlierTurns = stored?.conversations ?? copied?.turns ?? [];
+  const messages: ChatMessage[] = [ ...historyMessages(earlierTurns), { 'role': 'user', content } ];
 
-  const completionText = await aiChat(messages, provider, promptProfiles.general_chat, context, stream ? callback : undefined);
+  const instructions = (context && promptProfiles.course_help) || promptProfiles.general_chat;
 
-  const turn: ChatItem = { 'id': Date.now().toString(), 'query': content, 'response': completionText };
+  const { 'text': completionText, citations } = await aiChat(messages, provider, instructions, context, stream ? sendFrame : undefined);
+
+  const turn: ChatItem = {
+    'id': Date.now().toString(), 'query': content, 'response': completionText, ...(citations.length ? { citations } : {})
+  };
   const change = { 'aiProvider': provider.name, 'context': data.context };
   if (stored) {
-    return { completionText, 'couchSaveResponse': await addTurn(stored, session, change, turn) };
+    return { completionText, citations, 'couchSaveResponse': await addTurn(stored, session, change, turn) };
   }
   const created: Partial<DbDoc> = {
-    ...change, 'user': session.name, 'title': truncateTitle(content), 'conversations': [ turn ], 'createdDate': Date.now()
+    ...change,
+    'user': session.name,
+    'title': copied?.title ?? truncateText(content, TITLE_MAX_LENGTH),
+    'conversations': [ ...earlierTurns, turn ],
+    'createdDate': Date.now(),
+    ...(copied && { 'forkedFrom': copied.forkedFrom })
   };
-  return { completionText, 'couchSaveResponse': await chatDB.insert(created) };
+  return { completionText, citations, 'couchSaveResponse': await chatDB.insert(created) };
 }
 
 export async function chatNoSave(
   content: any,
   aiProvider?: AIProvider,
   context?: any,
-  callback?: (response: string) => void
+  sendFrame?: (frame: StreamFrame) => void
 ): Promise<string> {
   const provider = await checkTurn(content, aiProvider);
   const messages: ChatMessage[] = [];
@@ -113,5 +136,5 @@ export async function chatNoSave(
   messages.push({ 'role': 'user', content });
 
   // One-off prompts such as survey analysis carry their own instructions, so they skip the Planet prompt
-  return await aiChat(messages, provider, '', context, callback, callback ? ONE_SHOT_FIRST_TEXT_MS : undefined);
+  return (await aiChat(messages, provider, '', context, sendFrame, true)).text;
 }

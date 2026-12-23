@@ -455,7 +455,7 @@ body {
     }
   }
 
-  :is(mat-sidenav-content, .mat-mdc-dialog-content) > :not([hidden]):has(> .view-full-height, > .space-container > .view-full-height, > .space-container > * > .view-full-height, > * > .space-container > .view-full-height) {
+  :is(mat-sidenav-content, mat-drawer-content, .mat-mdc-dialog-content) > :not([hidden]):has(> .view-full-height, > .space-container > .view-full-height, > .space-container > * > .view-full-height, > * > .space-container > .view-full-height) {
     display: flex;
     flex-direction: column;
     height: 100%;
@@ -1034,6 +1034,10 @@ body {
     gap: 5px;
   }
 
+  .login-dialog-backdrop {
+    backdrop-filter: blur(4px);
+  }
+
   .fit-screen-dialog .mat-mdc-dialog-content {
     max-height: calc(90vh - 96px);
   }
@@ -1192,6 +1196,11 @@ body {
 
   .mat-mdc-input-element[readonly]{
     color: v.$grey;
+  }
+
+  .mat-mdc-menu-panel.upload-menu {
+    width: 360px;
+    max-width: calc(100vw - 32px);
   }
 
   .mat-mdc-menu-panel.notification-menu {

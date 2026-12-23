@@ -1,7 +1,6 @@
 export interface ConversationForm {
-  _id: string;
-  _rev: string;
-  user: string;
+  _id?: string;
+  shareId?: string;
   content: string;
   aiProvider?: AIProvider;
   context: string;
@@ -16,21 +15,56 @@ export interface Conversation {
   createdDate: number;
   updatedDate: number;
   aiProvider?: ProviderName;
-  shared?: boolean;
+  shares?: ChatShare[];
   context?: any;
 }
 
-export type ConversationChange = { title: string } | { shared: true };
+export interface ConversationChange {
+  title: string;
+}
+
+export type ShareAudience = { type: 'community' } | { type: 'team', teamId: string };
+
+export interface ChatShare {
+  id: string;
+  audience: ShareAudience;
+  turns?: number;
+  sharedDate: number;
+}
+
+export interface SharedChat {
+  title: string;
+  turns: Pick<Message, 'query' | 'response'>[];
+  totalTurns: number;
+  live: boolean;
+  sharedDate: number;
+}
+
+export interface SharedChatCopy {
+  shareId: string;
+  turns: SharedChat['turns'];
+}
+
+export type SelectedConversation = Pick<Conversation, '_id' | 'title'>;
+
+export interface Citation {
+  title: string;
+  startPage?: number;
+  endPage?: number;
+  quote?: string;
+}
 
 export interface Message {
   id: string;
   query: string;
   response: string;
+  citations?: Citation[];
 }
 
 export type ChatStreamMessage =
   | { type: 'partial', response: string }
-  | { type: 'final', completionText: string, couchDBResponse?: { id: string, rev: string } };
+  | { type: 'thinking', text: string }
+  | { type: 'final', completionText: string, citations?: Citation[], couchDBResponse?: { id: string, rev: string } };
 
 export type ProviderName = string;
 
