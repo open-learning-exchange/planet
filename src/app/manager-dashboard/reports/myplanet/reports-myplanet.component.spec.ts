@@ -77,6 +77,21 @@ describe('ReportsMyPlanetComponent', () => {
     expect(component.getEarliestDate([]).getTime()).not.toBeNaN();
   });
 
+  it('searches device names and Android IDs as well as the planet', () => {
+    component.allPlanets = [ { name: 'Kibera', doc: { code: 'community-1' }, children: [
+      { androidId: 'a1b2', deviceName: 'tablet-12' }, { androidId: 'c3d4', customDeviceName: 'tablet-13' }
+    ] } ];
+    const found = (searchValue: string) => {
+      component.searchValue = searchValue;
+      component.applyFilters();
+      return component.planets[0].children.map(({ androidId }) => androidId);
+    };
+
+    expect(found('kibera')).toEqual([ 'a1b2', 'c3d4' ]);
+    expect(found('tablet-12')).toEqual([ 'a1b2' ]);
+    expect(found('c3d4')).toEqual([ 'c3d4' ]);
+  });
+
   it('exports an empty device ID when neither identifier is available', () => {
     const csvRow = component.mapToCsvData([ { count: 1, source: 'myPlanet', totalUsedTime: 0 } ])[0];
 

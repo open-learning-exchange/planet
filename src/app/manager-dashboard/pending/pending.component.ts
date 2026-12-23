@@ -11,7 +11,6 @@ import { StateService } from '@shared/state.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
 
 import { ManagerService } from '../manager.service';
-import { attachNamesToPlanets } from '../reports/reports.utils';
 import { PendingTableComponent } from './pending-table.component';
 
 @Component({
@@ -61,9 +60,9 @@ export class PendingComponent implements OnInit {
   getCommunityList() {
     forkJoin([
       this.couchService.findAll('send_items'),
-      this.managerService.getChildPlanets()
-    ]).subscribe(([ data, planets ]) => {
-      this.planets = attachNamesToPlanets(planets).filter((planet: any) => planet.doc.docType !== 'parentName');
+      this.managerService.loadPlanets()
+    ]).subscribe(([ data, { planets } ]) => {
+      this.planets = planets;
       this.data = data;
       this.filterData();
     }, (error) => this.planetMessageService.showAlert($localize`There was a problem getting ${this.childType}`));

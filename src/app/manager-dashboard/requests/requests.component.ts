@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { ActivatedRoute, ParamMap, RouterLink } from '@angular/router';
 import { switchMap, takeUntil, finalize } from 'rxjs/operators';
-import { forkJoin, of, Subject } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { MatToolbar, MatToolbarRow } from '@angular/material/toolbar';
 import { MatIconButton, MatButton, MatAnchor } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -21,7 +21,7 @@ import { ValidatorService } from '../../validators/validator.service';
 import { CustomValidators } from '../../validators/custom-validators';
 import { ReportsService } from '../reports/reports.service';
 import { ManagerService } from '../manager.service';
-import { attachNamesToPlanets, arrangePlanetsIntoHubs } from '../reports/reports.utils';
+import { arrangePlanetsIntoHubs } from '../reports/reports.utils';
 import { RequestsTableComponent } from './requests-table.component';
 
 @Component({
@@ -118,12 +118,9 @@ export class RequestsComponent implements OnInit, OnDestroy {
   }
 
   getCommunityList() {
-    forkJoin([
-      this.managerService.getChildPlanets(),
-      this.couchService.findAll('hubs')
-    ]).subscribe(([ data, hubs ]) => {
+    this.managerService.loadPlanets().subscribe(({ planets, hubs }) => {
       this.hubs = hubs;
-      this.data = attachNamesToPlanets(data);
+      this.data = planets;
       this.filterData();
     }, (error) => this.planetMessageService.showAlert($localize`There was a problem getting ${this.childType}`));
   }

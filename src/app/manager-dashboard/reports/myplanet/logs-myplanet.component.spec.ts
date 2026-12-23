@@ -1,5 +1,6 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
@@ -20,6 +21,7 @@ describe('LogsMyPlanetComponent', () => {
   let component: LogsMyPlanetComponent;
   let couchService: { findAll: ReturnType<typeof vi.fn>, findPage: ReturnType<typeof vi.fn> };
   let messageService: { showAlert: ReturnType<typeof vi.fn> };
+  let managerService: { loadChildMyPlanetData: ReturnType<typeof vi.fn> };
   const shownTypes = () => component.apklogs.flatMap(planet => planet.children.map(child => child.type));
   const lastRange = () => couchService.findAll.mock.lastCall[1].selector.time;
 
@@ -31,13 +33,17 @@ describe('LogsMyPlanetComponent', () => {
       findPage: vi.fn(() => of({ docs: [ { time: `${earliest}` } ] }))
     };
     messageService = { showAlert: vi.fn() };
+    managerService = { loadChildMyPlanetData: vi.fn(() => of({ planets: [], docs: [] })) };
     TestBed.configureTestingModule({
       imports: [ LogsMyPlanetComponent ],
       providers: [
         { provide: CouchService, useValue: couchService },
         { provide: PlanetMessageService, useValue: messageService },
-        { provide: ManagerService, useValue: { getChildPlanets: () => of([]) } },
-        { provide: StateService, useValue: { configuration: { code: 'local', name: 'Local', planetType: 'community' } } },
+        { provide: ManagerService, useValue: managerService },
+        { provide: ActivatedRoute, useValue: { snapshot: { params: {} } } },
+        { provide: StateService, useValue: {
+          configuration: { code: 'local', name: 'Local', planetType: 'community', parentCode: 'nation', parentDomain: 'nation.org' }
+        } },
         { provide: CsvService, useValue: {} },
         { provide: ReportsService, useFactory: () => new (ReportsService as any)() }
       ]
@@ -177,5 +183,72 @@ describe('LogsMyPlanetComponent', () => {
     expect(component.minDate).toEqual(now);
     expect(component.isEmpty).toBe(true);
     expect(component.isLoading).toBe(false);
+  });
+
+  it('loads the planets again on a date change after they failed to load', () => {
+    managerService.loadChildMyPlanetData.mockReturnValueOnce(throwError(() => new Error('failed')));
+    component.ngOnInit();
+    expect(messageService.showAlert).toHaveBeenCalledTimes(1);
+    expect(shownTypes()).toEqual([]);
+
+    component.onTimeFilterChange('7d');
+    expect(shownTypes()).toEqual([ 'anr', 'new login' ]);
+  });
+
+  it('finds logs by planet name, device name and Android ID', () => {
+    couchService.findAll.mockReturnValue(of([
+      { ...log('anr'), androidId: 'a1b2', deviceName: 'tablet-12' },
+      { ...log('crash'), androidId: 'c3d4', customDeviceName: 'tablet-13' }
+    ]));
+    component.ngOnInit();
+    const found = (search: string) => {
+      component.filterData(search);
+      return shownTypes();
+    };
+
+    expect(found('local')).toEqual([ 'anr', 'crash' ]);
+    expect(found('tablet-12')).toEqual([ 'anr' ]);
+    expect(found('C3D4')).toEqual([ 'crash' ]);
+    expect(found('local tablet-13')).toEqual([ 'crash' ]);
+    expect(found('nowhere')).toEqual([]);
+    expect(component.isEmpty).toBe(true);
+  });
+
+  describe('on a hub', () => {
+    const planets = [ { doc: { code: 'xela', name: 'xela' }, nameDoc: { name: 'Biblioteca Xela' } } ];
+    const shown = () => component.apklogs.map(({ name, children }) => [ name, children.map(({ type }) => type) ]);
+
+    beforeEach(() => {
+      component.hubId = 'hub-id';
+      managerService.loadChildMyPlanetData.mockReturnValue(of({ planets, docs: [ { ...log('crash'), createdOn: 'xela' } ] }));
+    });
+
+    it('shows its own logs and those of its planets', () => {
+      component.ngOnInit();
+
+      expect(managerService.loadChildMyPlanetData).toHaveBeenCalledWith('apk_logs', { time: lastRange() }, 'hub-id');
+      expect(shown()).toEqual([ [ 'Local', [ 'anr', 'new login' ] ], [ 'Biblioteca Xela', [ 'crash' ] ] ]);
+    });
+
+    it('starts All Time at the earliest log of its planets', () => {
+      const earlier = new Date(2023, 0, 1).getTime();
+      couchService.findPage.mockImplementation((_db, _query, opts) => of({ docs: [ { time: `${opts?.domain ? earlier : earliest}` } ] }));
+      component.ngOnInit();
+
+      expect(component.minDate.getTime()).toBe(earlier);
+    });
+
+    it('shows its own logs and does not limit All Time when the parent planet is unreachable', () => {
+      couchService.findPage.mockImplementation((_db, _query, opts) => opts?.domain ?
+        throwError(() => new Error('offline')) : of({ docs: [ { time: `${earliest}` } ] }));
+      managerService.loadChildMyPlanetData.mockReturnValue(of({ planets: [], docs: [] }));
+      component.ngOnInit();
+
+      expect(shown()).toEqual([ [ 'Local', [ 'anr', 'new login' ] ] ]);
+      expect(component.isLoading).toBe(false);
+
+      component.onTimeFilterChange('all');
+      expect(lastRange().$gte).toBe('0');
+    });
   });
 });
