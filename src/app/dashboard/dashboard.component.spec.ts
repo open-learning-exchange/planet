@@ -1,7 +1,7 @@
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
-import { BehaviorSubject, NEVER, of, throwError } from 'rxjs';
+import { BehaviorSubject, NEVER, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { UserService } from '@shared/auth/user.service';
@@ -343,6 +343,21 @@ describe('DashboardComponent', () => {
 
     expect(couchServiceMock.bulkGet.mock.calls).toEqual([ [ 'resources', [ 'res_1', 'res_2' ] ] ]);
     expect(submissionsServiceMock.getSubmissions).not.toHaveBeenCalled();
+  });
+
+  it('keeps the newest shelf\'s items when an earlier load finishes later', () => {
+    createComponent().detectChanges();
+    const slowLoad = new Subject<any[]>();
+    couchServiceMock.bulkGet.mockReturnValueOnce(slowLoad).mockReturnValueOnce(of([ { _id: 'res_2', title: 'Resource 2' } ]));
+
+    userServiceMock.shelf = { ...userServiceMock.shelf, resourceIds: [ 'res_1', 'res_2' ] };
+    shelfChange$.next(userServiceMock.shelf);
+    userServiceMock.shelf = { ...userServiceMock.shelf, resourceIds: [ 'res_2' ] };
+    shelfChange$.next(userServiceMock.shelf);
+    slowLoad.next([ { _id: 'res_1', title: 'Resource 1' }, { _id: 'res_2', title: 'Resource 2' } ]);
+
+    expect(component.data.resources.map(item => item.title)).toEqual([ 'Resource 2' ]);
+    expect(component.loading.resources).toBe(false);
   });
 
   it('stops responding to shelf changes after destruction', () => {
