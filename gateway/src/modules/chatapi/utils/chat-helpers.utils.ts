@@ -143,6 +143,12 @@ async function providerFailure(provider: ProviderClient, error: any): Promise<Ht
     const label = PROVIDER_REGISTRY[provider.name].label;
     return new HttpError(503, `${label}'s saved model is no longer available; a manager needs to choose another`);
   }
+  if (error?.status === 429) {
+    return new HttpError(503, 'The AI provider\'s usage limit is reached; try again later');
+  }
+  if (error?.status === 503) {
+    return new HttpError(503, 'The AI provider is busy; try again in a moment');
+  }
   return new HttpError(502, 'The AI provider could not answer');
 }
 
@@ -153,25 +159,26 @@ async function withDeadline<T>(
   sendFrame?: (frame: StreamFrame) => void
 ): Promise<T> {
   const deadline = new AbortController();
-  let waitMs = sendFrame && PROVIDER_REGISTRY[provider.name].silentThinking ? LONGEST_TURN_MS : PROVIDER_DEADLINE_MS;
-  let timer = setTimeout(() => deadline.abort(`sent nothing for ${waitMs} ms`), waitMs);
+  const startTimer = () => setTimeout(() => deadline.abort(`sent nothing for ${PROVIDER_DEADLINE_MS} ms`), PROVIDER_DEADLINE_MS);
+  let timer = startTimer();
   const cap = setTimeout(() => deadline.abort(`ran past ${LONGEST_TURN_MS} ms`), LONGEST_TURN_MS);
   const expired = new Promise<never>((resolve, reject) => deadline.signal.addEventListener('abort', reject));
   const alive = () => {
     clearTimeout(timer);
-    waitMs = PROVIDER_DEADLINE_MS;
-    timer = setTimeout(() => deadline.abort(`sent nothing for ${waitMs} ms`), waitMs);
+    timer = startTimer();
   };
+  let replying = false;
   const stream = sendFrame && {
     'onDelta': (response: string) => {
       if (response) {
+        replying = true;
         alive();
       }
       sendFrame({ 'type': 'partial', response });
     },
     'onThinking': (text: string) => {
       alive();
-      if (text) {
+      if (text || !replying) {
         sendFrame({ 'type': 'thinking', text });
       }
     }

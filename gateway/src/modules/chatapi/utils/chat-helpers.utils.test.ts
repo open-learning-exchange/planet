@@ -126,7 +126,7 @@ describe('OpenAI chat turns', () => {
 
 describe('Chat Completions turns', () => {
   it('sends the Planet prompt as a system message and course context with the first message', async () => {
-    const { text } = await aiChat(history, provider('gemini'), 'PLANET PROMPT', courseContext);
+    const { text } = await aiChat(history, provider('perplexity'), 'PLANET PROMPT', courseContext);
 
     expect(text).toEqual('answer');
     expect(mocks.completionsCreate.mock.calls[0][0].messages).toEqual([
@@ -251,7 +251,7 @@ describe('reference text', () => {
 
   it('extracts an attachment once per stored revision', async () => {
     await aiChat(history, provider('openai'), '', courseContext);
-    await aiChat(history, provider('gemini'), '', courseContext);
+    await aiChat(history, provider('perplexity'), '', courseContext);
     expect(mocks.extractText).toHaveBeenCalledTimes(1);
 
     mocks.fetchAttachments.mockResolvedValue(storedAttachments('md5-new'));
@@ -426,26 +426,41 @@ describe('provider deadline and failures', () => {
     await reply;
   });
 
-  it('waits up to ten minutes for Gemini, whose stream is silent while it thinks', async () => {
+  it('keeps a Gemini turn alive on Google\'s keep-alives, and tells the member it is thinking until the reply starts', async () => {
     vi.useFakeTimers();
-    mocks.completionsCreate.mockResolvedValue((async function* () {
-      await new Promise((resolve) => setTimeout(resolve, 300000));
-      yield { 'choices': [ { 'delta': { 'content': 'answer' } } ] };
-    })());
+    const events = [
+      ': keep-alive\n', ': keep-alive\n', 'data: {"event_type":"step.delta","delta":{"type":"text","text":"answer"}}\n', ': keep-alive\n',
+      'data: {"event_type":"interaction.completed","interaction":{"status":"completed"}}\n'
+    ];
+    vi.stubGlobal('fetch', async () => ({ 'ok': true, 'body': (async function* () {
+      for (const event of events) {
+        await new Promise((resolve) => setTimeout(resolve, 100000));
+        yield new TextEncoder().encode(event);
+      }
+    })() }));
 
-    const reply = aiChat(history, provider('gemini'), '', '', () => undefined);
-    await vi.advanceTimersByTimeAsync(300000);
+    const gemini: ProviderClient = { 'name': 'gemini', 'client': { 'apiKey': 'gemini-key' }, 'model': 'model-test' };
+    const frames: StreamFrame[] = [];
+    const reply = aiChat(history, gemini, '', '', (frame) => frames.push(frame));
+    await vi.advanceTimersByTimeAsync(500000);
     await expect(reply).resolves.toMatchObject({ 'text': 'answer' });
+    expect(frames).toEqual([
+      { 'type': 'thinking', 'text': '' }, { 'type': 'thinking', 'text': '' }, { 'type': 'thinking', 'text': '' },
+      { 'type': 'partial', 'response': 'answer' }
+    ]);
+    vi.unstubAllGlobals();
   });
 
-  it('gives an unstreamed Gemini turn the usual 120 s, since nothing keeps its request open past nginx\'s timeout', async () => {
-    vi.useFakeTimers();
-    mocks.completionsCreate.mockReturnValue(new Promise(() => undefined));
+  it('says when the provider is busy or its usage limit is reached', async () => {
+    const failure = (status: number) => Object.assign(new Error(`${status}`), { status });
+    mocks.completionsCreate.mockRejectedValueOnce(failure(503)).mockRejectedValueOnce(failure(429));
 
-    const reply = aiChat(history, provider('gemini'), '');
-    const failed = expect(reply).rejects.toMatchObject({ 'statusCode': 504 });
-    await vi.advanceTimersByTimeAsync(120000);
-    await failed;
+    await expect(aiChat(history, provider('deepseek'), '')).rejects.toMatchObject({
+      'statusCode': 503, 'message': 'The AI provider is busy; try again in a moment'
+    });
+    await expect(aiChat(history, provider('deepseek'), '')).rejects.toMatchObject({
+      'statusCode': 503, 'message': 'The AI provider\'s usage limit is reached; try again later'
+    });
   });
 
   it('says when the prompt is too long for the model, streamed or not, however the provider words it', async () => {
@@ -461,21 +476,21 @@ describe('provider deadline and failures', () => {
 
   describe('a saved model the provider no longer offers', () => {
     const statusError = (status: number) => Object.assign(new Error(`${status} model not found`), { status });
-    const gone = { 'statusCode': 503, 'message': 'Gemini\'s saved model is no longer available; a manager needs to choose another' };
+    const gone = { 'statusCode': 503, 'message': 'Perplexity\'s saved model is no longer available; a manager needs to choose another' };
     const generic = { 'statusCode': 502, 'message': 'The AI provider could not answer' };
 
     it('says so, streamed or not, and asks the provider once', async () => {
       mocks.completionsCreate.mockRejectedValue(statusError(404));
       mocks.modelsRetrieve.mockRejectedValue(statusError(404));
 
-      await expect(aiChat(history, provider('gemini'), '')).rejects.toMatchObject(gone);
-      await expect(aiChat(history, provider('gemini'), '', '', () => undefined)).rejects.toMatchObject(gone);
+      await expect(aiChat(history, provider('perplexity'), '')).rejects.toMatchObject(gone);
+      await expect(aiChat(history, provider('perplexity'), '', '', () => undefined)).rejects.toMatchObject(gone);
       expect(mocks.modelsRetrieve).toHaveBeenCalledOnce();
       expect(mocks.modelsRetrieve).toHaveBeenCalledWith('model-test');
     });
 
     it('asks nothing after a turn that answers', async () => {
-      await aiChat(history, provider('gemini'), '');
+      await aiChat(history, provider('perplexity'), '');
 
       expect(mocks.modelsRetrieve).not.toHaveBeenCalled();
     });
@@ -484,8 +499,8 @@ describe('provider deadline and failures', () => {
       mocks.completionsCreate.mockRejectedValue(statusError(400));
       mocks.modelsRetrieve.mockResolvedValueOnce({ 'id': 'model-test' }).mockRejectedValueOnce(statusError(401));
 
-      await expect(aiChat(history, provider('gemini'), '')).rejects.toMatchObject(generic);
-      await expect(aiChat(history, provider('gemini', 'model-other'), '')).rejects.toMatchObject(generic);
+      await expect(aiChat(history, provider('perplexity'), '')).rejects.toMatchObject(generic);
+      await expect(aiChat(history, provider('perplexity', 'model-other'), '')).rejects.toMatchObject(generic);
       expect(mocks.modelsRetrieve).toHaveBeenCalledTimes(2);
     });
 
@@ -513,8 +528,8 @@ describe('provider deadline and failures', () => {
       mocks.completionsCreate.mockRejectedValue(statusError(404));
       mocks.modelsRetrieve.mockRejectedValueOnce(statusError(404)).mockResolvedValueOnce({ 'id': 'model-new' });
 
-      await expect(aiChat(history, provider('gemini'), '')).rejects.toMatchObject(gone);
-      await expect(aiChat(history, provider('gemini', 'model-new'), '')).rejects.toMatchObject(generic);
+      await expect(aiChat(history, provider('perplexity'), '')).rejects.toMatchObject(gone);
+      await expect(aiChat(history, provider('perplexity', 'model-new'), '')).rejects.toMatchObject(generic);
     });
   });
 

@@ -30,9 +30,12 @@
     color: inherit;
     font: inherit;
     text-align: start;
-    cursor: pointer;
 
-    &:hover {
+    &:enabled {
+      cursor: pointer;
+    }
+
+    &:enabled:hover {
       background: v.$primary-lighter;
     }
 

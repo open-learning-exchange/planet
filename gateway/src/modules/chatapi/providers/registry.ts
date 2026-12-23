@@ -1,8 +1,7 @@
 interface ProviderDefinition {
   label: string;
-  api: 'responses' | 'chat-completions' | 'messages';
+  api: 'responses' | 'chat-completions' | 'messages' | 'interactions';
   baseURL?: string;
-  silentThinking?: boolean;
   capabilities: { structuredOutput: boolean };
 }
 
@@ -16,10 +15,7 @@ const providerRegistry = {
     'label': 'DeepSeek', 'api': 'chat-completions', 'baseURL': 'https://api.deepseek.com',
     'capabilities': { 'structuredOutput': false }
   },
-  'gemini': {
-    'label': 'Gemini', 'api': 'chat-completions', 'baseURL': 'https://generativelanguage.googleapis.com/v1beta/openai/',
-    'silentThinking': true, 'capabilities': { 'structuredOutput': false }
-  },
+  'gemini': { 'label': 'Gemini', 'api': 'interactions', 'capabilities': { 'structuredOutput': false } },
   'anthropic': { 'label': 'Claude', 'api': 'messages', 'capabilities': { 'structuredOutput': false } }
 } as const;
 

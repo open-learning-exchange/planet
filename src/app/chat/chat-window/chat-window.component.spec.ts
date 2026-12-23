@@ -192,6 +192,34 @@ describe('ChatWindowComponent streaming', () => {
     ]);
   });
 
+  it('shows a turn as thinking before its first summary, and drops the line if the reply comes without one', () => {
+    const component = sendTurn();
+
+    stream.next({ type: 'thinking', text: '' });
+    expect(component.spinnerOn).toBe(false);
+    expect(component.conversations).toEqual([ expect.objectContaining({ thinking: '', thinkingStep: '', thinkingLive: true }) ]);
+
+    stream.next({ type: 'partial', response: 'lo' });
+    expect(component.conversations).toEqual([ expect.objectContaining({ thinking: '', thinkingLive: false }) ]);
+  });
+
+  it('keeps the thinking time running between frames, until the reply starts', () => {
+    vi.useFakeTimers();
+    const component = sendTurn();
+
+    stream.next({ type: 'thinking', text: '' });
+    vi.advanceTimersByTime(3000);
+    expect(component.conversations[0].thinkingTime).toBe('0:03');
+
+    stream.next({ type: 'partial', response: 'lo' });
+    vi.advanceTimersByTime(3000);
+    expect(component.conversations[0].thinkingTime).toBe('0:03');
+
+    stream.complete();
+    expect(vi.getTimerCount()).toBe(0);
+    vi.useRealTimers();
+  });
+
   it('keeps the thinking once the reply starts, and stops it being live when the stream ends', () => {
     const component = sendTurn();
 
