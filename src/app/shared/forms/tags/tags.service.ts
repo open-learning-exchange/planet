@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ParamMap, Router } from '@angular/router';
 import { of, forkJoin } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';
 
@@ -11,8 +11,8 @@ import { createDeleteArray } from '@shared/tables/table.helpers';
 
 const collectionsDelimiter = '_,_';
 
-export const routeCollections = (route: ActivatedRoute): string[] =>
-  route.snapshot.paramMap.get('collections')?.split(collectionsDelimiter) ?? [];
+export const routeCollections = (params: ParamMap): string[] =>
+  params.get('collections')?.split(collectionsDelimiter) ?? [];
 
 export const rerouteCollections = (router: Router, tags: string[]) => {
   const collections = tags.join(collectionsDelimiter);
@@ -113,7 +113,7 @@ export class TagsService {
   }
 
   fillSubTags(tag: any, index: number, tags: any[]) {
-    return { ...tag, subTags: tags.filter(({ attachedTo }) => (attachedTo || []).indexOf(tag._id) > -1) };
+    return { ...tag, subTags: tags.filter(({ attachedTo }) => [ attachedTo ].flat().includes(tag._id)) };
   }
 
   attachTagsToDocs(db: string, docs: any[], tags: any[]) {
