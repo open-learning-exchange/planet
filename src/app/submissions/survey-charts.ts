@@ -17,6 +17,7 @@ export interface SurveyChart {
   options: ChartOptions;
   summary: string;
   height?: number;
+  fullLabels?: string[];
 }
 
 interface GroupAggregate {
@@ -81,9 +82,8 @@ export const questionChart = (aggregate: ChoiceAggregate | RatingAggregate, resp
   };
 };
 
-const groupLabel = ({ label, aggregate }: GroupAggregate) => {
+const groupLabel = (name: string, aggregate: QuestionAggregate) => {
   const { answered } = aggregate;
-  const name = truncateText(label, 30);
   const size = answered < minGroupSize ?
     $localize`${name}:group: (${answered}:count:, indicative)` : `${name} (${answered})`;
   return aggregate.type === 'ratingScale' && aggregate.mean !== null ? `${size} · ${$localize`mean ${aggregate.mean}`}` : size;
@@ -92,35 +92,40 @@ const groupLabel = ({ label, aggregate }: GroupAggregate) => {
 const comparisonChart = (
   aggregate: ChoiceAggregate | RatingAggregate, groups: GroupAggregate[], comparedBy: string, respondents: number
 ): SurveyChart => {
-  const labels = chartLabels(aggregate).map(label => wrapWords(truncateText([].concat(label).join(' '), 60)));
+  const fullLabels = chartLabels(aggregate).map(label => [].concat(label).join(' '));
+  const labels = fullLabels.map(label => wrapWords(truncateText(label, 60)));
   const answered = groups.reduce((total, group) => total + group.aggregate.answered, 0);
   const summary = [ $localize`Compared by ${truncateText(comparedBy, 45)}`, $localize`Answered by ${answered} of ${respondents}` ];
-  const barsHeight = labels.reduce(
-    (height, lines) => height + Math.max(groups.length * groupBarHeight, lines.length * labelLineHeight) + 12, 0
-  );
+  const longestLabel = Math.max(...labels.map(lines => lines.length));
+  const rowHeight = Math.max(groups.length * groupBarHeight, longestLabel * labelLineHeight) + 12;
   return {
     type: 'bar',
     labels,
+    fullLabels,
     datasets: groups.map((group, index) => {
       const share = (count: number) => percent(count, group.aggregate.answered);
       return {
-        label: groupLabel(group),
+        label: groupLabel(truncateText(group.label, 30), group.aggregate),
+        fullLabel: groupLabel(group.label, group.aggregate),
         data: group.aggregate.counts.map(({ count }) => share(count)),
         backgroundColor: styleVariables.chartPalette[index],
         valueLabels: group.aggregate.counts.map(({ count }) => count ? `${share(count)}% (${count})` : '')
       };
     }),
     summary: summary.join(' · '),
-    height: barsHeight + groups.length * 20 + 120,
+    height: labels.length * rowHeight + groups.length * 20 + 120,
     options: {
       indexAxis: 'y',
       layout: { padding: { right: 80 } },
       plugins: {
         subtitle: { display: true, text: summary, padding: { bottom: 8 } },
-        tooltip: { callbacks: { label: ({ dataset, dataIndex }) => {
-          const { label, valueLabels } = dataset as LabelledDataset;
-          return `${label}: ${valueLabels[dataIndex] || '0%'}`;
-        } } }
+        tooltip: { callbacks: {
+          title: ([ { dataIndex } ]) => wrapWords(fullLabels[dataIndex], 40),
+          label: ({ dataset, dataIndex }) => {
+            const { fullLabel, valueLabels } = dataset as LabelledDataset;
+            return wrapWords(`${fullLabel}: ${valueLabels[dataIndex] || '0%'}`, 40);
+          }
+        } }
       },
       scales: {
         x: { beginAtZero: true, max: 100, title: { display: true, text: $localize`% of each group's answers` } },

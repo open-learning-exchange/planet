@@ -399,7 +399,7 @@ export class SubmissionsService {
       docContent.push({ image, ...size, alignment: 'center', margin: [ 0, 10, 0, 10 ] });
       if (chart.height > maxLegibleChartHeight) {
         for (let start = 0; start < chart.datasets.length; start += groupsPerTable) {
-          docContent.push(this.comparisonTable(chart.labels, chart.datasets.slice(start, start + groupsPerTable)));
+          docContent.push(this.comparisonTable(chart.fullLabels, chart.datasets.slice(start, start + groupsPerTable)));
         }
       }
       if (aggregate.type === 'selectMultiple' && comparison) {
@@ -444,15 +444,15 @@ export class SubmissionsService {
     }
   }
 
-  private comparisonTable(labels: SurveyChart['labels'], datasets: SurveyChart['datasets']) {
+  private comparisonTable(labels: string[], datasets: SurveyChart['datasets']) {
     return {
       table: {
         headerRows: 1,
         dontBreakRows: true,
         widths: [ 90, ...datasets.map(() => '*') ],
         body: [
-          [ '', ...datasets.map(({ label }) => label) ],
-          ...labels.map((label, index) => [ [].concat(label).join(' '), ...datasets.map(({ valueLabels }) => valueLabels[index] || '0%') ])
+          [ '', ...datasets.map(dataset => dataset.fullLabel) ],
+          ...labels.map((label, index) => [ label, ...datasets.map(({ valueLabels }) => valueLabels[index] || '0%') ])
         ]
       },
       layout: 'lightHorizontalLines',

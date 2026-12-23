@@ -43,6 +43,24 @@ describe('surveyCharts compared by group', () => {
     expect(water.datasets.map(({ label }) => label)).toEqual([ 'Young (16)', 'Old (4, indicative)', 'Other (3, indicative)' ]);
   });
 
+  it('shortens long names in the drawn chart only, keeping them whole for the tooltip and the PDF tables', () => {
+    const village = 'Residents who have access to the village well';
+    const answer = 'We walk for more than an hour to the river and carry the water home by hand';
+    const survey = [ questions[0], { type: 'selectMultiple', body: 'Water?', choices: choices(answer) } ];
+    const { chart } = surveyCharts(survey, [ response('a', 'Old', [ answer ], '1') ], {
+      ...byTeam, groups: [ { key: 'a', label: village } ]
+    }).charts[1];
+    const { title, label } = chart.options.plugins.tooltip.callbacks as any;
+
+    expect(chart.datasets[0]).toMatchObject({
+      label: 'Residents who have access to t... (1, indicative)', fullLabel: `${village} (1, indicative)`
+    });
+    expect(chart.fullLabels).toEqual([ answer ]);
+    expect((chart.labels[0] as string[]).join(' ')).toBe(`${answer.slice(0, 60)}...`);
+    expect(title([ { dataIndex: 0 } ]).join(' ')).toBe(answer);
+    expect(label({ dataset: chart.datasets[0], dataIndex: 0 }).join(' ')).toBe(`${village} (1, indicative): 100% (1)`);
+  });
+
   it('leaves out a response with several picks on the compared question', () => {
     const several = response('a', choices('Young', 'Old'), [ 'Well' ], '1');
     const { charts, notes } = surveyCharts(questions, [ ...submissions, several ], questionComparison(questions[0], 0, '1: Age?'));

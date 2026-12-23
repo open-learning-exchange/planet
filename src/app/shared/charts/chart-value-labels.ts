@@ -1,6 +1,6 @@
 import type { Chart, ChartDataset, Plugin } from 'chart.js';
 
-export type LabelledDataset = ChartDataset & { valueLabels?: string[] };
+export type LabelledDataset = ChartDataset & { valueLabels?: string[], fullLabel?: string };
 
 const lineHeight = 14;
 
