@@ -85,7 +85,6 @@ export abstract class MyPlanetFiltersBase {
   }
 
   protected searchDevices(planet: any) {
-    // Not fuzzy for devices: tablet-12 would also find tablet-13
     const matches = filterSpecificFieldsHybrid([ 'name' ], [ 'code', 'androidId', 'deviceName', 'customDeviceName' ]);
     return planet.children.filter(({ androidId, deviceName, customDeviceName }) => matches(
       { name: planet.name, code: planet.doc.code, androidId, deviceName, customDeviceName }, this.searchValue
