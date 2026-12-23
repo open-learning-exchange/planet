@@ -278,6 +278,26 @@ describe('SubmissionsService survey exports', () => {
     expect(overall.some(({ stack }) => stack)).toBe(true);
   });
 
+  it('adds a table of the figures under a compared chart only when it is too tall to print legibly', async () => {
+    vi.spyOn(service, 'generateChartImage').mockResolvedValue('image');
+    const survey = { questions: [ { type: 'ratingScale', body: 'Roads?', scaleMax: 9 } ] };
+    const submissions = Array.from({ length: 6 }, (_, team) => ({ team, answers: [ { value: '9' } ] }));
+    const tables = async (teams: number) => {
+      const groups = Array.from({ length: teams }, (_, team) => ({ key: `${team}`, label: `Team ${team}` }));
+      const content: any[] = [];
+      const byTeam = { value: 'team', label: 'Team', groups, keyOf: ({ team }) => `${team}` };
+      await service.buildChartSection(survey, submissions, content, byTeam);
+      return content.filter(({ table }) => table).map(({ table }) => table.body);
+    };
+
+    expect(await tables(2)).toEqual([]);
+    const [ firstFive, last ] = await tables(6);
+    expect(firstFive).toHaveLength(10);
+    expect(firstFive[9]).toEqual([ '9', ...Array(5).fill('100% (1)') ]);
+    expect(last[0]).toEqual([ '', 'Team 5 (1, indicative) · mean 9' ]);
+    expect(last[1]).toEqual([ '1', '0%' ]);
+  });
+
   it('adds one section per response, headed by who submitted it, when asked', async () => {
     await exportPdf({ includeCharts: false, includeResponses: true, includeAnalysis: false });
 

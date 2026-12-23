@@ -39,6 +39,9 @@ export interface SurveyPdfOptions extends DialogFormValueMap {
   includeAnalysis: boolean;
 }
 
+const maxLegibleChartHeight = 900;
+const groupsPerTable = 5;
+
 export const submissionTeamId = (submission): string | null => submission.team?._id ?? submission.parent?.teamId ?? null;
 
 @Injectable({
@@ -394,6 +397,11 @@ export class SubmissionsService {
       const image = await this.generateChartImage(chart);
       const size = chart.height ? { fit: [ 500, 600 ] } : { width: aggregate.type === 'ratingScale' ? 300 : 250 };
       docContent.push({ image, ...size, alignment: 'center', margin: [ 0, 10, 0, 10 ] });
+      if (chart.height > maxLegibleChartHeight) {
+        for (let start = 0; start < chart.datasets.length; start += groupsPerTable) {
+          docContent.push(this.comparisonTable(chart.labels, chart.datasets.slice(start, start + groupsPerTable)));
+        }
+      }
       if (aggregate.type === 'selectMultiple' && comparison) {
         docContent.push({
           text: $localize`Respondents could pick more than one option, so the percentages can add up to more than 100%.`,
@@ -434,6 +442,23 @@ export class SubmissionsService {
       }
       pageBreak = { pageBreak: 'before' };
     }
+  }
+
+  private comparisonTable(labels: SurveyChart['labels'], datasets: SurveyChart['datasets']) {
+    return {
+      table: {
+        headerRows: 1,
+        dontBreakRows: true,
+        widths: [ 90, ...datasets.map(() => '*') ],
+        body: [
+          [ '', ...datasets.map(({ label }) => label) ],
+          ...labels.map((label, index) => [ [].concat(label).join(' '), ...datasets.map(({ valueLabels }) => valueLabels[index] || '0%') ])
+        ]
+      },
+      layout: 'lightHorizontalLines',
+      fontSize: 8,
+      margin: [ 0, 5, 0, 10 ]
+    };
   }
 
   async buildAnalysisSection(exam, updatedSubmissions, docContent, teamNames: Map<string, string>) {
