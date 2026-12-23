@@ -150,7 +150,7 @@
           @defer (when aiChatTab.isActive) {
             <planet-chat [teamId]="teamId">
               @if (team.teamType === 'sync') {
-                <p class="mat-caption planet-only-note" i18n>These chats stay on this planet. Members on other planets can't see them.</p>
+                <p class="mat-caption planet-only-note" i18n>Members on other planets can't see these chats.</p>
               }
             </planet-chat>
           }

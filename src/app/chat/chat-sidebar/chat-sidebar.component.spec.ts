@@ -180,6 +180,21 @@ describe('ChatSidebarComponent', () => {
     expect(chatService.listConversations).toHaveBeenCalledTimes(1);
   });
 
+  it('selects nothing when a rename finishes after the sidebar closes', () => {
+    const component = createSidebar('team-1');
+    const renamed = new Subject<Conversation>();
+    (chatService.updateConversation as ReturnType<typeof vi.fn>).mockReturnValue(renamed);
+    component.selectConversation(component.conversations[0]);
+    component.submitTitle(component.conversations[0]);
+    (chatService.setSelectedConversationId as ReturnType<typeof vi.fn>).mockClear();
+
+    component.ngOnDestroy();
+    renamed.next(conversation('a', 3));
+
+    expect(chatService.setSelectedConversationId).not.toHaveBeenCalled();
+    expect(loading.stop).toHaveBeenCalledTimes(1);
+  });
+
   it('resets edit mode when selecting a different conversation', () => {
     const component = createSidebar();
     const [ first, second ] = component.conversations;

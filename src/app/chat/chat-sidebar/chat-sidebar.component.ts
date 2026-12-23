@@ -187,7 +187,7 @@ export class ChatSidebarComponent implements OnInit, OnDestroy {
   updateConversation(conversation: Conversation, change: ConversationChange) {
     this.dialogsLoadingService.start();
     this.chatService.updateConversation(conversation._id, change).pipe(
-      finalize(() => this.dialogsLoadingService.stop())
+      finalize(() => this.dialogsLoadingService.stop()), takeUntil(this.onDestroy$)
     ).subscribe({
       next: (updated) => {
         Object.assign(conversation, updated);
