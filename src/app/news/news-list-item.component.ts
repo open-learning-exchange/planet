@@ -25,6 +25,7 @@ import { DialogGuardService } from '@shared/dialogs/dialog-guard.service';
 
 import { NewsService } from './news.service';
 import { SharedChat } from '../chat/chat.model';
+import { ChatTurnsComponent } from '../chat/chat-turns.component';
 import { UsersProfileDialogService } from '../users/users-profile/users-profile-dialog.service';
 import {
   CustomVoiceLabel, DEFAULT_VOICE_LABELS, DEFAULT_VOICE_REACTIONS, dedupeCustomVoiceLabels, dedupeVoiceLabels, labelColorClass,
@@ -49,6 +50,7 @@ import {
     MatTooltip,
     MatCardContent,
     PlanetMarkdownComponent,
+    ChatTurnsComponent,
     NgClass,
     MatIconButton,
     MatCardActions,

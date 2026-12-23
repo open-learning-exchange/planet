@@ -284,7 +284,7 @@ describe('SubmissionsService survey exports', () => {
 
     await exportPdf({ includeCharts: false, includeResponses: false, includeAnalysis: true });
 
-    const notice = 'The AI reached its length limit, so this reply is cut off.';
+    const notice = 'This reply was cut off because it reached a length or time limit.';
     expect(pdfContent()).toContainEqual(expect.objectContaining({ text: notice }));
   });
 

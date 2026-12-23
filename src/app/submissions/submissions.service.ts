@@ -435,7 +435,7 @@ export class SubmissionsService {
     });
     if (analysisPayload.truncated) {
       docContent.push({
-        text: $localize`The AI reached its length limit, so this reply is cut off.`, italics: true, margin: [ 0, 0, 0, 10 ]
+        text: $localize`This reply was cut off because it reached a length or time limit.`, italics: true, margin: [ 0, 0, 0, 10 ]
       });
     }
   }

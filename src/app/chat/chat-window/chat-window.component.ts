@@ -1,10 +1,9 @@
 import {
-  Component, OnInit, OnDestroy, AfterViewInit, ViewChild, ElementRef, ChangeDetectorRef, Input, afterNextRender
+  Component, OnInit, OnDestroy, AfterViewInit, ViewChild, ElementRef, Input, afterNextRender
 } from '@angular/core';
 import { NonNullableFormBuilder, FormGroup, FormGroupDirective, FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Subject, Subscription } from 'rxjs';
 import { filter, finalize, map, takeUntil } from 'rxjs/operators';
-import { NgClass } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { CdkTextareaAutosize } from '@angular/cdk/text-field';
 import { MatFormField, MatLabel, MatSuffix } from '@angular/material/form-field';
@@ -14,14 +13,13 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { MatIcon } from '@angular/material/icon';
 
 import { AiChatService } from '@shared/ai/ai-chat.service';
-import { trackByIdVal } from '@shared/tables/table.helpers';
 import { StateService } from '@shared/state.service';
 import { PlanetMessageService } from '@shared/ui/planet-message.service';
-import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.component';
 import { SubmitDirective } from '@shared/dialogs/submit.directive';
 
 import { CustomValidators } from '../../validators/custom-validators';
-import { ConversationForm, AIProvider, Message, SharedChatCopy } from '../chat.model';
+import { ConversationForm, AIProvider, ChatTurn, SharedChatCopy } from '../chat.model';
+import { ChatTurnsComponent } from '../chat-turns.component';
 
 type PromptFormGroup = FormGroup<{ prompt: FormControl<string> }>;
 
@@ -48,8 +46,7 @@ const elapsedTime = (since: number) => {
   templateUrl: './chat-window.component.html',
   styleUrls: ['./chat-window.scss'],
   imports: [
-    PlanetMarkdownComponent,
-    NgClass,
+    ChatTurnsComponent,
     FormsModule,
     ReactiveFormsModule,
     MatFormField,
@@ -94,10 +91,8 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
     context: '',
   };
   providers: AIProvider[] = [];
-  trackByFn = trackByIdVal;
 
   constructor(
-    private changeDetectorRef: ChangeDetectorRef,
     private chatService: AiChatService,
     private fb: NonNullableFormBuilder,
     private planetMessageService: PlanetMessageService,
@@ -187,7 +182,7 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
 
   continueShare({ shareId, turns }: SharedChatCopy) {
     this.shareId = shareId;
-    this.conversations = turns.map((turn, index) => ({ id: `shared-${index}`, ...turn }));
+    this.conversations = [ ...turns ];
   }
 
   resetConversation() {
@@ -246,9 +241,7 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
     this.isSubmitting = false;
   }
 
-  streamTurn(turn: Message & {
-    error: boolean; thinking?: string; thinkingStep?: string; thinkingTime?: string; thinkingLive?: boolean;
-  }) {
+  streamTurn(turn: ChatTurn) {
     const sentAt = Date.now();
     let reasoning = '';
     this.turnSubscription = this.chatService.streamPrompt(this.data).pipe(
@@ -320,7 +313,7 @@ export class ChatWindowComponent implements OnInit, AfterViewInit, OnDestroy {
     this.jumpToLatest = true;
     const content = this.promptForm.controls.prompt.value;
     this.data = { ...this.data, content, aiProvider: this.selectProvider() };
-    const turn: Message & { error: boolean } = { id: Date.now().toString(), query: content, response: '', error: false };
+    const turn: ChatTurn = { query: content, response: '', error: false };
     this.conversations.push(turn);
     this.promptFormDirective.resetForm();
 
