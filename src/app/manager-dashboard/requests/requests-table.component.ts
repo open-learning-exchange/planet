@@ -174,7 +174,7 @@ export class RequestsTableComponent implements OnChanges, AfterViewInit, OnDestr
 
   pipeRemovePlanetUser(obs: any, community) {
     return obs.pipe(
-      switchMap(data => forkJoin([ of(data), this.removePlanetUser(community) ]))
+      switchMap(data => forkJoin([ of(data), this.removePlanetUser(community), this.removeNameDocs(community) ]))
     );
   }
 
@@ -186,6 +186,12 @@ export class RequestsTableComponent implements OnChanges, AfterViewInit, OnDestr
       this.addDeleteObservable(user, '_users/'),
       this.addDeleteObservable(shelf, 'shelf/')
     ])));
+  }
+
+  removeNameDocs(community) {
+    return this.couchService.findAll(this.dbName, findDocuments({ docType: 'parentName', planetId: community._id })).pipe(
+      switchMap((nameDocs: any[]) => this.couchService.bulkDocs(this.dbName, nameDocs.map(doc => ({ ...doc, _deleted: true }))))
+    );
   }
 
   // Gives the requesting user the 'learner' role & access to all DBs (as of April 2018)
