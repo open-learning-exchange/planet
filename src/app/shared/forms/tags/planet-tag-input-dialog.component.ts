@@ -15,7 +15,7 @@ import { MatInput } from '@angular/material/input';
 import { MatExpansionPanel, MatExpansionPanelHeader, MatExpansionPanelTitle } from '@angular/material/expansion';
 import { MatSelect } from '@angular/material/select';
 import { MatOption } from '@angular/material/autocomplete';
-import { MatButton } from '@angular/material/button';
+import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatActionList, MatListItem, MatListItemMeta, MatListItemIcon, MatDivider, MatNavList } from '@angular/material/list';
 import { MatCheckbox } from '@angular/material/checkbox';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -29,6 +29,7 @@ import { DialogsLoadingService } from '@shared/dialogs/dialogs-loading.service';
 import { DialogsPromptComponent } from '@shared/dialogs/dialogs-prompt.component';
 import { AuthorizedRolesDirective } from '@shared/auth/authorized-roles.directive';
 import { SearchFieldComponent } from '@shared/search/search-field.component';
+import { fuzzyWordMatch } from '@shared/search/fuzzy-search';
 
 import { TagsService } from './tags.service';
 import { ValidatorService } from '../../../validators/validator.service';
@@ -86,6 +87,7 @@ export class PlanetTagInputToggleIconComponent {
     MatSelect,
     MatOption,
     MatButton,
+    MatIconButton,
     MatActionList,
     MatListItem,
     forwardRef(() => PlanetTagInputToggleIconComponent),
@@ -182,14 +184,24 @@ export class PlanetTagInputDialogComponent {
       this.data.tagUpdate(id, this.selected.get(id), tagOne);
     };
     updateTag(tagId);
-    if (parentTag && (newState || parentTag.subTags.every(sub => !this.selected.get(sub._id)))) {
+    const siblings = parentTag && this.data.tags.find(tag => tag._id === parentTag._id).subTags;
+    if (parentTag && (newState || siblings.every(sub => !this.selected.get(sub._id)))) {
       updateTag(parentTag._id);
+    }
+    if (!this.selected.get(tagId)) {
+      const subTags = this.data.tags.find(tag => tag._id === tagId)?.subTags || [];
+      subTags.filter(sub => this.selected.get(sub._id)).forEach(sub => {
+        this.indeterminate.set(sub._id, false);
+        updateTag(sub._id);
+      });
     }
   }
 
   updateFilter(value) {
     this.filterValue = value;
     this.tags = this.filterTags(value);
+    const listedForSubTags = value ? this.tags.filter(tag => !fuzzyWordMatch(value, tag.name ?? '')) : [];
+    this.subcollectionIsOpen = new Map(listedForSubTags.map(tag => [ tag._id, true ]));
   }
 
   filterTags(value) {

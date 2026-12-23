@@ -2,8 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { MatDialog } from '@angular/material/dialog';
-import { ActivatedRoute } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { CouchService } from '@shared/database/couchdb.service';
@@ -129,6 +129,19 @@ describe('CoursesComponent', () => {
 
     updates.next({ planetField: 'parent' });
     expect(component.loadFailed).toBe(false);
+  });
+
+  it('follows the collections in the url, so a plain Courses link clears them', () => {
+    const params = new BehaviorSubject(convertToParamMap({ collections: 'a_,_b' }));
+    Object.assign(TestBed.inject(ActivatedRoute), { paramMap: params });
+    const tags = [ { _id: 'a', name: 'A' }, { _id: 'b', name: 'B' } ];
+    Object.assign(TestBed.inject(TagsService), { getTags: () => of(tags), findTag: (id: string) => tags.find(tag => tag._id === id) });
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    component.ngOnInit();
+    expect(component.tagFilter.value).toEqual([ 'a', 'b' ]);
+
+    params.next(convertToParamMap({}));
+    expect(component.tagFilter.value).toEqual([]);
   });
 
   it('creates a single-course leave request only after confirmation', () => {
