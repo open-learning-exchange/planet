@@ -1,12 +1,11 @@
+@use '../mixins' as m;
 @use '../variables' as v;
 
 $exam-table-col-width: 100px;
 
 .profile-container {
-  display: grid;
-  grid-template-columns: minmax(200px, 1fr) 3fr;
-  grid-column-gap: 2rem;
-  grid-auto-columns: $exam-table-col-width;
+  @include m.detail-columns(minmax(200px, 1fr) 3fr, v.$screen-md);
+  column-gap: 2rem;
 }
 
 .profile-container .info-container {
@@ -46,10 +45,6 @@ $exam-table-col-width: 100px;
 
 .table-container {
   overflow-x: auto;
-}
-
-.header-items{
-  margin-left: 1.5rem;
 }
 
 .header-items{
@@ -95,11 +90,6 @@ mat-header-cell div .header-date {
 }
 
 @media (max-width: v.$screen-md) {
-  .profile-container {
-    grid-template-columns: 1fr;
-    grid-row-gap: 1rem;
-  }
-
   .profile-container > div:first-child {
     text-align: center;
   }
