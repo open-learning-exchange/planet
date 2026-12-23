@@ -244,10 +244,10 @@ describe('SubmissionsService survey exports', () => {
     service.exportSurveyPdf(exam, [ submissionWithEmbeddedTeam ], options, '', new Map());
   const pdfContent = () => pdfService.download.mock.lastCall[0].content;
 
-  it('exports the charts without a section per response by default', async () => {
+  it('exports the charts alone when only they are ticked', async () => {
     const buildCharts = vi.spyOn(service, 'buildChartSection').mockResolvedValue(undefined);
 
-    await exportPdf({ includeCharts: true, includeResponses: false, includeAnalysis: false });
+    await exportPdf({ includeOverview: false, includeCharts: true, includeResponses: false, includeAnalysis: false });
 
     expect(buildCharts).toHaveBeenCalled();
     expect(pdfContent().some(node => node.pageBreak === 'before' && node.html)).toBe(false);
@@ -257,13 +257,19 @@ describe('SubmissionsService survey exports', () => {
   it('leaves the charts out when unticked', async () => {
     const buildCharts = vi.spyOn(service, 'buildChartSection');
 
-    await exportPdf({ includeCharts: false, includeResponses: true, includeAnalysis: false });
+    await exportPdf({ includeOverview: false, includeCharts: false, includeResponses: true, includeAnalysis: false });
 
     expect(buildCharts).not.toHaveBeenCalled();
   });
 
+  it('adds the Overview figures of the exported responses when ticked', async () => {
+    await exportPdf({ includeOverview: true, includeCharts: false, includeResponses: false, includeAnalysis: false });
+
+    expect(JSON.stringify(pdfContent())).toContain('Unique submitters');
+  });
+
   it('adds one section per response, headed by who submitted it, when asked', async () => {
-    await exportPdf({ includeCharts: false, includeResponses: true, includeAnalysis: false });
+    await exportPdf({ includeOverview: false, includeCharts: false, includeResponses: true, includeAnalysis: false });
 
     const sections = pdfContent().filter(node => node.pageBreak === 'before' && node.html);
     expect(sections).toHaveLength(1);
@@ -273,7 +279,7 @@ describe('SubmissionsService survey exports', () => {
   it('stops the loading wheel and alerts when the PDF export fails', async () => {
     pdfService.download.mockRejectedValue(new Error('offline'));
 
-    await exportPdf({ includeCharts: false, includeResponses: false, includeAnalysis: false });
+    await exportPdf({ includeOverview: false, includeCharts: false, includeResponses: false, includeAnalysis: false });
 
     expect(dialogsLoadingService.stop).toHaveBeenCalledTimes(1);
     expect(planetMessageService.showAlert).toHaveBeenCalled();
@@ -282,7 +288,7 @@ describe('SubmissionsService survey exports', () => {
   it('says under the AI analysis when the AI cut it off', async () => {
     vi.spyOn(service, 'analyseResponses').mockResolvedValue({ chat: 'Partial analysis', truncated: true });
 
-    await exportPdf({ includeCharts: false, includeResponses: false, includeAnalysis: true });
+    await exportPdf({ includeOverview: false, includeCharts: false, includeResponses: false, includeAnalysis: true });
 
     const notice = 'The AI reached its length limit, so this reply is cut off.';
     expect(pdfContent()).toContainEqual(expect.objectContaining({ text: notice }));
@@ -290,9 +296,9 @@ describe('SubmissionsService survey exports', () => {
 
   it('hands the survey description over as markdown', async () => {
     await service.exportSurveyPdf({ ...exam, description: '## Welcome' }, [ submissionWithEmbeddedTeam ],
-      { includeCharts: false, includeResponses: false, includeAnalysis: false }, '', new Map());
+      { includeOverview: false, includeCharts: false, includeResponses: false, includeAnalysis: false }, '', new Map());
 
-    expect(pdfContent()).toContainEqual({ markdown: '## Welcome' });
+    expect(pdfContent()).toContainEqual(expect.objectContaining({ markdown: '## Welcome' }));
   });
 
   it('assembles response PDF content as HTML with alignment classes, numbering questions without a label', () => {

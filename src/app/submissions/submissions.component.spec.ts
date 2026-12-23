@@ -103,6 +103,20 @@ describe('SubmissionsComponent', () => {
     expect(component.submissions.filteredData.map((s: any) => s._id)).toEqual([ 'last-day' ]);
   });
 
+  it('starts the PDF export with the short Overview alone, even when the survey has charts', () => {
+    const openDialogsForm = vi.fn();
+    const component = Object.assign(createComponent() as any, {
+      chatService: { listAIProviders: () => of([]) }, dialogsFormService: { openDialogsForm }, fb: { group: controls => controls },
+      chartedQuestions: [ { index: 0 } ]
+    });
+
+    component.exportPdf();
+
+    expect(openDialogsForm.mock.calls[0][2]).toEqual({
+      includeOverview: true, includeCharts: false, includeResponses: false, includeAnalysis: false
+    });
+  });
+
   const createResultsComponent = (queryParamMap = new BehaviorSubject(convertToParamMap({}))) => new SubmissionsComponent(
     { navigate: vi.fn() } as any,
     {

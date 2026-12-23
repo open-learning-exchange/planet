@@ -556,8 +556,13 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
       this.dialogsFormService.openDialogsForm<SurveyPdfOptions>(
         $localize`Export PDF`,
         [
+          { name: 'includeOverview', placeholder: $localize`Include Overview`, type: 'checkbox' },
           { name: 'includeCharts', placeholder: $localize`Include Charts`, type: 'checkbox', disabled: !hasCharts },
-          { name: 'includeResponses', placeholder: $localize`Include every response, one section each`, type: 'checkbox' },
+          {
+            name: 'includeResponses',
+            placeholder: $localize`Include every response in full (can add thousands of pages on a large survey)`,
+            type: 'checkbox'
+          },
           {
             name: 'includeAnalysis',
             placeholder: $localize`Include AI Analysis (can take several minutes on a large survey)`,
@@ -567,7 +572,7 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
             tooltip: chatDisabled && $localize`AI analysis is disabled, contact community admin`
           }
         ],
-        this.fb.group({ includeCharts: hasCharts, includeResponses: false, includeAnalysis: false }),
+        this.fb.group({ includeOverview: true, includeCharts: false, includeResponses: false, includeAnalysis: false }),
         {
           autoFocus: true,
           onSubmit: (options: SurveyPdfOptions, _form, dialogRef) => {
