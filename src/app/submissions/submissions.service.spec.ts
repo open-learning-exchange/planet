@@ -279,6 +279,15 @@ describe('SubmissionsService survey exports', () => {
     expect(planetMessageService.showAlert).toHaveBeenCalled();
   });
 
+  it('says under the AI analysis when the AI cut it off', async () => {
+    vi.spyOn(service, 'analyseResponses').mockResolvedValue({ chat: 'Partial analysis', truncated: true });
+
+    await exportPdf({ includeCharts: false, includeResponses: false, includeAnalysis: true });
+
+    const notice = 'The AI reached its length limit, so this reply is cut off.';
+    expect(pdfContent()).toContainEqual(expect.objectContaining({ text: notice }));
+  });
+
   it('hands the survey description over as markdown', async () => {
     await service.exportSurveyPdf({ ...exam, description: '## Welcome' }, [ submissionWithEmbeddedTeam ],
       { includeCharts: false, includeResponses: false, includeAnalysis: false }, '', new Map());
@@ -326,9 +335,10 @@ describe('SubmissionsService survey exports', () => {
 
   });
 
-  it('streams the AI analysis of counted answers unsaved, without the collector\'s age and gender, saying when it thinks', async () => {
+  it('streams the AI analysis unsaved, without the collector\'s age and gender, saying when it thinks or was cut off', async () => {
     const streamPrompt = vi.fn().mockReturnValue(of(
-      { type: 'thinking', text: 'Reading' }, { type: 'partial', response: 'Analy' }, { type: 'final', completionText: 'Analysis' }
+      { type: 'thinking', text: 'Reading' }, { type: 'partial', response: 'Analy' },
+      { type: 'final', completionText: 'Analysis', truncated: true }
     ));
     (service as any).chatService = { streamPrompt };
 
@@ -346,7 +356,7 @@ describe('SubmissionsService survey exports', () => {
     expect(content).toContain('"answered":2,"skipped":1,"answers":[{"label":"Well","count":2}]');
     expect(content).toContain('in this language: American English');
     expect(content).not.toMatch(/"age"|"gender"|undefined/);
-    expect(analysis).toEqual({ chat: 'Analysis' });
+    expect(analysis).toEqual({ chat: 'Analysis', truncated: true });
     expect(dialogsLoadingService.status.set.mock.calls.map(([ status ]) => status))
       .toEqual([ 'AI is thinking...', 'AI is writing...', 'AI is writing...', null ]);
   });
