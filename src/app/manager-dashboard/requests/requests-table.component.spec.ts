@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { CouchService } from '@shared/database/couchdb.service';
@@ -59,6 +59,15 @@ describe('RequestsTableComponent', () => {
     expect(couchService.delete).toHaveBeenCalledWith('communityregistrationrequests/community-1?rev=1-a');
     expect(couchService.bulkDocs).toHaveBeenCalledTimes(1);
     expect(couchService.bulkDocs).toHaveBeenCalledWith('communityregistrationrequests', [ { ...nameDocs[0], _deleted: true } ]);
+  });
+
+  it('keeps the community when its name docs cannot be deleted', () => {
+    couchService.bulkDocs.mockReturnValue(throwError(() => new Error('failed')));
+    const error = vi.fn();
+    component.deleteCommunity(community).request.subscribe({ error });
+
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(couchService.delete).not.toHaveBeenCalled();
   });
 
   it('completes the delete for a community that was never renamed', () => {

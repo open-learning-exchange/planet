@@ -163,7 +163,10 @@ export class RequestsTableComponent implements OnChanges, AfterViewInit, OnDestr
     // Return a function with community on its scope to pass to delete dialog
     const { _id: id, _rev: rev } = community;
     return {
-      request: this.pipeRemovePlanetUser(this.couchService.delete(`${this.dbName}/${id}?rev=${rev}`), community),
+      request: this.pipeRemovePlanetUser(
+        this.removeNameDocs(community).pipe(switchMap(() => this.couchService.delete(`${this.dbName}/${id}?rev=${rev}`))),
+        community
+      ),
       onNext: ([ data, userRes ]) => {
         this.requestUpdate.emit();
         this.editDialog.close();
@@ -174,7 +177,7 @@ export class RequestsTableComponent implements OnChanges, AfterViewInit, OnDestr
 
   pipeRemovePlanetUser(obs: any, community) {
     return obs.pipe(
-      switchMap(data => forkJoin([ of(data), this.removePlanetUser(community), this.removeNameDocs(community) ]))
+      switchMap(data => forkJoin([ of(data), this.removePlanetUser(community) ]))
     );
   }
 
