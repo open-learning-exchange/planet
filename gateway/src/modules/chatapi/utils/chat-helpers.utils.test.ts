@@ -426,6 +426,22 @@ describe('provider deadline and failures', () => {
     await reply;
   });
 
+  it('keeps a reply still streaming at ten minutes as a cut-off reply', async () => {
+    vi.useFakeTimers();
+    mocks.completionsCreate.mockResolvedValue((async function* () {
+      for (;;) {
+        await new Promise((resolve) => setTimeout(resolve, 90000));
+        yield { 'choices': [ { 'delta': { 'content': 'more ' } } ] };
+      }
+    })());
+
+    const reply = expect(aiChat(history, provider('deepseek'), '', '', () => undefined)).resolves.toEqual({
+      'text': 'more '.repeat(6), 'citations': [], 'truncated': true
+    });
+    await vi.advanceTimersByTimeAsync(600000);
+    await reply;
+  });
+
   it('waits up to ten minutes for Gemini, whose stream is silent while it thinks', async () => {
     vi.useFakeTimers();
     mocks.completionsCreate.mockResolvedValue((async function* () {
