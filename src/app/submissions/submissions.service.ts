@@ -27,17 +27,18 @@ import { answerText, isAnswered } from '../exams/exams-take/exam-answer.helpers'
 import { ManagerService } from '../manager-dashboard/manager.service';
 import { attachNamesToPlanets, codeToPlanetName, fullLabel } from '../manager-dashboard/reports/reports.utils';
 import { environment } from '../../environments/environment';
-import { aggregateSurvey, isChartable, percent } from './survey-aggregates';
+import { aggregateSurvey, isChartable, percent, submissionTeamId } from './survey-aggregates';
 import { surveyAnalysisPayload } from './survey-analysis';
 import { SurveyChart, questionChart } from './survey-charts';
+import { surveyOverview } from './survey-overview';
+import { overviewPdfContent } from './survey-overview-pdf';
 
 export interface SurveyPdfOptions extends DialogFormValueMap {
+  includeOverview: boolean;
   includeCharts: boolean;
   includeResponses: boolean;
   includeAnalysis: boolean;
 }
-
-export const submissionTeamId = (submission): string | null => submission.team?._id ?? submission.parent?.teamId ?? null;
 
 @Injectable({
   providedIn: 'root'
@@ -441,17 +442,20 @@ export class SubmissionsService {
   }
 
   async exportSurveyPdf(
-    survey, submissions: any[], { includeCharts, includeResponses, includeAnalysis }: SurveyPdfOptions, filterLabel: string,
-    teamNames: Map<string, string>
+    survey, submissions: any[], { includeOverview, includeCharts, includeResponses, includeAnalysis }: SurveyPdfOptions,
+    filterLabel: string, teamNames: Map<string, string>
   ) {
     try {
       const docContent: any[] = [
         { text: survey.name, style: 'title', margin: [ 0, 10, 0, 10 ] },
-        { markdown: survey.description || '' },
+        { markdown: survey.description || '', fontSize: 9 },
         { text: '\n' },
         { text: $localize`Number of Submissions: ${submissions.length}`, alignment: 'center' },
         ...(filterLabel ? [ { text: $localize`Filtered by: ${filterLabel}`, alignment: 'center' } ] : [])
       ];
+      if (includeOverview) {
+        docContent.push(...overviewPdfContent(surveyOverview(survey.questions, submissions, this.markdownRenderer), this.localeId));
+      }
       if (includeCharts) {
         await this.buildChartSection(survey, submissions, docContent);
       }

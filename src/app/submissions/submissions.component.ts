@@ -43,12 +43,12 @@ import { PlanetMessageService } from '@shared/ui/planet-message.service';
 import { SearchFieldComponent } from '@shared/search/search-field.component';
 import { formatDate, parseDate } from '@shared/utils';
 
-import { SubmissionsService, SurveyPdfOptions, submissionTeamId } from './submissions.service';
+import { SubmissionsService, SurveyPdfOptions } from './submissions.service';
 import { AnswerPick, SubmissionsResultsComponent } from './submissions-results.component';
 import { SubmissionsDataComponent } from './submissions-data.component';
 import { SubmissionsOverviewComponent } from './submissions-overview.component';
 import { AnswerFilter, AnswerQuestion, SurveyAnswerFiltersComponent } from './survey-answer-filters.component';
-import { chartableQuestionIndexes, choiceOptions, choicePicker } from './survey-aggregates';
+import { chartableQuestionIndexes, choiceOptions, choicePicker, submissionTeamId } from './survey-aggregates';
 import { markCollected } from './survey-group-findings';
 import { CoursesService } from '../courses/courses.service';
 import { endOfDay, startOfDay } from '../manager-dashboard/reports/reports.utils';
@@ -556,8 +556,13 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
       this.dialogsFormService.openDialogsForm<SurveyPdfOptions>(
         $localize`Export PDF`,
         [
+          { name: 'includeOverview', placeholder: $localize`Include Overview`, type: 'checkbox' },
           { name: 'includeCharts', placeholder: $localize`Include Charts`, type: 'checkbox', disabled: !hasCharts },
-          { name: 'includeResponses', placeholder: $localize`Include every response, one section each`, type: 'checkbox' },
+          {
+            name: 'includeResponses',
+            placeholder: $localize`Include every response in full (can add thousands of pages on a large survey)`,
+            type: 'checkbox'
+          },
           {
             name: 'includeAnalysis',
             placeholder: $localize`Include AI Analysis (can take several minutes on a large survey)`,
@@ -567,7 +572,7 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
             tooltip: chatDisabled && $localize`AI analysis is disabled, contact community admin`
           }
         ],
-        this.fb.group({ includeCharts: hasCharts, includeResponses: false, includeAnalysis: false }),
+        this.fb.group({ includeOverview: true, includeCharts: false, includeResponses: false, includeAnalysis: false }),
         {
           autoFocus: true,
           onSubmit: (options: SurveyPdfOptions, _form, dialogRef) => {
