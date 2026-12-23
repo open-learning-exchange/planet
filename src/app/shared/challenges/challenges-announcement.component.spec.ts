@@ -7,7 +7,9 @@ import { ChallengesAnnouncementComponent } from './challenges-announcement.compo
 import { ChallengesService } from './challenges.service';
 
 describe('ChallengesAnnouncementComponent', () => {
-  const challengesService = new ChallengesService({} as any, new DialogGuardService({} as any), { userChange$: EMPTY } as any);
+  const challengesService = new ChallengesService(
+    {} as any, new DialogGuardService({} as any), { userChange$: EMPTY } as any, { configuration: {} } as any
+  );
   const challenge = challengesService.normalizeChallenge({
     _id: 'reto', goal: 100, tasks: [ { id: 'test', type: 'exam_pass', targetId: 'exam-1', reward: 2 } ]
   });
