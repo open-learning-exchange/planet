@@ -115,14 +115,14 @@
               <div class="summary-tile summary-tile-wide">
                 <span class="summary-tile-label" i18n>Total Members</span>
                 <span class="summary-tile-value">{{reports?.totalUsers}}</span>
-                <div class="gender-bar" aria-hidden="true">
+                <div class="split-bar" aria-hidden="true">
                   @for (genderOption of reportGenderOptions; track genderOption.value) {
                     <span [style.flex-grow]="reports?.usersByGender?.[genderOption.value] || 0" [style.background]="genderOption.color"></span>
                   }
                 </div>
-                <div class="gender-legend">
+                <div class="split-legend">
                   @for (genderOption of reportGenderOptions; track genderOption.value) {
-                    <span><span class="gender-swatch" [style.background]="genderOption.color"></span>{{genderOption.label}} {{reports?.usersByGender?.[genderOption.value] || 0}}</span>
+                    <span><span class="split-swatch" [style.background]="genderOption.color"></span>{{genderOption.label}} {{reports?.usersByGender?.[genderOption.value] || 0}}</span>
                   }
                 </div>
               </div>
@@ -249,63 +249,23 @@
         </div>
       </mat-tab>
       <mat-tab i18n-label label="Comparison Trend">
-        <div class="comparison-container">
-          <mat-toolbar class="comparison-toolbar">
-            <mat-form-field class="margin-lr-5">
-              <mat-label i18n>Week 1 End Date</mat-label>
-              <input matInput [matDatepicker]="week1Picker" [(ngModel)]="comparisonWeek1End" (dateChange)="onComparisonDateChange()">
-              <mat-datepicker-toggle matIconSuffix [for]="week1Picker"></mat-datepicker-toggle>
-              <mat-datepicker #week1Picker></mat-datepicker>
-            </mat-form-field>
-            <mat-form-field class="margin-lr-5">
-              <mat-label i18n>Week 2 End Date</mat-label>
-              <input matInput [matDatepicker]="week2Picker" [(ngModel)]="comparisonWeek2End" (dateChange)="onComparisonDateChange()">
-              <mat-datepicker-toggle matIconSuffix [for]="week2Picker"></mat-datepicker-toggle>
-              <mat-datepicker #week2Picker></mat-datepicker>
-            </mat-form-field>
-            <button mat-raised-button color="primary" (click)="loadComparisonData()" i18n>Compare</button>
-            <span class="toolbar-fill"></span>
-            <button mat-icon-button [disabled]="comparisonTableData.length === 0" (click)="downloadComparisonTableCSV()" matTooltip="Download as CSV" i18n-matTooltip>
-              <mat-icon>get_app</mat-icon>
-            </button>
-          </mat-toolbar>
-          @if (comparisonLoading || summaryLoading) {
-            <planet-loading-spinner text="Loading comparison data..." i18n-text></planet-loading-spinner>
-          }
-          @if (!comparisonLoading && !summaryLoading && comparisonTableData.length > 0) {
-            <div class="comparison-table-container">
-              <table mat-table [dataSource]="comparisonTableData" class="mat-elevation-z2 full-width">
-                <ng-container matColumnDef="metric">
-                  <th mat-header-cell *matHeaderCellDef i18n>Metric</th>
-                  <td mat-cell *matCellDef="let row">{{row.metric}}</td>
-                </ng-container>
-                <ng-container matColumnDef="week1">
-                  <th mat-header-cell *matHeaderCellDef>{{week1Label}}</th>
-                  <td mat-cell *matCellDef="let row">{{row.week1}}</td>
-                </ng-container>
-                <ng-container matColumnDef="week2">
-                  <th mat-header-cell *matHeaderCellDef>{{week2Label}}</th>
-                  <td mat-cell *matCellDef="let row">{{row.week2}}</td>
-                </ng-container>
-                <ng-container matColumnDef="change">
-                  <th mat-header-cell *matHeaderCellDef i18n>Net Change</th>
-                  <td mat-cell *matCellDef="let row">
-                    <span [ngClass]="{'positive-change': row.changeValue > 0, 'negative-change': row.changeValue < 0}">
-                      {{row.change}}
-                    </span>
-                  </td>
-                </ng-container>
-                <tr mat-header-row *matHeaderRowDef="comparisonColumns"></tr>
-                <tr mat-row *matRowDef="let row; columns: comparisonColumns;"></tr>
-              </table>
-            </div>
-          }
-          @if (!comparisonLoading && !summaryLoading && comparisonTableData.length === 0) {
-            <div class="view-container loading-message" i18n>
-            Select dates and click Compare to view comparison data
-          </div>
-          }
-        </div>
+        @if (summaryLoading) {
+          <planet-loading-spinner text="Loading comparison data..." i18n-text></planet-loading-spinner>
+        } @else {
+          <planet-reports-comparison
+            [logins]="loginActivities.data"
+            [resourceViews]="resourceActivities.total.data"
+            [courseViews]="courseActivities.total.data"
+            [steps]="progress.steps.data"
+            [chats]="chatActivities.data"
+            [voices]="voicesActivities.data"
+            [app]="filter.app"
+            [members]="filter.members"
+            [today]="today"
+            [isChildPlanet]="!!codeParam"
+            [planetName]="planetName">
+          </planet-reports-comparison>
+        }
       </mat-tab>
       <mat-tab i18n-label label="Resources">
         @if (resourcesLoading) {

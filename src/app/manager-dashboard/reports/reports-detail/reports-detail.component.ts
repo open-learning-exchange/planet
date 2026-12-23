@@ -2,8 +2,8 @@ import { Component, Inject, LOCALE_ID, OnInit, OnDestroy, ViewEncapsulation, Hos
 import { formatDate as formatLocaleDate } from '@angular/common';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
-import { FormControl, FormGroup, NonNullableFormBuilder, Validators, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { Location, NgTemplateOutlet, NgClass } from '@angular/common';
+import { FormControl, FormGroup, NonNullableFormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
+import { Location, NgTemplateOutlet } from '@angular/common';
 import { combineLatest, Subject, of } from 'rxjs';
 import { takeUntil, take, finalize } from 'rxjs/operators';
 import type { Chart as ChartJs, ChartConfiguration } from 'chart.js';
@@ -14,9 +14,8 @@ import { MatFormField, MatLabel, MatSuffix } from '@angular/material/form-field'
 import { MatSelect } from '@angular/material/select';
 import { MatOption, MatOptgroup } from '@angular/material/autocomplete';
 import { MatButtonToggleGroup, MatButtonToggle } from '@angular/material/button-toggle';
-import { MatInput } from '@angular/material/input';
 import {
-  MatDatepickerInput, MatDatepickerToggle, MatDatepicker, MatDateRangeInput, MatStartDate, MatEndDate, MatDateRangePicker
+  MatDatepickerToggle, MatDateRangeInput, MatStartDate, MatEndDate, MatDateRangePicker
 } from '@angular/material/datepicker';
 import { MatTooltip } from '@angular/material/tooltip';
 import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
@@ -24,9 +23,6 @@ import { MatTabGroup, MatTab } from '@angular/material/tabs';
 import {
   MatExpansionPanel, MatExpansionPanelHeader, MatExpansionPanelTitle, MatExpansionPanelDescription
 } from '@angular/material/expansion';
-import {
-  MatTable, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCellDef, MatCell, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow
-} from '@angular/material/table';
 
 import { loadChart } from '@shared/charts/chart.utils';
 import { StateService } from '@shared/state.service';
@@ -48,9 +44,9 @@ import { CustomValidators } from '../../../validators/custom-validators';
 import {
   attachNamesToPlanets, filterByDate, setMonths, activityParams, codeToPlanetName, reportsDetailParams,
   xyChartData, datasetObject, fullLabel, titleOfChartName, monthDataLabels, filterByMember,
-  sortingOptionsMap, weekDataLabels, lastThursday, thursdayWeekRangeFromEnd, startOfDay, formatDemographicsForCsv,
-  demographicsForCsv, voicesCreatedLabel
+  sortingOptionsMap, startOfDay, formatDemographicsForCsv, demographicsForCsv
 } from '../reports.utils';
+import { activityDateFields } from '../reports.constants';
 import { ResourcesViewerDialogComponent } from '../../../resources/view-resources/resources-viewer-dialog.component';
 import { ReportsDetailData, ReportDetailFilter } from './reports-detail-data';
 import { UsersService } from '../../../users/users.service';
@@ -58,6 +54,11 @@ import { CoursesViewDetailDialogComponent } from '../../../courses/view-courses/
 import { ReportsHealthComponent } from '../reports-health.component';
 import { UsersProfileDialogService } from '../../../users/users-profile/users-profile-dialog.service';
 import { ReportsDetailActivitiesComponent } from './reports-detail-activities.component';
+import { ReportsComparisonComponent } from './reports-comparison.component';
+
+const dateSortFields: string[] = [
+  activityDateFields.login, activityDateFields.logout, activityDateFields.activity, activityDateFields.chat
+];
 
 interface DateFilterForm {
   startDate: FormControl<Date>;
@@ -83,13 +84,9 @@ interface DateFilterForm {
     MatButtonToggleGroup,
     MatButtonToggle,
     MatButton,
-    FormsModule,
     ReactiveFormsModule,
-    MatInput,
-    MatDatepickerInput,
     MatDatepickerToggle,
     MatSuffix,
-    MatDatepicker,
     MatDateRangeInput,
     MatStartDate,
     MatEndDate,
@@ -105,18 +102,8 @@ interface DateFilterForm {
     MatExpansionPanelTitle,
     MatExpansionPanelDescription,
     PlanetLoadingSpinnerComponent,
-    MatTable,
-    MatColumnDef,
-    MatHeaderCellDef,
-    MatHeaderCell,
-    MatCellDef,
-    MatCell,
-    NgClass,
-    MatHeaderRowDef,
-    MatHeaderRow,
-    MatRowDef,
-    MatRow,
     ReportsDetailActivitiesComponent,
+    ReportsComparisonComponent,
     ReportsHealthComponent
   ]
 })
@@ -134,19 +121,19 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
   filter: ReportDetailFilter = { app: '', members: [], startDate: new Date(0), endDate: new Date() };
   appSources = appSources;
   codeParam = '';
-  loginActivities = new ReportsDetailData('loginTime');
-  resourceActivities = { byDoc: [], total: new ReportsDetailData('time') };
-  courseActivities = { byDoc: [], total: new ReportsDetailData('time') };
+  loginActivities = new ReportsDetailData(activityDateFields.login);
+  resourceActivities = { byDoc: [], total: new ReportsDetailData(activityDateFields.activity) };
+  courseActivities = { byDoc: [], total: new ReportsDetailData(activityDateFields.activity) };
   progress = {
-    enrollments: new ReportsDetailData('time'),
-    completions: new ReportsDetailData('time'),
-    steps: new ReportsDetailData('time')
+    enrollments: new ReportsDetailData(activityDateFields.activity),
+    completions: new ReportsDetailData(activityDateFields.activity),
+    steps: new ReportsDetailData(activityDateFields.activity)
   };
-  chatActivities = new ReportsDetailData('createdDate');
-  voicesActivities = new ReportsDetailData('time');
+  chatActivities = new ReportsDetailData(activityDateFields.chat);
+  voicesActivities = new ReportsDetailData(activityDateFields.activity);
   today: Date;
   minDate: Date;
-  ratings = { total: new ReportsDetailData('time'), resources: [], courses: [] };
+  ratings = { total: new ReportsDetailData(activityDateFields.activity), resources: [], courses: [] };
   dateFilterForm: FormGroup<DateFilterForm>;
   teams: any;
   selectedTeam: any = 'All';
@@ -166,17 +153,8 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
   voicesLoading = true;
   healthNoData = false;
   timeFilterOptions = this.activityService.standardTimeFilters;
-  comparisonWeek1End: Date = new Date();
-  comparisonWeek2End: Date = new Date();
-  comparisonLoading = false;
-  comparisonTableData: any[] = [];
-  comparisonColumns = ['metric', 'week1', 'week2', 'change'];
   reportGenderOptions = reportGenderOptions;
   readonly isTabletOrSmaller = this.deviceInfoService.isTabletOrSmaller;
-  week1Label = $localize`Week 1`;
-  week2Label = $localize`Week 2`;
-  comparisonData1: any = {};
-  comparisonData2: any = {};
 
   get summaryLoading() {
     return this.loginLoading || this.resourcesLoading ||
@@ -209,7 +187,6 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
     this.dialogsLoadingService.start();
     this.couchService.currentTime().subscribe((currentTime: number) => {
       this.today = new Date(new Date(currentTime).setHours(0, 0, 0));
-      this.initializeComparisonDates();
       combineLatest(this.route.paramMap, this.route.queryParams, this.stateService.couchStateListener(dbName))
         .pipe(takeUntil(this.onDestroy$))
         .subscribe(([ params, queryParams, planetState ]: [ ParamMap, ParamMap, any ]) => {
@@ -349,7 +326,7 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
       this.loginActivities.data = loginActivities;
       const adminName = this.stateService.configuration.adminName.split('@')[0];
       this.users = users.filter(user => user.doc.name !== adminName && user.doc.planetCode === this.planetCode);
-      this.minDate = new Date(new Date(this.activityService.minTime(this.loginActivities.data, 'loginTime')).setHours(0, 0, 0, 0));
+      this.minDate = startOfDay(new Date(this.activityService.minTime(this.loginActivities.data, activityDateFields.login)));
       this.dateFilterForm.controls.startDate.setValue(
         this.dateQueryParams.startDate instanceof Date && !isNaN(this.dateQueryParams.startDate.getTime())
           ? this.dateQueryParams.startDate : this.defaultStartDate()
@@ -589,7 +566,7 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
     reportType: 'logins' | 'resourceViews' | 'courseViews' | 'summary' | 'health' |
      'stepCompletions' | 'coursesOverview' | 'resourcesOverview' | 'chat'
   ) {
-    const minDate = new Date(this.activityService.minTime(this.loginActivities.data, 'loginTime')).setHours(0, 0, 0, 0);
+    const minDate = new Date(this.activityService.minTime(this.loginActivities.data, activityDateFields.login)).setHours(0, 0, 0, 0);
     const commonProps = { type: 'date', required: true, min: new Date(minDate), max: new Date(this.today) };
     if (reportType === 'coursesOverview' || reportType === 'resourcesOverview') {
       const exportFields = [
@@ -654,7 +631,7 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
     const dateRange = { startDate, endDate };
     const filteredCourseData = filterByDate(
       this.courseActivities?.total?.data,
-      'time',
+      activityDateFields.activity,
       dateRange
     ) as any[];
     const courseStats = filteredCourseData.reduce((stats: { [courseId: string]: any }, activity: any) => {
@@ -673,9 +650,9 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
       return stats;
     }, {});
 
-    const filteredEnrollments = filterByDate(this.progress.enrollments.data, 'time', dateRange) as any[];
-    const filteredCompletions = filterByDate(this.progress.completions.data, 'time', dateRange) as any[];
-    const filteredSteps = filterByDate(this.progress.steps.data, 'time', dateRange) as any[];
+    const filteredEnrollments = filterByDate(this.progress.enrollments.data, activityDateFields.activity, dateRange) as any[];
+    const filteredCompletions = filterByDate(this.progress.completions.data, activityDateFields.activity, dateRange) as any[];
+    const filteredSteps = filterByDate(this.progress.steps.data, activityDateFields.activity, dateRange) as any[];
 
     filteredEnrollments.forEach((enrollment: any) => {
       if (courseStats[enrollment.courseId]) {
@@ -724,7 +701,7 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
     const dateRange = { startDate, endDate };
     const filteredResourceData = filterByDate(
       this.resourceActivities?.total?.data || [],
-      'time',
+      activityDateFields.activity,
       dateRange
     ) as any[];
     const resourceStats = filteredResourceData.reduce((stats: { [resourceId: string]: any }, activity: any) => {
@@ -773,7 +750,7 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
     return data.sort((a, b) => {
       const [ valueA, valueB ] = [ a[field], b[field] ];
       let comparison = 0;
-      if ([ 'loginTime', 'logoutTime', 'time', 'createdDate' ].includes(field)) {
+      if (dateSortFields.includes(field)) {
         comparison = dateValue(valueA) - dateValue(valueB);
       } else if (typeof valueA === 'number' || typeof valueB === 'number') {
         comparison = (Number(valueA) || 0) - (Number(valueB) || 0);
@@ -788,7 +765,7 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
     switch (reportType) {
       case 'logins':
         let data = this.activityService.appendUserDemographics(
-          filterByMember(filterByDate(this.loginActivities.data, 'loginTime', dateRange), members), this.today
+          this.loginActivities.inRange(dateRange, members), this.today
         ).map(({ app, ...activity }) => ({
           ...formatDemographicsForCsv(activity),
           [$localize`Source`]: appSourceLabel({ app, androidId: activity.androidId }),
@@ -822,7 +799,7 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
   }
 
   exportChatData(dateRange: any, members: any[], sortBy: string) {
-    let data = filterByMember(filterByDate(this.chatActivities.data, 'createdDate', dateRange), members);
+    let data = this.chatActivities.inRange(dateRange, members);
     if (sortBy) {
       data = this.sortData(data, sortBy);
     }
@@ -843,12 +820,12 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
   }
 
   exportSummary(dateRange: any, members: any[], sortBy: string) {
-    const loginData = filterByMember(filterByDate(this.loginActivities?.data, 'loginTime', dateRange), members);
-    const resourceData = filterByMember(filterByDate(this.resourceActivities?.total?.data, 'time', dateRange), members);
-    const courseData = filterByMember(filterByDate(this.courseActivities?.total?.data, 'time', dateRange), members);
-    const progressData = filterByMember(filterByDate(this.progress?.steps?.data, 'time', dateRange), members);
-    const chatData = filterByMember(filterByDate(this.chatActivities?.data, 'createdDate', dateRange), members);
-    const voicesData = filterByMember(filterByDate(this.voicesActivities?.data, 'time', dateRange), members);
+    const loginData = this.loginActivities.inRange(dateRange, members);
+    const resourceData = this.resourceActivities.total.inRange(dateRange, members);
+    const courseData = this.courseActivities.total.inRange(dateRange, members);
+    const progressData = this.progress.steps.inRange(dateRange, members);
+    const chatData = this.chatActivities.inRange(dateRange, members);
+    const voicesData = this.voicesActivities.inRange(dateRange, members);
 
     if (sortBy) {
       const order = sortBy.endsWith('Asc') ? 1 : -1;
@@ -908,7 +885,7 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
       data = this.sortData(data, sortBy);
     }
     const activities = filterByMember(
-      filterByDate(data, reportType === 'health' ? 'date' : 'time', dateRange), members
+      filterByDate(data, reportType === 'health' ? activityDateFields.health : activityDateFields.activity, dateRange), members
     ).map(({ app, ...activity }) => {
       const baseActivity = {
         ...activity,
@@ -1013,98 +990,6 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
     this.healthNoData = noData;
   }
 
-  initializeComparisonDates() {
-    this.comparisonWeek2End = lastThursday(this.today || new Date());
-    const prevThu = new Date(this.comparisonWeek2End);
-    prevThu.setDate(prevThu.getDate() - 7);
-    this.comparisonWeek1End = prevThu;
-
-    this.onComparisonDateChange();
-  }
-
-  onComparisonDateChange() {
-    this.comparisonWeek1End = startOfDay(new Date(this.comparisonWeek1End));
-    this.comparisonWeek2End = startOfDay(new Date(this.comparisonWeek2End));
-    const w1Range = thursdayWeekRangeFromEnd(this.comparisonWeek1End);
-    const w2Range = thursdayWeekRangeFromEnd(this.comparisonWeek2End);
-    const formatWeekRange = (range) =>
-      `${weekDataLabels(range.startDate, this.localeId)} - ${weekDataLabels(range.endDate, this.localeId)}`;
-    this.week1Label = $localize`Week 1 (${formatWeekRange(w1Range)})`;
-    this.week2Label = $localize`Week 2 (${formatWeekRange(w2Range)})`;
-  }
-
-  loadComparisonData() {
-    if (!this.comparisonWeek1End || !this.comparisonWeek2End) {
-      return;
-    };
-
-    this.comparisonLoading = true;
-    this.comparisonTableData = [];
-
-    this.comparisonData1 = this.getMetricsForDateRange(thursdayWeekRangeFromEnd(this.comparisonWeek1End));
-    this.comparisonData2 = this.getMetricsForDateRange(thursdayWeekRangeFromEnd(this.comparisonWeek2End));
-
-    this.generateComparisonTable();
-    this.comparisonLoading = false;
-  }
-
-  private getMetricsForDateRange(range: { startDate: Date, endDate: Date }) {
-    const loginData = filterByDate(this.loginActivities.filteredData, 'loginTime', range);
-    const loginProcessed = this.activityService.groupLoginActivities(loginData);
-    const resourceProcessed = this.activityService.groupDocVisits(
-      filterByDate(this.resourceActivities.total.filteredData, 'time', range),
-      'resourceId'
-    );
-    const courseProcessed = this.activityService.groupDocVisits(
-      filterByDate(this.courseActivities.total.filteredData, 'time', range),
-      'courseId'
-    );
-    const stepProcessed = this.activityService.groupStepCompletion(filterByDate(this.progress.steps.filteredData, 'time', range));
-    const chatProcessed = this.activityService.groupChatUsage(filterByDate(this.chatActivities.filteredData, 'createdDate', range));
-    const voicesProcessed = this.activityService.groupVoicesCreated(filterByDate(this.voicesActivities.filteredData, 'time', range));
-
-    return {
-      totalMemberVisits: loginProcessed.byUser.reduce((t, u) => t + u.count, 0),
-      uniqueVisitors: new Set(loginData.map(l => l.user)).size,
-      totalResourceViews: resourceProcessed.byDoc.reduce((t, d) => t + d.count, 0),
-      totalCourseViews: courseProcessed.byDoc.reduce((t, d) => t + d.count, 0),
-      totalStepCompleted: stepProcessed.byMonth.reduce((t, m) => t + m.count, 0),
-      totalChatUsage: chatProcessed.byMonth.reduce((t, m) => t + m.count, 0),
-      totalVoicesCreated: voicesProcessed.byMonth.reduce((t, m) => t + m.count, 0),
-    };
-  }
-
-  generateComparisonTable() {
-    const metrics = [
-      { key: 'uniqueVisitors', label: $localize`Unique Member Visits` },
-      { key: 'totalMemberVisits', label: $localize`Total Member Visits` },
-      { key: 'totalResourceViews', label: $localize`Resource Views` },
-      { key: 'totalCourseViews', label: $localize`Course Views` },
-      { key: 'totalStepCompleted', label: $localize`Steps Completed` },
-      ...(this.codeParam ? [] : [ { key: 'totalChatUsage', label: $localize`Chat Usage` } ]),
-      { key: 'totalVoicesCreated', label: voicesCreatedLabel(!!this.codeParam) }
-    ];
-
-    this.comparisonTableData = metrics.map(metric => {
-      const week1Value = this.comparisonData1[metric.key] || 0;
-      const week2Value = this.comparisonData2[metric.key] || 0;
-      const changeValue = week2Value - week1Value;
-      const percentageChange = week1Value > 0 ? Math.round((changeValue / week1Value) * 100 * 10) / 10 : 0;
-      const changeText = week1Value === 0 ?
-        (changeValue >= 0 ? `+${changeValue}` : `${changeValue}`) :
-        (changeValue >= 0 ? `+${changeValue} (+${percentageChange}%)` :
-        `${changeValue} (${percentageChange}%)`);
-
-      return {
-        metric: metric.label,
-        week1: week1Value,
-        week2: week2Value,
-        change: changeText,
-        changeValue
-      };
-    });
-  }
-
   private getChartAsCanvas(chartId: string): HTMLCanvasElement {
     const chart = this.charts.find(c => c.canvas.id === chartId);
     if (!chart) {
@@ -1175,23 +1060,5 @@ export class ReportsDetailComponent implements OnInit, OnDestroy {
     } catch (err) {
       this.planetMessageService.showAlert($localize`Failed to copy chart to clipboard`);
     }
-  }
-
-  downloadComparisonTableCSV() {
-    if (this.comparisonTableData.length === 0) {
-      this.planetMessageService.showAlert($localize`No comparison data available`);
-      return;
-    }
-    const data = this.comparisonTableData.map(row => ({
-      [$localize`Metric`]: row.metric,
-      [this.week1Label]: row.week1,
-      [this.week2Label]: row.week2,
-      [$localize`Net Change`]: row.changeValue
-    }));
-
-    this.csvService.exportCSV({
-      data,
-      title: `${this.planetName || $localize`Reports`}_Comparison_${formatDate(new Date())}`
-    });
   }
 }

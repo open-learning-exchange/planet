@@ -11,6 +11,7 @@ import { LabelComponent } from '@shared/ui/label.component';
 
 import { HealthService } from '../../health/health.service';
 import { generateWeeksArray, filterByDate, weekDataLabels } from './reports.utils';
+import { activityDateFields } from './reports.constants';
 import { ReportsService } from './reports.service';
 import { millisecondsToDay } from '../../meetups/meetups.constants';
 import { conditions } from '../../health/health.constants';
@@ -86,7 +87,7 @@ export class ReportsHealthComponent implements OnChanges {
   }
 
   setHealthData(weeks: number[]) {
-    const filteredExaminations = filterByDate(this.examinations, 'date', this.dateRange).map(examination => ({
+    const filteredExaminations = filterByDate(this.examinations, activityDateFields.health, this.dateRange).map(examination => ({
       ...examination, conditions: examination.conditions || {}
     }));
     this.weeklyHealthData = this.reportsService.groupBy(

@@ -1,0 +1,149 @@
+@use '../../../variables' as v;
+
+:host {
+  display: block;
+  padding: 1rem;
+}
+
+.comparison-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+
+  mat-form-field {
+    flex: 0 1 180px;
+  }
+}
+
+.comparison-week {
+  display: flex;
+  flex-direction: column;
+}
+
+.week-stepper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid v.$grey;
+  border-radius: 4px;
+
+  // The calendar opens from this input, which the week button stands in for
+  input {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+.comparison-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.comparison-changes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin-bottom: 0.5rem;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.change-up {
+  color: v.$planet-green-dark;
+}
+
+.change-down {
+  color: v.$warn-dark;
+}
+
+.comparison-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 12px;
+  margin-top: 1rem;
+
+  section {
+    gap: 8px;
+    min-width: 0;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+  }
+}
+
+.card-counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+
+.card-change {
+  display: flex;
+  align-items: center;
+  font-weight: 500;
+}
+
+.card-trend {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 48px;
+
+  span {
+    flex: 1;
+    border-radius: 4px 4px 0 0;
+  }
+}
+
+.current-week {
+  background: v.$primary-dark;
+}
+
+.compared-week {
+  background: v.$primary-light;
+}
+
+.other-week {
+  background: v.$medium-grey;
+}
+
+.source-planet {
+  background: v.$primary;
+}
+
+.source-myplanet {
+  background: v.$accent;
+}
+
+.source-myplanet-lite {
+  background: v.$planet-green;
+}
+
+@media (max-width: v.$screen-sm) {
+  .comparison-week {
+    flex: 1 1 100%;
+  }
+
+  .comparison-controls mat-form-field {
+    flex: 1 1 130px;
+  }
+
+  .comparison-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

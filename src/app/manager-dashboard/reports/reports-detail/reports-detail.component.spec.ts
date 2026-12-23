@@ -77,7 +77,7 @@ describe('ReportsDetailComponent exports', () => {
       activityService.users = [ { name: 'ada', gender: 'female', birthDate: new Date(1998, 8, 4) } ];
       const { component, csvService } = createComponent(activityService);
       component.today = new Date(2026, 8, 4);
-      component.chatActivities = { data: chatActivities } as any;
+      component.chatActivities.data = chatActivities;
 
       component.exportChatData({ startDate: new Date(2026, 7, 1), endDate: new Date(2026, 8, 4) }, [], 'createdDateAsc');
 
@@ -92,7 +92,7 @@ describe('ReportsDetailComponent exports', () => {
       activityService.users = [];
       const { component, csvService } = createComponent(activityService);
       component.today = new Date(2026, 8, 4);
-      component.chatActivities = { data: chatActivities } as any;
+      component.chatActivities.data = chatActivities;
 
       component.exportChatData({ startDate: new Date(2026, 7, 1), endDate: new Date(2026, 8, 4) }, [], null);
 
@@ -115,25 +115,18 @@ describe('ReportsDetailComponent chats by planet', () => {
     component.chatLoading = true;
     component.filter = { app: '', members: [], ...dateRange };
     component.chatActivities = new ReportsDetailData('createdDate');
-    component.loginActivities = component.voicesActivities = { data: [] };
-    component.resourceActivities = component.courseActivities = { total: { data: [] } };
-    component.progress = { steps: { data: [] } };
+    component.loginActivities = component.voicesActivities = new ReportsDetailData('time');
+    component.resourceActivities = component.courseActivities = { total: new ReportsDetailData('time') };
+    component.progress = { steps: new ReportsDetailData('time') };
     component.activityService = { getChatHistory: vi.fn(() => of(chats)) };
     component.csvService = { exportSummaryCSV: vi.fn() };
     component.setChatUsage = vi.fn();
-    component.comparisonData1 = {};
-    component.comparisonData2 = {};
     return component;
   };
 
   const summaryIsForChild = (component: any) => {
     component.exportSummary(dateRange, [], '');
     return component.csvService.exportSummaryCSV.mock.calls[0].at(-1);
-  };
-
-  const comparisonMetrics = (component: any) => {
-    component.generateComparisonTable();
-    return component.comparisonTableData.map(({ metric }) => metric);
   };
 
   it('leaves chats out of a child planet report', () => {
@@ -144,8 +137,6 @@ describe('ReportsDetailComponent chats by planet', () => {
     expect(component.activityService.getChatHistory).not.toHaveBeenCalled();
     expect(component.chatLoading).toBe(false);
     expect(summaryIsForChild(component)).toBe(true);
-    expect(comparisonMetrics(component)).not.toContain('Chat Usage');
-    expect(comparisonMetrics(component)).toContain('Voices Created (without local teams)');
   });
 
   it('counts chats in the local report', () => {
@@ -155,7 +146,6 @@ describe('ReportsDetailComponent chats by planet', () => {
 
     expect(component.chatActivities.data).toEqual(chats);
     expect(summaryIsForChild(component)).toBe(false);
-    expect(comparisonMetrics(component)).toEqual(expect.arrayContaining([ 'Chat Usage', 'Voices Created' ]));
   });
 });
 
@@ -255,9 +245,8 @@ describe('ReportsDetailComponent exports', () => {
     activityService.users = [ { name: 'learner', gender: 'female', birthDate: new Date(1998, 0, 15) } ];
     component.activityService = activityService;
     component.today = new Date(2026, 0, 15);
-    component.loginActivities = {
-      data: [ { app: 'myplanet-lite', androidId: 'device-1', loginTime: timestamp, user: 'learner' } ]
-    };
+    component.loginActivities = new ReportsDetailData('loginTime');
+    component.loginActivities.data = [ { app: 'myplanet-lite', androidId: 'device-1', loginTime: timestamp, user: 'learner' } ];
 
     component.exportCSV('logins', dateRange, [], '');
 
