@@ -370,4 +370,27 @@ describe('TeamsViewComponent task projections', () => {
     component.changeMembershipRequest('request')().subscribe();
     expect(sendNotifications).toHaveBeenCalledTimes(1);
   });
+
+  it('disables adding members only when the team enables hasMemberLimit and reaches its limit', () => {
+    const memberDocs = [
+      { docType: 'membership', userId: 'org.couchdb.user:a' },
+      { docType: 'membership', userId: 'org.couchdb.user:b' }
+    ];
+    const load = (team: any, docs = memberDocs) => {
+      const component: any = Object.create(TeamsViewComponent.prototype);
+      component.team = team;
+      component.teamsService = { getTeamMembers: () => of(docs), getTeamResources: () => of([]) };
+      component.setStatus = vi.fn();
+      component.setTasks = vi.fn();
+      component.userService = { get: () => ({}) };
+      component.getMembers().subscribe();
+      return component.disableAddingMembers;
+    };
+
+    expect(load({ _id: 't1', limit: 2 })).toBe(false);
+    expect(load({ _id: 't1', limit: 2, hasMemberLimit: false })).toBe(false);
+    expect(load({ _id: 't1', limit: 2, hasMemberLimit: true })).toBe(true);
+    expect(load({ _id: 't1', limit: 2, hasMemberLimit: true }, memberDocs.slice(0, 1))).toBe(false);
+    expect(load({ _id: 't1', limit: 0, hasMemberLimit: true })).toBe(false);
+  });
 });
