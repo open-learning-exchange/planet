@@ -20,6 +20,7 @@ import { FileUploadComponent } from '@shared/forms/file-upload.component';
 import { CoursesAddComponent } from './courses-add.component';
 import { CoursesStepComponent } from './courses-step.component';
 import { CoursesService } from '../courses.service';
+import { stepOrderSignature } from '../courses.utils';
 import { ValidatorService } from '../../validators/validator.service';
 
 describe('CoursesAddComponent', () => {
@@ -410,5 +411,167 @@ describe('CoursesAddComponent', () => {
     expect(component.existingCoverAttachments).toHaveLength(1);
     expect(component.existingCoverAttachments[0].name).toBe('saved-cover.png');
     expect(component.courseForm.pristine).toBe(true);
+  });
+
+  it('remaps course progress and strips originStepNum when saving reordered steps', async () => {
+    const saved = {
+      _id: 'course-1',
+      _rev: '1-a',
+      courseTitle: 'Course',
+      description: 'Description',
+      steps: [
+        { stepTitle: 'Step A', description: '', resources: [], images: [] },
+        { stepTitle: 'Step B', description: '', resources: [], images: [] },
+        { stepTitle: 'Step C', description: '', resources: [], images: [] }
+      ]
+    };
+    const couchService = TestBed.inject(CouchService);
+    const coursesService = TestBed.inject(CoursesService);
+    vi.spyOn(coursesService, 'getDraft').mockReturnValue(undefined);
+    vi.spyOn(couchService, 'get').mockReturnValue(of(saved));
+    vi.spyOn(TestBed.inject(StateService), 'getCouchState').mockReturnValue(of([]));
+    const updateDoc = vi.spyOn(couchService, 'updateDocument').mockReturnValue(of({ id: 'course-1', rev: '2-b' }));
+    vi.spyOn(couchService, 'bulkDocs').mockReturnValue(of([]));
+    const remapProgress = vi.spyOn(coursesService, 'remapCourseProgress').mockReturnValue(of([]));
+    vi.spyOn(component, 'courseChangeComplete').mockImplementation(() => undefined);
+
+    component.courseId = 'course-1';
+    component.ngOnInit();
+    component.steps = [ component.steps[2], component.steps[0], component.steps[1] ];
+    component.updateCourse(component.courseForm.getRawValue());
+
+    await vi.waitFor(() => expect(remapProgress).toHaveBeenCalledOnce());
+    const savedDoc = updateDoc.mock.calls[0][1] as any;
+    expect(savedDoc.steps.map((s: any) => s.stepTitle)).toEqual([ 'Step C', 'Step A', 'Step B' ]);
+    expect(savedDoc.steps.every((s: any) => !('originStepNum' in s))).toBe(true);
+    expect(remapProgress).toHaveBeenCalledWith('course-1', new Map([ [ 3, 1 ], [ 1, 2 ], [ 2, 3 ] ]), 3);
+  });
+
+  it('skips remapping course progress when saving a draft tagged from an older step order', async () => {
+    const originalSteps = [
+      { stepTitle: 'Step A', description: '', resources: [], images: [] },
+      { stepTitle: 'Step B', description: '', resources: [], images: [] }
+    ];
+    const saved = {
+      _id: 'course-1',
+      _rev: '2-b',
+      courseTitle: 'Course',
+      description: 'Description',
+      steps: [
+        { stepTitle: 'Step B', description: '', resources: [], images: [] },
+        { stepTitle: 'Step A', description: '', resources: [], images: [] }
+      ]
+    };
+    const staleDraft = {
+      courseTitle: 'Course',
+      description: 'Description',
+      stepOriginSignature: stepOrderSignature(originalSteps),
+      steps: [
+        { stepTitle: 'Step B', description: '', resources: [], images: [], originStepNum: 2 },
+        { stepTitle: 'Step A', description: '', resources: [], images: [], originStepNum: 1 }
+      ],
+      tags: []
+    };
+    const couchService = TestBed.inject(CouchService);
+    const coursesService = TestBed.inject(CoursesService);
+    vi.spyOn(coursesService, 'getDraft').mockReturnValue(staleDraft);
+    vi.spyOn(couchService, 'get').mockReturnValue(of(saved));
+    vi.spyOn(TestBed.inject(StateService), 'getCouchState').mockReturnValue(of([]));
+    const updateDoc = vi.spyOn(couchService, 'updateDocument').mockReturnValue(of({ id: 'course-1', rev: '3-c' }));
+    vi.spyOn(couchService, 'bulkDocs').mockReturnValue(of([]));
+    const remapProgress = vi.spyOn(coursesService, 'remapCourseProgress').mockReturnValue(of([]));
+    const complete = vi.spyOn(component, 'courseChangeComplete').mockImplementation(() => undefined);
+
+    component.courseId = 'course-1';
+    component.ngOnInit();
+    component.updateCourse(component.courseForm.getRawValue());
+
+    await vi.waitFor(() => expect(complete).toHaveBeenCalledOnce());
+    const savedDoc = updateDoc.mock.calls[0][1] as any;
+    expect(savedDoc.steps.every((s: any) => !('originStepNum' in s))).toBe(true);
+    expect(remapProgress).not.toHaveBeenCalled();
+  });
+
+  it('still remaps course progress when the course _rev changed from editing a test while reordering', async () => {
+    const initialSteps = [
+      { stepTitle: 'Step A', description: '', resources: [], images: [], exam: { _id: 'exam-1', _rev: '1-e' } },
+      { stepTitle: 'Step B', description: '', resources: [], images: [], exam: { _id: 'exam-2', _rev: '1-e' } }
+    ];
+    const savedAfterTestEdit = {
+      _id: 'course-1',
+      _rev: '2-b',
+      courseTitle: 'Course',
+      description: 'Description',
+      steps: [
+        { stepTitle: 'Step A', description: '', resources: [], images: [], exam: { _id: 'exam-1', _rev: '2-e' } },
+        { stepTitle: 'Step B', description: '', resources: [], images: [], exam: { _id: 'exam-2', _rev: '1-e' } }
+      ]
+    };
+    const reorderedDraft = {
+      courseTitle: 'Course',
+      description: 'Description',
+      stepOriginSignature: stepOrderSignature(initialSteps),
+      steps: [
+        { stepTitle: 'Step B', description: '', resources: [], images: [], exam: { _id: 'exam-2', _rev: '1-e' }, originStepNum: 2 },
+        { stepTitle: 'Step A', description: '', resources: [], images: [], exam: { _id: 'exam-1', _rev: '2-e' }, originStepNum: 1 }
+      ],
+      tags: []
+    };
+    const couchService = TestBed.inject(CouchService);
+    const coursesService = TestBed.inject(CoursesService);
+    vi.spyOn(coursesService, 'getDraft').mockReturnValue(reorderedDraft);
+    vi.spyOn(couchService, 'get').mockReturnValue(of(savedAfterTestEdit));
+    vi.spyOn(TestBed.inject(StateService), 'getCouchState').mockReturnValue(of([]));
+    vi.spyOn(couchService, 'updateDocument').mockReturnValue(of({ id: 'course-1', rev: '3-c' }));
+    vi.spyOn(couchService, 'bulkDocs').mockReturnValue(of([]));
+    const remapProgress = vi.spyOn(coursesService, 'remapCourseProgress').mockReturnValue(of([]));
+    vi.spyOn(component, 'courseChangeComplete').mockImplementation(() => undefined);
+
+    component.courseId = 'course-1';
+    component.ngOnInit();
+    component.updateCourse(component.courseForm.getRawValue());
+
+    await vi.waitFor(() => expect(remapProgress).toHaveBeenCalledOnce());
+    expect(remapProgress).toHaveBeenCalledWith('course-1', new Map([ [ 2, 1 ], [ 1, 2 ] ]), 2);
+  });
+
+  it('skips remapping when returning from the builder without a draft after another editor changed step order', async () => {
+    const originalSteps = [
+      { stepTitle: 'Step A', description: '', resources: [], images: [] },
+      { stepTitle: 'Step B', description: '', resources: [], images: [] }
+    ];
+    const savedWithInsertedStep = {
+      _id: 'course-1',
+      _rev: '2-b',
+      courseTitle: 'Course',
+      description: 'Description',
+      steps: [
+        { stepTitle: 'Inserted', description: '', resources: [], images: [] },
+        ...originalSteps
+      ]
+    };
+    const couchService = TestBed.inject(CouchService);
+    const coursesService = TestBed.inject(CoursesService);
+    component.courseId = 'course-1';
+    returnFromBuilder(savedWithInsertedStep, {
+      courseId: 'course-1',
+      form: { courseTitle: 'Course', description: 'Description' },
+      stepOriginSignature: stepOrderSignature(originalSteps),
+      steps: [
+        { stepTitle: 'Step B', description: '', resources: [], images: [], originStepNum: 2 },
+        { stepTitle: 'Step A', description: '', resources: [], images: [], originStepNum: 1 }
+      ],
+      coverState: { retained: [], removed: [], added: [] }
+    });
+    vi.useRealTimers();
+    vi.spyOn(couchService, 'updateDocument').mockReturnValue(of({ id: 'course-1', rev: '3-c' }));
+    vi.spyOn(couchService, 'bulkDocs').mockReturnValue(of([]));
+    const remapProgress = vi.spyOn(coursesService, 'remapCourseProgress').mockReturnValue(of([]));
+    const complete = vi.spyOn(component, 'courseChangeComplete').mockImplementation(() => undefined);
+
+    component.updateCourse(component.courseForm.getRawValue());
+
+    await vi.waitFor(() => expect(complete).toHaveBeenCalledOnce());
+    expect(remapProgress).not.toHaveBeenCalled();
   });
 });

@@ -14,6 +14,7 @@ import { MarkdownImagesService } from '@shared/markdown/markdown-images.service'
 import { UploadService } from '@shared/uploads/upload.service';
 
 import { UsersService } from '../users/users.service';
+import { remapCourseProgressDocs } from './courses.utils';
 
 export interface CourseAuthorizationContext {
   readOnly?: boolean;
@@ -245,6 +246,24 @@ export class CoursesService {
           passed: currentProgressDocs.some(doc => doc.passed) || newProgress.passed } :
         { ...current, _deleted: true }
       );
+  }
+
+  remapCourseProgress(courseId: string, stepMap: Map<number, number>, oldStepCount: number) {
+    const changed = Array.from({ length: oldStepCount }, (_, index) => index + 1)
+      .some(stepNum => stepMap.get(stepNum) !== stepNum);
+    if (!courseId || !changed) {
+      return of([]);
+    }
+    // Communities only push progress, so editing their copies here would conflict with their next update
+    return this.couchService.findAll(this.progressDb, findDocuments({
+      courseId,
+      createdOn: this.stateService.configuration.code
+    })).pipe(
+      switchMap((docs: any[] = []) => {
+        const updates = remapCourseProgressDocs(docs, stepMap, oldStepCount);
+        return updates.length ? this.couchService.bulkDocs(this.progressDb, updates) : of([]);
+      })
+    );
   }
 
   attachedItemsOfCourses(courses: any[]) {
