@@ -104,6 +104,9 @@ $screen-xs: 480px;   // Extra small screen breakpoint
 We would like to make our classes reusable across components when possible.  When creating a new class, make sure to consider if this can be used across current or in development components.  If so, please create the class in the `styles.scss` file.
 
 If, in the future, the `styles.scss` file becomes so large it is difficult to manage, we will break it up into different files.
+
+Use a class when every page wants the same values, a mixin in `src/app/_mixins.scss` when the values differ by page, and the component's own styles when only one page needs the rule.
+
 ### Test classes
 For unit tests it is easier to locate tags with a specific unit test class that has a prefix `km-`.  These __should not be used for any CSS styling__.  By limiting these to unit test use it allows people working on testing to remove unused `km-` classes knowing that they are not affecting the site in any way.
 
@@ -151,6 +154,13 @@ Give a band's title the `ellipsis-title` class: at 1000px and below it wraps to 
 Other toolbars (forms and the remaining views) keep the older pattern: a white primary toolbar, then secondary toolbars with the `primary-color` class, white icons and text (`mat-icon`, `font-size-1`), and their actions in a ⋮ menu on tablets and phones.
 
 Every ⋮ menu lists its actions as `mat-menu-item`s, each with an icon and a label, declared inside the page's `<mat-menu>`, since Material only gives arrow keys to items declared there; don't stamp the page's toolbar buttons into a menu. A click inside a menu closes it, so form fields don't belong in one either. The one exception for now is `planet-list-actions` above, which still stamps `#listActions` into its ⋮ until #10768 lands.
+
+### Page Layouts
+Full-height pages put `view-container view-full-height` inside `space-container`, which fills the space under the toolbars and scrolls when the content is taller. Add to it for these shapes:
+
+- List page: add `view-table`, which keeps the paginator below a scrolling table.
+- Form page: add `view-form`, with the `<form>` and then the row of buttons as its two children. The form scrolls and the buttons stay in view. Inside it, `form-spacing` lays the fields out in columns that fill the row. The submit button sits outside the form, so point it there with the button's `form` attribute.
+- Detail page: include the `detail-columns` mixin on the element that holds the columns, with that page's column widths. They become one column at `$screen-sm`; pass another breakpoint as the second argument if the page needs it.
 
 ### Lists on phones and tablets
 Up to `$screen-md`, a `mat-table` with the `card-mode` class shows each row as a full-width card (rules in `styles.scss`). On desktop it does the same, always in the phone layout, while the table itself is at most `$screen-sm` wide, as in a dialog or a narrow panel. Opt a list in by putting a role class on its cells, never by styling its columns for phones:

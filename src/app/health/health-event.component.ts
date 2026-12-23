@@ -53,7 +53,6 @@ type HealthEventFormFields = keyof HealthEventFormControls;
 
 @Component({
   templateUrl: './health-event.component.html',
-  styleUrls: ['./health-update.scss'],
   imports: [
     MatToolbar,
     MatIconButton,

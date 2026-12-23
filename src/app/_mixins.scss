@@ -10,6 +10,17 @@
   }
 }
 
+@mixin detail-columns($columns, $collapse: v.$screen-sm) {
+  display: grid;
+  grid-template-columns: $columns;
+  column-gap: 1rem;
+
+  @media (max-width: $collapse) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 1rem;
+  }
+}
+
 // One column absorbs leftover width; the rest shrink from a content-sized basis.
 @mixin table-column-grow($min-width: 10rem) {
   flex: 1 1 0;

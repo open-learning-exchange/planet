@@ -474,6 +474,23 @@ body {
     }
   }
 
+  .view-container.view-full-height.view-form {
+    display: grid;
+    grid-template-rows: minmax(6rem, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 1rem;
+
+    > form {
+      overflow-y: auto;
+    }
+
+    .form-spacing {
+      width: 100%;
+      grid-template-columns: repeat(auto-fill, minmax(v.$form-field-width, 1fr));
+      align-content: start;
+    }
+  }
+
   .mat-mdc-paginator-range-actions {
     flex-wrap: wrap;
     justify-content: flex-end;
@@ -1136,10 +1153,6 @@ body {
     }
   }
 
-  .form-container {
-    width: calc(#{v.$form-width-3} + 20px);
-  }
-
   .form-spacing {
     width: v.$form-width-3;
     display: grid;
@@ -1194,20 +1207,12 @@ body {
   }
 
   @media only screen and (max-width: v.$screen-md) {
-    .form-container {
-      width: calc(#{v.$form-width-2} + 20px);
-    }
-
     .form-spacing {
       width: v.$form-width-2;
     }
   }
 
   @media only screen and (max-width: v.$screen-sm) {
-    .form-container {
-      width: 100%;
-    }
-
     .form-spacing {
       width: 100%;
       grid-template-columns: 1fr;

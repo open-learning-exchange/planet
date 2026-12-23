@@ -58,7 +58,6 @@ type HealthFormGroup = {
 
 @Component({
   templateUrl: './health-update.component.html',
-  styleUrls: ['./health-update.scss'],
   imports: [
     MatToolbar,
     MatIconButton,
