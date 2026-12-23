@@ -1371,6 +1371,12 @@ body {
     background-color: #{v.$medium-grey};
   }
 
+  .conversation-truncated {
+    margin: 0 16px 8px;
+    font-size: 0.85em;
+    color: v.$grey-text;
+  }
+
   .conversation-error {
     color: #ff0000;
     font-style: italic;

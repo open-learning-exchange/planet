@@ -37,10 +37,11 @@ export function registerChatApiRoutes(app: Router) {
 
     try {
       if (!save) {
-        const response = await chatNoSave(data.content, data.aiProvider, data.context);
+        const { text, truncated } = await chatNoSave(data.content, data.aiProvider, data.context);
         return res.status(200).json({
           'status': 'Success',
-          'chat': response
+          'chat': text,
+          truncated
         });
       }
       const response = await chat(data, res.locals.session, false);
@@ -48,6 +49,7 @@ export function registerChatApiRoutes(app: Router) {
         'status': 'Success',
         'chat': response.completionText,
         'citations': response.citations,
+        'truncated': response.truncated,
         'couchDBResponse': response.couchSaveResponse
       });
     } catch (error) {
@@ -132,8 +134,8 @@ export function registerChatApiWebSocket(wss: WebSocket.Server) {
 
         const sendFrame = (frame: StreamFrame) => ws.send(JSON.stringify(frame));
         if (payload.save === false) {
-          const completionText = await chatNoSave(payload.content, payload.aiProvider, payload.context, sendFrame);
-          ws.send(JSON.stringify({ 'type': 'final', completionText }));
+          const { text, truncated } = await chatNoSave(payload.content, payload.aiProvider, payload.context, sendFrame);
+          ws.send(JSON.stringify({ 'type': 'final', 'completionText': text, truncated }));
           return;
         }
 
@@ -143,6 +145,7 @@ export function registerChatApiWebSocket(wss: WebSocket.Server) {
           'type': 'final',
           'completionText': chatResponse.completionText,
           'citations': chatResponse.citations,
+          'truncated': chatResponse.truncated,
           'couchDBResponse': chatResponse.couchSaveResponse
         }));
       } catch (error) {

@@ -4,6 +4,7 @@ import { DatePipe } from '@angular/common';
 import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.component';
 import { appSourceLabel } from '@shared/android/app-source';
 import { ExamQuestion } from './exams.model';
+import { answerText } from './exams-take/exam-answer.helpers';
 
 @Component({
   selector: 'planet-exams-page',
@@ -25,9 +26,6 @@ export class ExamsPageComponent {
   }
 
   answerText(index: number): string {
-    const value = this.submission.answers[index]?.value;
-    // myPlanet saves some choices as their text alone
-    const text = (option: any) => option !== null && typeof option === 'object' ? option.text : option;
-    return Array.isArray(value) ? value.map(text).join(', ') : text(value);
+    return answerText(this.submission.answers[index]?.value);
   }
 }

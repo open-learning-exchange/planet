@@ -310,7 +310,7 @@ describe('CoursesService', () => {
     const service = new CoursesService(
       couchService as any, {} as any, { ratingsUpdated$: of(undefined) } as any, {} as any,
       { configuration: { code: 'local' }, couchStateListener: vi.fn().mockReturnValue(of(undefined)) } as any,
-      {} as any, {} as any, {} as any
+      {} as any, {} as any, {} as any, {} as any
     );
 
     service.remapCourseProgress('course-1', new Map([ [ 1, 1 ], [ 2, 2 ] ]), 2).subscribe();
