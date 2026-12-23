@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Request } from 'express';
 
@@ -17,6 +19,10 @@ vi.mock('../../../services/config.service', () => ({ 'getCurrentConfiguration': 
 
 import { HttpError } from '../../../middleware/errors';
 import { createPublicSurveySubmission, getPublicSurvey } from './surveys.service';
+
+const answerShapes: Array<{ shape: string; value: unknown; answered: boolean }> = JSON.parse(
+  readFileSync(join(__dirname, '../../../../../src/app/exams/exams-take/exam-answer.shapes.json'), 'utf8')
+);
 
 const well = { 'id': 'a', 'text': 'Well' };
 const tap = { 'id': 'b', 'text': 'Tap' };
@@ -74,6 +80,15 @@ describe('public surveys', () => {
     expect(mocks.insertSubmission).not.toHaveBeenCalled();
   });
 
+  it.each(answerShapes)('takes $shape as answered: $answered', async ({ value, answered }) => {
+    mocks.insertSubmission.mockResolvedValue({ 'id': 'submission-1', 'rev': '1-a' });
+    const res = response();
+
+    await createPublicSurveySubmission(request({ 'questionsVersion': await openForm(), 'answers': [ value, '4' ] }), res);
+
+    expect(res.status).toHaveBeenCalledWith(answered ? 201 : 400);
+  });
+
   it.each([
     { 'sent': 'other', 'stored': 'other' },
     { 'sent': ' other ', 'stored': 'other' }
@@ -85,13 +100,23 @@ describe('public surveys', () => {
     await createPublicSurveySubmission(request({ questionsVersion, 'answers': [ tap, '4' ], 'user': { 'gender': sent } }), res);
 
     expect(res.status).toHaveBeenCalledWith(201);
-    expect(mocks.insertSubmission.mock.calls[0][0].user.gender).toBe(stored);
+    expect(mocks.insertSubmission.mock.calls[0][0]).toMatchObject({ 'app': 'public-link', 'user': { 'gender': stored } });
   });
 
   it.each([ 'Other', 'nonbinary' ])('rejects the respondent gender "%s"', async (gender) => {
     const res = response();
 
     await createPublicSurveySubmission(request({ 'answers': [ tap, '4' ], 'user': { gender } }), res);
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(mocks.insertSubmission).not.toHaveBeenCalled();
+  });
+
+  it('rejects a choice answer with an empty selection', async () => {
+    const questionsVersion = await openForm();
+    const res = response();
+
+    await createPublicSurveySubmission(request({ questionsVersion, 'answers': [ [ null ], '4' ] }), res);
 
     expect(res.status).toHaveBeenCalledWith(400);
     expect(mocks.insertSubmission).not.toHaveBeenCalled();

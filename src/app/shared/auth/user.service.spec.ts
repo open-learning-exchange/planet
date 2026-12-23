@@ -1,4 +1,4 @@
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { UserService } from './user.service';
@@ -66,6 +66,63 @@ describe('UserService.setUserAndShelf', () => {
     expect(authService.logout).toHaveBeenCalled();
     expect(error).toHaveBeenCalledWith({ isArchived: true });
     expect(service.get().name).toBe('');
+  });
+});
+
+describe('UserService shelf saves', () => {
+  const user = { _id: 'org.couchdb.user:ann', name: 'ann', roles: [] };
+  const staleShelf = { _id: user._id, _rev: '1-a', resourceIds: [ 'r1', 'r2' ], courseIds: [], meetupIds: [], myTeamIds: [] };
+  const savedInOtherTab = { ...staleShelf, _rev: '2-b', resourceIds: [ 'r1', 'r2', 'r3' ] };
+
+  const setup = (firstError: any) => {
+    const couchService = {
+      findAll: vi.fn().mockReturnValue(of([ savedInOtherTab ])),
+      put: vi.fn().mockReturnValueOnce(throwError(() => firstError)).mockReturnValue(of({ ok: true, rev: '3-c' }))
+    };
+    const service = new UserService(couchService as any, {} as any, {} as any);
+    service.set(user);
+    service.shelf = staleShelf;
+    return { couchService, service };
+  };
+
+  it.each([
+    [ 'remove', 'r1', [ 'r2', 'r3' ] ],
+    [ 'add', 'r4', [ 'r1', 'r2', 'r3', 'r4' ] ]
+  ])('repeats an %s on the latest shelf after another tab changed it', (type, id, resourceIds) => {
+    const { couchService, service } = setup({ status: 409 });
+    const next = vi.fn();
+
+    service.changeShelf([ id ], 'resourceIds', type).subscribe(next);
+
+    const saved = { ...savedInOtherTab, resourceIds };
+    expect(couchService.put).toHaveBeenCalledTimes(2);
+    expect(couchService.put).toHaveBeenLastCalledWith(`shelf/${user._id}`, saved);
+    expect(next).toHaveBeenCalledExactlyOnceWith({ shelf: { ...saved, _rev: '3-c' }, countChanged: 1 });
+  });
+
+  it('reports a failure that isn\'t a conflict without repeating it', () => {
+    const { couchService, service } = setup({ status: 500 });
+    const error = vi.fn();
+
+    service.changeShelf([ 'r1' ], 'resourceIds', 'remove').subscribe({ error });
+
+    expect(error).toHaveBeenCalledWith({ status: 500 });
+    expect(couchService.put).toHaveBeenCalledTimes(1);
+    expect(couchService.findAll).not.toHaveBeenCalled();
+  });
+
+  it('shows the latest shelf instead of overwriting it when a reorder conflicts', () => {
+    const { couchService, service } = setup({ status: 409 });
+    const error = vi.fn();
+    const shown = vi.fn();
+    service.shelfChange$.subscribe(shown);
+    service.skipNextShelfRefresh = true;
+
+    service.updateShelf([ 'r2', 'r1' ], 'resourceIds').subscribe({ error });
+
+    expect(error).toHaveBeenCalledWith({ status: 409 });
+    expect(couchService.put).toHaveBeenCalledTimes(1);
+    expect(shown).toHaveBeenLastCalledWith(savedInOtherTab);
   });
 });
 

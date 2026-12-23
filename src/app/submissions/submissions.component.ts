@@ -46,8 +46,10 @@ import { formatDate, parseDate } from '@shared/utils';
 import { SubmissionsService, SurveyPdfOptions, submissionTeamId } from './submissions.service';
 import { AnswerPick, SubmissionsResultsComponent } from './submissions-results.component';
 import { SubmissionsDataComponent } from './submissions-data.component';
+import { SubmissionsOverviewComponent } from './submissions-overview.component';
 import { AnswerFilter, AnswerQuestion, SurveyAnswerFiltersComponent } from './survey-answer-filters.component';
 import { answerMatcher, answerOptions, chartableQuestionIndexes } from './survey-aggregates';
+import { markCollected } from './survey-group-findings';
 import { CoursesService } from '../courses/courses.service';
 import { endOfDay, startOfDay } from '../manager-dashboard/reports/reports.utils';
 
@@ -132,6 +134,7 @@ export const surveyResultFields = [
     MatDateRangePicker,
     SubmissionsResultsComponent,
     SubmissionsDataComponent,
+    SubmissionsOverviewComponent,
     SurveyAnswerFiltersComponent,
     SearchFieldComponent
   ]
@@ -165,8 +168,9 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
   activeFilters: ActiveFilter[] = [];
   defaultType = 'exam';
   surveyId: string | null = null;
-  surveyView: 'responses' | 'charts' | 'data' = 'responses';
+  surveyView: 'overview' | 'responses' | 'charts' | 'data' = 'responses';
   readonly surveyViews: ViewSwitchOption<SubmissionsComponent['surveyView']>[] = [
+    { value: 'overview', label: $localize`Overview`, icon: 'dashboard' },
     { value: 'responses', label: $localize`Responses`, icon: 'view_list' },
     { value: 'charts', label: $localize`Charts`, icon: 'insert_chart' },
     { value: 'data', label: $localize`Data`, icon: 'grid_on' }
@@ -222,6 +226,7 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
     this.setActiveFilters();
     if (this.surveyId) {
       this.route.queryParamMap.pipe(takeUntil(this.onDestroy$)).subscribe(query => {
+        this.surveyView = this.surveyViews.find(({ value }) => value === query.get('view'))?.value ?? 'overview';
         const teamId = this.routeTeamId ? '' : query.get('team') ?? '';
         this.surveyFilter = { from: parseDate(query.get('from')), to: parseDate(query.get('to')), teamId };
         this.setSurveyAnswers(parseAnswerFilters(query.getAll('answer')));
@@ -266,7 +271,7 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
 
       submissions = normalized.map(submission => this.appendCourseInfo(submission, courses));
       submissions.sort((a, b) => b.lastUpdateTime - a.lastUpdateTime);
-      this.submissions.data = submissions.map(submission => ({
+      this.submissions.data = markCollected(submissions).map(submission => ({
         ...submission,
         submittedBy: this.submissionsService.submissionName(submission.user),
         docSource: appSourceLabel(submission)
@@ -415,18 +420,23 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
     this.submissions.filter = this.submissions.filter || ' ';
     this.setActiveFilters();
     if (this.surveyId) {
-      const { from, to, teamId } = this.surveyFilter;
-      this.router.navigate([], {
-        relativeTo: this.route,
-        queryParams: {
-          from: from ? formatDate(from) : null,
-          to: to ? formatDate(to) : null,
-          team: teamId || null,
-          answer: this.surveyAnswers.flatMap(({ question, choiceIds }) => choiceIds.map(choiceId => `${question + 1}:${choiceId}`))
-        },
-        replaceUrl: true
-      });
+      this.updateSurveyUrl();
     }
+  }
+
+  private updateSurveyUrl() {
+    const { from, to, teamId } = this.surveyFilter;
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        view: this.surveyView === 'overview' ? null : this.surveyView,
+        from: from ? formatDate(from) : null,
+        to: to ? formatDate(to) : null,
+        team: teamId || null,
+        answer: this.surveyAnswers.flatMap(({ question, choiceIds }) => choiceIds.map(choiceId => `${question + 1}:${choiceId}`))
+      },
+      replaceUrl: true
+    });
   }
 
   setAnswerFilter(question: number, choiceIds: string[]) {
@@ -520,9 +530,15 @@ export class SubmissionsComponent implements OnInit, AfterViewChecked, OnDestroy
 
   showSurveyView(view: SubmissionsComponent['surveyView']) {
     this.surveyView = view;
+    this.updateSurveyUrl();
     if (view !== 'responses' && !this.surveyRequest) {
       this.loadSurvey();
     }
+  }
+
+  openQuestionChart(index: number) {
+    this.showSurveyView('charts');
+    setTimeout(() => this.surveyResults.showQuestion(index));
   }
 
   downloadCsv() {

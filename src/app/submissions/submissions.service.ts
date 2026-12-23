@@ -23,6 +23,7 @@ import { getGenderLabel } from '@shared/demographics/gender.constants';
 
 import { CoursesService } from '../courses/courses.service';
 import { attemptPasses, questionMarks } from '../courses/courses.utils';
+import { answerText, isAnswered } from '../exams/exams-take/exam-answer.helpers';
 import { ManagerService } from '../manager-dashboard/manager.service';
 import { attachNamesToPlanets, codeToPlanetName, fullLabel } from '../manager-dashboard/reports/reports.utils';
 import { environment } from '../../environments/environment';
@@ -152,7 +153,7 @@ export class SubmissionsService {
     return ({
       value: correct === false ? '' : answer,
       mistakes: (oldAnswer ? oldAnswer.mistakes : 0) + (correct === false ? 1 : 0),
-      passed: correct !== false && this.validAnswer(answer)
+      passed: correct !== false && isAnswered(answer)
     });
   }
 
@@ -273,18 +274,18 @@ export class SubmissionsService {
   }
 
   shouldCloseSubmission(submission, field) {
-    return submission.answers.filter(answer => answer && this.validAnswer(answer[field])).length >= submission.parent.questions.length;
+    return submission.answers.filter(answer => answer && this.isFieldSet(answer[field])).length >= submission.parent.questions.length;
   }
 
   findNextQuestion(submission, index, field) {
     if (index >= submission.parent.questions.length) {
       return this.findNextQuestion(submission, 0, field);
     }
-    return submission.answers[index] && this.validAnswer(submission.answers[index][field]) ?
+    return submission.answers[index] && this.isFieldSet(submission.answers[index][field]) ?
       this.findNextQuestion(submission, index + 1, field) : index;
   }
 
-  validAnswer(field) {
+  private isFieldSet(field) {
     return field !== undefined && field !== false && field !== '' && field !== null;
   }
 
@@ -360,23 +361,16 @@ export class SubmissionsService {
         formatLocaleDate(submission.lastUpdateTime, 'yyyy-MM-dd HH:mm', this.localeId),
         this.groupName(submission, teamNames) || this.notAvailable(),
         this.localizedGroupType(submission.team?.type) || this.notAvailable(),
-        ...survey.questions.map((_, index) => this.markdownRenderer.toPlainText(this.getAnswerText(submission.answers, index)))
+        ...survey.questions.map((_, index) => this.markdownRenderer.toPlainText(answerText(submission.answers[index]?.value)))
       ];
       return Object.fromEntries(columns.map((column, index) => [ column, values[index] ]));
     });
     return { columns, rows };
   }
 
-  getAnswerText(answers: any[], index: number) {
-    const answer = answers[index]?.value;
-    return answer && (
-      Array.isArray(answer) ? answer.reduce((ans, v) => ans + v.text + ',', '').slice(0, -1) : answer.text || answer
-    );
-  }
-
   getPDFAnswerText(survey, submission, index: number) {
-    const answerText = this.getAnswerText(submission.answers, index) ?? '';
-    return survey.questions[index].type !== 'textarea' ? `<pre>${answerText}</pre>` : answerText;
+    const text = answerText(submission.answers[index]?.value);
+    return survey.questions[index].type !== 'textarea' ? `<pre>${text}</pre>` : text;
   }
 
   setHeader(docContent, name) {
@@ -437,13 +431,18 @@ export class SubmissionsService {
     }
   }
 
-  async buildAnalysisSection(exam, updatedSubmissions, docContent) {
-    const analysisPayload = await this.analyseResponses(exam, updatedSubmissions);
+  async buildAnalysisSection(exam, updatedSubmissions, docContent, teamNames: Map<string, string>) {
+    const analysisPayload = await this.analyseResponses(exam, updatedSubmissions, teamNames);
     this.setHeader(docContent, $localize`AI Analysis`);
     docContent.push({
       html: this.markdownRenderer.render(normalizeMarkdownWhitespace(analysisPayload.chat), '', 'chat'),
       margin: [ 0, 10, 0, 10 ]
     });
+    if (analysisPayload.truncated) {
+      docContent.push({
+        text: $localize`The AI reached its length limit, so this reply is cut off.`, italics: true, margin: [ 0, 0, 0, 10 ]
+      });
+    }
   }
 
   async exportSurveyPdf(
@@ -462,7 +461,7 @@ export class SubmissionsService {
         await this.buildChartSection(survey, submissions, docContent);
       }
       if (includeAnalysis) {
-        await this.buildAnalysisSection(survey, submissions, docContent);
+        await this.buildAnalysisSection(survey, submissions, docContent, teamNames);
       }
       if (includeResponses) {
         const planets = attachNamesToPlanets(await firstValueFrom(this.managerService.getChildPlanets(true)));
@@ -558,11 +557,16 @@ export class SubmissionsService {
     }
   }
 
-  async analyseResponses(survey: any, submissions: any[]) {
+  async analyseResponses(survey: any, submissions: any[], teamNames: Map<string, string>) {
     let response;
     try {
       const language = new Intl.DisplayNames(this.localeId, { type: 'language' }).of(this.localeId);
-      const payload = JSON.stringify(surveyAnalysisPayload(survey, submissions));
+      const savedNames = submissions.filter(({ team }) => team?.name).map(({ team }): [ string, string ] => [ team._id, team.name ]);
+      const allNames = new Map([ ...savedNames, ...teamNames ]);
+      const payload = JSON.stringify(surveyAnalysisPayload(survey, submissions, submission => {
+        const id = submissionTeamId(submission);
+        return { id, name: allNames.get(id) };
+      }));
       const status = this.dialogsLoadingService.status;
       const final = await lastValueFrom(this.chatService.streamPrompt({
         content: surveyAnalysisPrompt(language, payload),
@@ -572,7 +576,7 @@ export class SubmissionsService {
         finalize(() => status.set(null)),
         filter(message => message.type === 'final')
       ));
-      response = { chat: final.completionText };
+      response = { chat: final.completionText, truncated: final.truncated };
 
       this.planetMessageService.showMessage($localize`AI analysis completed successfully.`);
     } catch (error) {

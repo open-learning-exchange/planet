@@ -139,6 +139,27 @@ describe('SubmissionsComponent', () => {
     expect(component.activeFilters).toEqual([]);
   });
 
+  it('still knows a response is a collector\'s when the filters leave out the others', () => {
+    const component = createResultsComponent();
+    const updated = new Subject<any[]>();
+    const courses = new Subject<any[]>();
+    Object.assign((component as any).submissionsService, { submissionsUpdated$: updated, submissionName: ({ name }) => name });
+    (component as any).coursesService.coursesListener$ = () => courses;
+    (component as any).dialogsLoadingService.stop = vi.fn();
+    const response = (name: string, day: number) => ({
+      user: { name }, source: 'planet', type: 'survey', status: 'complete', parent: { name: 'Survey' },
+      lastUpdateTime: new Date(2026, 10, day).getTime()
+    });
+
+    component.ngOnInit();
+    updated.next([ response('collector', 10), response('collector', 20), response('member', 20) ]);
+    courses.next([]);
+    component.setSurveyFilter({ from: new Date(2026, 10, 15), to: null });
+
+    expect(component.submissions.filteredData.map(({ user, isCollected }: any) => [ user.name, isCollected ]))
+      .toEqual([ [ 'collector', true ], [ 'member', false ] ]);
+  });
+
   it('hands a response the results in their filtered and sorted order for next and previous', () => {
     const component = createResultsComponent();
     const router = (component as any).router;
@@ -194,12 +215,27 @@ describe('SubmissionsComponent', () => {
 
     component.setSurveyFilter({ from: new Date(2026, 10, 10), teamId: '' });
     expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
-      queryParams: { from: '2026-11-10', to: null, team: null, answer: [] },
+      queryParams: { view: null, from: '2026-11-10', to: null, team: null, answer: [] },
       replaceUrl: true
     }));
 
     component.submissionAction({ _id: 'response-1', type: 'survey', status: 'complete' });
     expect(router.navigate).toHaveBeenLastCalledWith(expect.any(Array), expect.objectContaining({ queryParamsHandling: 'preserve' }));
+  });
+
+  it('opens survey results on the overview, and keeps another chosen view in the url', () => {
+    const query = new BehaviorSubject(convertToParamMap({}));
+    const component = createResultsComponent(query);
+    component.ngOnInit();
+    expect(component.surveyView).toBe('overview');
+
+    component.showSurveyView('responses');
+    expect((component as any).router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
+      queryParams: expect.objectContaining({ view: 'responses' })
+    }));
+
+    query.next(convertToParamMap({ view: 'charts' }));
+    expect(component.surveyView).toBe('charts');
   });
 
   it('narrows survey responses to answers from the url, however each app saved them, skipping answers the survey no longer has', () => {

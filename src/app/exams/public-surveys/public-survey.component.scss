@@ -27,6 +27,17 @@
   justify-content: center;
 }
 
+.error-message {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+
+  mat-icon {
+    flex-shrink: 0;
+  }
+}
+
 .survey-intro {
   align-items: center;
   gap: 0.75rem;

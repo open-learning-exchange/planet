@@ -17,6 +17,9 @@
       @for (turn of sharedChat.turns; track $index) {
         <planet-markdown class="conversation-query" [content]="turn.query" profile="chat"></planet-markdown>
         <planet-markdown class="conversation-response" [content]="turn.response" profile="chat"></planet-markdown>
+        @if (turn.truncated) {
+          <p class="conversation-truncated" i18n>The AI reached its length limit, so this reply is cut off.</p>
+        }
       }
     } @else if (loadFailed) {
       <p i18n>There was a problem opening this chat.</p>

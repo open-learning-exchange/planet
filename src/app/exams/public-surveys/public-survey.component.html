@@ -62,7 +62,7 @@
           Next
         </button>
         @if (errorMessage) {
-          <span class="v-align-center small warn-text-color">
+          <span class="error-message small warn-text-color">
             <mat-icon>error</mat-icon>
             <span>{{ errorMessage }}</span>
           </span>
@@ -92,7 +92,7 @@
         <button mat-raised-button color="accent" (click)="submitSurvey()" [disabled]="!canSubmit()" i18n>Finish Survey</button>
       </div>
       @if (errorMessage) {
-        <span class="v-align-center small warn-text-color">
+        <span class="error-message small warn-text-color">
           <mat-icon>error</mat-icon>
           <span>{{ errorMessage }}</span>
         </span>
