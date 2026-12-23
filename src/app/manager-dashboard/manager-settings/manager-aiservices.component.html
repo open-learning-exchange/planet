@@ -87,7 +87,20 @@
                                            </mat-slide-toggle>
                               </div>
                             </mat-list-item>
+                        <mat-list-item>
+                          <div matListItemTitle class="list-item-content">
+                            <span i18n>Web search:</span>
+                            <mat-slide-toggle
+                              formControlName="webSearch"
+                              aria-label="Web search"
+                              i18n-aria-label
+                              matTooltip="Lets chat look things up on the web; each search is billed by the provider"
+                              i18n-matTooltip>
+                            </mat-slide-toggle>
+                          </div>
+                        </mat-list-item>
                           </mat-list>
+                          <p class="hint" i18n>Web search applies to OpenAI and Claude. Perplexity always searches the web; DeepSeek and Gemini do not search.</p>
                         </mat-card-content>
                       </mat-card>
                     </form>

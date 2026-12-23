@@ -72,6 +72,25 @@ describe('OpenAI Responses provider', () => {
     ]);
   });
 
+  it('searches the web at most three times, from no assumed country, and links each page once', async () => {
+    const link = (url: string, title: string) => ({ 'type': 'url_citation', url, title, 'start_index': 0, 'end_index': 1 });
+    const create = vi.fn().mockResolvedValue({
+      'status': 'completed', 'output_text': 'news', 'output': [
+        { 'type': 'web_search_call', 'status': 'completed' },
+        { 'type': 'message', 'content': [ { 'type': 'output_text', 'text': 'news', 'annotations': [
+          link('https://a.org', 'A'), link('https://a.org', 'A'), link('https://b.org', '')
+        ] } ] }
+      ]
+    });
+
+    const result = await openaiChat({ 'responses': { create } } as any, { ...baseRequest(), 'webSearch': true });
+
+    expect(create.mock.calls[0][0]).toMatchObject({
+      'tools': [ { 'type': 'web_search', 'user_location': { 'type': 'approximate' } } ], 'max_tool_calls': 3
+    });
+    expect(result.citations).toEqual([ { 'title': 'A', 'url': 'https://a.org' }, { 'title': 'https://b.org', 'url': 'https://b.org' } ]);
+  });
+
   it('rejects an empty completion', async () => {
     const client: any = {
       'responses': { 'create': vi.fn().mockResolvedValue({ 'id': 'resp_1', 'status': 'completed', 'output_text': '' }) }

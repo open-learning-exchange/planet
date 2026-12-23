@@ -88,6 +88,7 @@
                   @if (turn.truncated) {
                     <p class="conversation-truncated" i18n>The AI reached its length limit, so this reply is cut off.</p>
                   }
+                  <planet-chat-sources [citations]="turn.citations"></planet-chat-sources>
                 }
               } @else if (chatPreview === null) {
                 <p class="chat-share-note" i18n>This chat isn't shared with you, or it may have been unshared.</p>

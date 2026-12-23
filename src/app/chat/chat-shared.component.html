@@ -20,6 +20,7 @@
         @if (turn.truncated) {
           <p class="conversation-truncated" i18n>The AI reached its length limit, so this reply is cut off.</p>
         }
+        <planet-chat-sources [citations]="turn.citations"></planet-chat-sources>
       }
     } @else if (loadFailed) {
       <p i18n>There was a problem opening this chat.</p>

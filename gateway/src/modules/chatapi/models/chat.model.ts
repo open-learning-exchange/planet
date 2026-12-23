@@ -17,6 +17,7 @@ export interface ChatMessage {
 
 export interface Citation {
   title: string;
+  url?: string;
   startPage?: number;
   endPage?: number;
   quote?: string;
@@ -35,6 +36,8 @@ export interface ProviderDocument {
   title: string;
 }
 
+export const MAX_WEB_SEARCHES = 3;
+
 /** Request handed to a provider adapter. */
 export interface ProviderChatRequest {
   model: string;
@@ -49,6 +52,7 @@ export interface ProviderChatRequest {
     schema: Record<string, unknown>;
   };
   oneShot?: boolean;
+  webSearch?: boolean;
   signal?: AbortSignal;
 }
 

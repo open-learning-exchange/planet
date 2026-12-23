@@ -24,6 +24,10 @@ mat-list-item.mat-mdc-list-item {
   width: 100%;
   align-items: baseline;
   gap: 20px;
+
+  mat-slide-toggle {
+    justify-self: start;
+  }
 }
 
 .update-button-container {

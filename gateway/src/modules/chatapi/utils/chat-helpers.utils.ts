@@ -128,6 +128,8 @@ function withReference(messages: ChatMessage[], reference: string): ChatMessage[
 const isTooLong = (error: any): boolean =>
   [ 400, 413 ].includes(error?.status) && /context|too long|input token/i.test(String(error?.message));
 
+const refusesWebSearch = (error: any): boolean => error?.status === 400 && /web.?search/i.test(String(error?.message));
+
 const mayBeModelGone = (error: any): boolean =>
   error?.status === 404 || (error?.status === 400 && /model/i.test(String(error?.message)));
 
@@ -135,12 +137,17 @@ async function providerFailure(provider: ProviderClient, error: any): Promise<Ht
   if (error instanceof HttpError) {
     return error;
   }
+  const { label } = PROVIDER_REGISTRY[provider.name];
+  if (refusesWebSearch(error)) {
+    return new HttpError(
+      503, `${label}'s saved model or account does not allow web search; a manager needs to turn it off or change the model`
+    );
+  }
   if (isTooLong(error)) {
     return new HttpError(502, 'The request is too long for this AI model');
   }
   if (mayBeModelGone(error) && await isModelGone(provider).catch(() => false)) {
     console.error(`AI provider ${provider.name} no longer offers model ${provider.model}`); // eslint-disable-line no-console
-    const label = PROVIDER_REGISTRY[provider.name].label;
     return new HttpError(503, `${label}'s saved model is no longer available; a manager needs to choose another`);
   }
   return new HttpError(502, 'The AI provider could not answer');
@@ -197,7 +204,7 @@ export async function aiChat(
   instructions: string,
   context: any = '',
   sendFrame?: (frame: StreamFrame) => void,
-  oneShot = false
+  options: Pick<ProviderChatRequest, 'oneShot' | 'webSearch'> = {}
 ): Promise<ProviderChatResult> {
   return withDeadline(provider, async (signal, stream) => {
     const claude = PROVIDER_REGISTRY[provider.name].api === 'messages' ? provider.client as Anthropic : undefined;
@@ -208,7 +215,7 @@ export async function aiChat(
       'documents': reference.documents,
       'instructions': instructions || undefined,
       ...stream,
-      oneShot,
+      ...options,
       signal
     });
   }, sendFrame);

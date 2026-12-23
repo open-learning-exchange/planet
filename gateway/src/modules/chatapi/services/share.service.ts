@@ -16,7 +16,7 @@ export const MAX_PREVIEW_IDS = 50;
 
 export interface SharedChat {
   title: string;
-  turns: Array<Pick<ChatItem, 'query' | 'response' | 'truncated'>>;
+  turns: Array<Pick<ChatItem, 'query' | 'response' | 'citations' | 'truncated'>>;
   totalTurns: number;
   live: boolean;
   sharedDate: number;
@@ -85,8 +85,8 @@ async function readableShares(ids: string[], session: SessionInfo): Promise<Arra
 function sharedChat(doc: DbDoc, share: ChatShare, maxTurns?: number, maxLength?: number): SharedChat {
   const shared = doc.conversations.slice(0, share.turns ?? doc.conversations.length);
   const cut = (text: string) => maxLength ? truncateText(text, maxLength) : text;
-  const turns = shared.slice(0, maxTurns).map(({ query, response, truncated }) => ({
-    'query': cut(query), 'response': cut(response), ...(truncated && { truncated })
+  const turns = shared.slice(0, maxTurns).map(({ query, response, citations, truncated }) => ({
+    'query': cut(query), 'response': cut(response), ...(citations && { citations }), ...(truncated && { truncated })
   }));
   return {
     'title': doc.title,

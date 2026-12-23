@@ -1,0 +1,43 @@
+@use '../variables' as v;
+
+.conversation-sources {
+  margin: 0 16px 8px;
+  font-size: 0.85em;
+  color: v.$grey-text;
+  overflow-wrap: anywhere;
+}
+
+a.conversation-source {
+  color: v.$primary-dark;
+  text-decoration: underline;
+}
+
+.sources-preview .conversation-source:not(:last-child)::after {
+  content: ';';
+}
+
+.sources-toggle {
+  display: inline-flex;
+  align-items: center;
+  margin: -8px 0;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  color: v.$primary-dark;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+
+  &[aria-expanded='true'] {
+    margin-inline-start: -8px;
+  }
+}
+
+ol {
+  margin: 8px 0 0;
+  padding-inline-start: 24px;
+}
+
+li {
+  padding: 3px 0;
+}

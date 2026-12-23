@@ -22,6 +22,7 @@ import { SubmitDirective } from '@shared/dialogs/submit.directive';
 
 import { CustomValidators } from '../../validators/custom-validators';
 import { ConversationForm, AIProvider, Message, SharedChatCopy } from '../chat.model';
+import { ChatSourcesComponent } from '../chat-sources.component';
 
 type PromptFormGroup = FormGroup<{ prompt: FormControl<string> }>;
 
@@ -49,6 +50,7 @@ const elapsedTime = (since: number) => {
   styleUrls: ['./chat-window.scss'],
   imports: [
     PlanetMarkdownComponent,
+    ChatSourcesComponent,
     NgClass,
     FormsModule,
     ReactiveFormsModule,

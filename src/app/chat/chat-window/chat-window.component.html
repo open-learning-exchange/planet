@@ -28,21 +28,7 @@
           @if (conversation.truncated) {
             <p class="conversation-truncated" i18n>The AI reached its length limit, so this reply is cut off.</p>
           }
-          @if (conversation.citations?.length) {
-            <p class="conversation-sources">
-              <span i18n>Sources:</span>
-              @for (citation of conversation.citations; track $index) {
-                <span class="conversation-source" [matTooltip]="citation.quote" [attr.tabindex]="citation.quote ? 0 : null">
-                  {{ citation.title }}
-                  @if (citation.startPage && citation.startPage === citation.endPage) {
-                    <ng-container i18n>p. {{ citation.startPage }}</ng-container>
-                  } @else if (citation.startPage) {
-                    <ng-container i18n>pp. {{ citation.startPage }}–{{ citation.endPage }}</ng-container>
-                  }
-                </span>
-              }
-            </p>
-          }
+          <planet-chat-sources [citations]="conversation.citations"></planet-chat-sources>
         </div>
       }
     </div>

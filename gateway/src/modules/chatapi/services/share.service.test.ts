@@ -72,7 +72,8 @@ describe('chat shares', () => {
   });
 
   it('previews only the turns a frozen share keeps, cut short, and leaves unknown ids out', async () => {
-    const long = { ...turns[0], 'response': 'x'.repeat(400) };
+    const citations = [ { 'title': 'Halves', 'url': 'https://example.org/halves' } ];
+    const long = { ...turns[0], 'response': 'x'.repeat(400), citations };
     const doc = { ...conversation([ communityShare ]), 'conversations': [ long, ...turns.slice(1) ] };
     mocks.view.mockResolvedValue(viewRows(doc, [ 'share-c' ]));
 
@@ -82,6 +83,7 @@ describe('chat shares', () => {
     expect(previews['share-c']).toMatchObject({ 'title': 'Fractions', 'totalTurns': 2, 'live': false, 'sharedDate': 5 });
     expect(previews['share-c'].turns).toHaveLength(2);
     expect(Array.from(previews['share-c'].turns[0].response)).toHaveLength(300);
+    expect(previews['share-c'].turns[0].citations).toEqual(citations);
     expect(JSON.stringify(previews)).not.toContain('Private follow-up');
     expect(mocks.findTeams).not.toHaveBeenCalled();
   });
@@ -101,7 +103,8 @@ describe('chat shares', () => {
   });
 
   it('opens every turn a share keeps, uncut and still marked if the AI cut it off, for a reader in its audience', async () => {
-    const long = { ...turns[0], 'response': 'x'.repeat(400), 'truncated': true };
+    const citations = [ { 'title': 'Halves', 'url': 'https://example.org/halves' } ];
+    const long = { ...turns[0], 'response': 'x'.repeat(400), citations, 'truncated': true };
     const doc = { ...conversation([ communityShare, teamShare ]), 'conversations': [ long, ...turns.slice(1) ] };
     mocks.view.mockImplementation(async (design: string, view: string, { keys }: any) => viewRows(doc, keys));
     mocks.findTeams.mockResolvedValue({ 'docs': [] });
@@ -110,6 +113,7 @@ describe('chat shares', () => {
 
     expect(opened?.turns.map(({ query }) => query)).toEqual([ 'What is a half?', 'And a third?' ]);
     expect(opened?.turns[0].response).toHaveLength(400);
+    expect(opened?.turns.map((turn) => turn.citations)).toEqual([ citations, undefined ]);
     expect(opened?.turns[0].truncated).toBe(true);
     expect(opened?.turns[1]).not.toHaveProperty('truncated');
     expect(await getSharedChat('share-t', brian)).toBeUndefined();

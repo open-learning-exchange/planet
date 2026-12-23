@@ -8,11 +8,12 @@ import { PlanetMarkdownComponent } from '@shared/markdown/planet-markdown.compon
 import { TimeAgoPipe } from '@shared/text/time-ago.pipe';
 
 import { SharedChat } from './chat.model';
+import { ChatSourcesComponent } from './chat-sources.component';
 
 @Component({
   templateUrl: './chat-shared.component.html',
   styleUrls: [ './chat-shared.component.scss' ],
-  imports: [ MatButton, MatIcon, PlanetMarkdownComponent, TimeAgoPipe ]
+  imports: [ ChatSourcesComponent, MatButton, MatIcon, PlanetMarkdownComponent, TimeAgoPipe ]
 })
 export class ChatSharedComponent implements OnInit {
   shareId: string;

@@ -92,7 +92,7 @@ export async function chat(data: any, session: SessionInfo, stream?: boolean, se
 }> {
   const { content } = data;
   const provider = await checkTurn(content, data.aiProvider);
-  const { promptProfiles } = await getConfiguration();
+  const { promptProfiles, webSearch } = await getConfiguration();
 
   if (data._id && !isPlainDocId(data._id)) {
     throw notOwner();
@@ -105,8 +105,9 @@ export async function chat(data: any, session: SessionInfo, stream?: boolean, se
 
   const instructions = (context && promptProfiles.course_help) || promptProfiles.general_chat;
 
-  const { 'text': completionText, citations, truncated } =
-    await aiChat(messages, provider, instructions, context, stream ? sendFrame : undefined);
+  const { 'text': completionText, citations, truncated } = await aiChat(
+    messages, provider, instructions, context, stream ? sendFrame : undefined, { webSearch }
+  );
 
   const turn: ChatItem = {
     'id': Date.now().toString(), 'query': content, 'response': completionText,
@@ -139,6 +140,6 @@ export async function chatNoSave(
   messages.push({ 'role': 'user', content });
 
   // One-off prompts such as survey analysis carry their own instructions, so they skip the Planet prompt
-  const { text, truncated } = await aiChat(messages, provider, '', context, sendFrame, true);
+  const { text, truncated } = await aiChat(messages, provider, '', context, sendFrame, { 'oneShot': true });
   return { text, truncated };
 }
