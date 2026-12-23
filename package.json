@@ -1,10 +1,10 @@
 {
   "name": "planet",
   "license": "AGPL-3.0",
-  "version": "0.27.35",
+  "version": "0.27.36",
   "myplanet": {
-    "latest": "v0.81.5",
-    "min": "v0.80.25"
+    "latest": "v0.81.30",
+    "min": "v0.80.72"
   },
   "scripts": {
     "ng": "ng",
