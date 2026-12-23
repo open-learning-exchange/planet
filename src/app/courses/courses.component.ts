@@ -66,6 +66,7 @@ import { CoursesService } from './courses.service';
 import { CoursesSearchComponent, coursesSearchCategories } from './search-courses/courses-search.component';
 import { CoursesProgressBarComponent } from './progress-courses/courses-progress-bar.component';
 import { FeedbackDirective } from '../feedback/feedback.directive';
+import { SubmissionsService } from '../submissions/submissions.service';
 import { stepProgress } from './courses.utils';
 
 @Component({
@@ -204,6 +205,7 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
   activeFilters: ActiveFilter[] = [];
   expandedElement: any = null;
   certifications: any[] = [];
+  attemptedTests: Set<string> | undefined;
 
   constructor(
     private couchService: CouchService,
@@ -221,7 +223,8 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
     private tagsService: TagsService,
     private searchService: SearchService,
     private deviceInfoService: DeviceInfoService,
-    private certificationsService: CertificationsService
+    private certificationsService: CertificationsService,
+    private submissionsService: SubmissionsService
   ) {
     this.userService.shelfChange$.pipe(takeUntil(this.onDestroy$))
       .subscribe((shelf: any) => {
@@ -275,6 +278,8 @@ export class CoursesComponent implements OnInit, OnChanges, AfterViewInit, OnDes
     });
     this.couchService.checkAuthorization('courses').subscribe((isAuthorized) => this.isAuthorized = isAuthorized);
     if (!this.parent && !this.isDialog && !this.isForm) {
+      this.submissionsService.attemptedTests().pipe(takeUntil(this.onDestroy$))
+        .subscribe(attemptedTests => this.attemptedTests = attemptedTests);
       this.certificationsService.getCertifications().pipe(
         catchError(() => of([])),
         takeUntil(this.onDestroy$)

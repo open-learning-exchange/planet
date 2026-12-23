@@ -80,6 +80,17 @@ describe('SubmissionsService survey exports', () => {
     expect(service.nextQuestion(answered, 1, 'passed', false)).toBe(2);
   });
 
+  it('lists the tests attempted in each course, and none known when the lookup fails', () => {
+    Object.assign(service, { userService: { get: () => ({ name: 'learner' }) } });
+    const result = vi.fn();
+    couchService.findAll.mockReturnValueOnce(of([ { parentId: 'e1@c1' }, { parentId: 'e1@c1' } ]));
+    service.attemptedTests().subscribe(result);
+    couchService.findAll.mockReturnValueOnce(throwError(() => new Error('offline')));
+    service.attemptedTests().subscribe(result);
+
+    expect(result.mock.calls).toEqual([ [ new Set([ 'e1@c1' ]) ], [ undefined ] ]);
+  });
+
   describe('opening a test', () => {
     const testCopy = (_rev: string, marks: (number | string)[] = [ 10 ], passingPercentage: number | string = 80) =>
       ({ _rev, questions: marks.map(m => ({ marks: m })), passingPercentage });

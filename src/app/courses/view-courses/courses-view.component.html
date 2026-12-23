@@ -81,7 +81,7 @@
     @if (isUserEnrolled && courseDetail.steps.length && !parent) {
       <div class="course-progress">
         <span i18n>myProgress:</span>
-        <planet-courses-progress-bar [course]="courseDetail" [courseProgress]="progress" [canManage]="canManage"></planet-courses-progress-bar>
+        <planet-courses-progress-bar [course]="courseDetail" [courseProgress]="progress" [attemptedTests]="attemptedTests" [canManage]="canManage"></planet-courses-progress-bar>
       </div>
     }
     <div [ngClass]="{'full-view-container':fullView==='on'}" class="course-container" >

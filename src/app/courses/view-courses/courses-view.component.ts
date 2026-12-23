@@ -71,6 +71,7 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
   parent = this.route.snapshot.data.parent;
   isUserEnrolled = false;
   progress: any[] = [ { stepNum: 1 } ];
+  attemptedTests: Set<string> | undefined;
   fullView = 'on';
   currentView: string;
   courseId: string;
@@ -131,11 +132,13 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
           // The local exams can hold another revision of the parent course's tests and surveys
           this.parent ? of([]) : this.stateService.getCouchState('exams', 'local'),
           this.getUngradedExamParentIds(course),
-          this.getSurveyResponses(course)
+          this.getSurveyResponses(course),
+          this.submissionsService.attemptedTests().pipe(startWith(this.attemptedTests))
         ]);
       }),
       takeUntil(this.onDestroy$)
-    ).subscribe(([ exams, ungradedIds, surveyResponses ]: [ any[], Set<string>, any[] ]) => {
+    ).subscribe(([ exams, ungradedIds, surveyResponses, attemptedTests ]: [ any[], Set<string>, any[], Set<string> | undefined ]) => {
+      this.attemptedTests = attemptedTests;
       const latestDoc = (doc) => doc && exams.find(exam => exam._id === doc._id) || doc;
       this.courseDetail.steps = this.courseDetail.steps.map(step => {
         const exam = latestDoc(step.exam);
@@ -238,13 +241,13 @@ export class CoursesViewComponent implements OnInit, OnDestroy {
   }
 
   isStepLocked(stepIndex: number): boolean {
-    return !this.canManage && !this.parent && stepLocked(this.courseDetail.steps, this.progress, stepIndex);
+    return !this.canManage && !this.parent && stepLocked(this.courseDetail, this.progress, this.attemptedTests, stepIndex);
   }
 
   viewStep() {
     const latestReached = (this.progress || []).reduce((stepNum: number, prog: any) =>
       prog.stepNum > stepNum ? prog.stepNum : stepNum, 1);
-    const blocking = this.canManage || this.parent ? -1 : blockingStepIndex(this.courseDetail.steps, this.progress);
+    const blocking = this.canManage || this.parent ? -1 : blockingStepIndex(this.courseDetail, this.progress, this.attemptedTests);
     const targetStep = blocking > -1 ? Math.min(latestReached, blocking + 1) : latestReached;
     this.router.navigate([ './step/' + targetStep ], { relativeTo: this.route });
   }
