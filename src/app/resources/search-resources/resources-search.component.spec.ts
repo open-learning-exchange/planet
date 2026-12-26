@@ -18,4 +18,17 @@ describe('ResourcesSearchComponent', () => {
       { label: 'Video', value: 'video' }
     ]);
   });
+
+  it('lists levels by difficulty', () => {
+    const component = new ResourcesSearchComponent();
+    const level = component.categories.find(category => category.label === 'level');
+    const resources = [
+      { doc: { level: [ 'Graduate', 'Upper Primary' ] } },
+      { doc: { level: [ 'Professional', 'Early Education', 'Lower Primary' ] } }
+    ];
+
+    expect(component.createSearchList(level, resources).items.map(({ value }) => value)).toEqual([
+      'Early Education', 'Lower Primary', 'Upper Primary', 'Graduate', 'Professional'
+    ]);
+  });
 });
