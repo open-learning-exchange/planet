@@ -141,6 +141,7 @@ export class ResourcesSearchComponent implements OnInit, OnChanges {
       items: data.reduce((list, { doc }) => list.concat(docValue(doc)), []).reduce(dedupeShelfReduce, []).filter(item => item)
         .sort((a, b) => a.toLowerCase() > b.toLowerCase() ? 1 : -1).map(item => category.options.find(opt => opt.value === item))
         .filter(item => item)
+        .sort((a, b) => category.label === 'level' ? category.options.indexOf(a) - category.options.indexOf(b) : 0)
     });
   }
 
