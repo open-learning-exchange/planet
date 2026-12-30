@@ -121,6 +121,14 @@
                 }
               ]
             },
+            "e2e": {
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.e2e.ts"
+                }
+              ]
+            },
             "test": {
               "budgets": [
                 {
@@ -278,6 +286,9 @@
             "dev": {
               "buildTarget": "planet-app:build:dev"
             },
+            "e2e": {
+              "buildTarget": "planet-app:build:e2e"
+            },
             "test": {
               "buildTarget": "planet-app:build:test"
             },
@@ -335,7 +346,8 @@
           "options": {
             "lintFilePatterns": [
               "src/**/*.ts",
-              "src/**/*.html"
+              "src/**/*.html",
+              "e2e/**/*.ts"
             ]
           }
         }

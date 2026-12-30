@@ -327,6 +327,13 @@ export default defineConfig([globalIgnores(["projects/**/*", "gateway/**/*"]), {
         "prefer-const": "error",
     },
 }, {
+    files: ["e2e/**/*.ts"],
+    languageOptions: {
+        parserOptions: {
+            project: ["e2e/tsconfig.json"],
+        },
+    },
+}, {
     files: ["src/app/shared/*.ts"],
     rules: {
         "no-restricted-imports": restrictedImports(rootIntoBucket),

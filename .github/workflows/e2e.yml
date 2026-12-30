@@ -1,0 +1,52 @@
+name: Planet E2E
+
+on:
+  push:
+    branches-ignore:
+      - l10n_i18n
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+
+  smoke:
+    name: Smoke tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            gateway/package-lock.json
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Install gateway dependencies
+        run: npm ci
+        working-directory: gateway
+
+      - name: Install browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Run smoke tests
+        run: npm run e2e
+
+      - name: Upload report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: e2e/report
+          retention-days: 7

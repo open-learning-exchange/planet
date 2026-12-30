@@ -53,3 +53,7 @@ environment.dev.ts
 # PouchDB test databases
 /courses_new/
 /local-*/
+
+# Playwright
+/e2e/test-results/
+/e2e/report/

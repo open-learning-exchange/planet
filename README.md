@@ -160,7 +160,16 @@ Open `localhost:9876` once this is done compiling
 
 ### End-to-End Tests:
 
-End-to-end test automation is not currently wired up in this repository. There is no supported `npm run e2e` workflow on this branch.
+A small Playwright suite in `e2e/` covers signing in, taking a course with a test, uploading a resource and posting to a team. It needs Docker and, the first time, the gateway's dependencies and a browser:
+```
+npm ci --prefix gateway
+npx playwright install chromium
+```
+Then run:
+```
+npm run e2e
+```
+Each run starts its own CouchDB container (port 2250), gateway (5100) and app (3100), and removes the container afterwards, so it never touches your development data or a real Nation. Use `npm run e2e -- login` for one file or `npm run e2e -- --ui` to step through a test.
 
 ## Additional Commands
 
